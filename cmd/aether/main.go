@@ -1,0 +1,223 @@
+package main
+
+import (
+	"encoding/json"
+	"flag"
+	"fmt"
+	"os"
+
+	"github.com/blightedodyssey/Eggentic/internal/doctor"
+	"github.com/blightedodyssey/Eggentic/internal/pilot"
+	"github.com/blightedodyssey/Eggentic/internal/profile"
+	"github.com/blightedodyssey/Eggentic/internal/queue"
+)
+
+func main() {
+	if len(os.Args) < 2 {
+		printUsage()
+		os.Exit(2)
+	}
+	switch os.Args[1] {
+	case "doctor":
+		runDoctor(os.Args[2:])
+	case "replay":
+		runReplay(os.Args[2:])
+	case "focus":
+		runFocusDemo(os.Args[2:])
+	case "profile":
+		runProfile(os.Args[2:])
+	case "-h", "--help", "help":
+		printUsage()
+	default:
+		fmt.Fprintf(os.Stderr, "unknown command %q\n", os.Args[1])
+		printUsage()
+		os.Exit(2)
+	}
+}
+
+func printUsage() {
+	fmt.Fprintln(os.Stderr, `aether — Eggentic pilot coordinator (isolated A+B scope)
+
+Usage:
+  aether doctor [--json]                         Read-only capability and contract check
+  aether replay [--json | --markdown]            Run the 20-case P1 focus matrix on fixtures
+  aether focus [--json]                          Run the end-to-end blocked-event, Back, and stale-replay sequence
+  aether profile backup  --profile DIR --backup DIR
+  aether profile verify  --profile DIR --backup DIR
+  aether profile restore --profile DIR --backup DIR`)
+}
+
+func runDoctor(args []string) {
+	fs := flag.NewFlagSet("doctor", flag.ExitOnError)
+	asJSON := fs.Bool("json", false, "output JSON")
+	_ = fs.Parse(args)
+
+	rep := doctor.Run()
+	if *asJSON {
+		writeJSON(rep)
+		return
+	}
+	fmt.Printf("Aether %s (%s)\nScope: %s\n", rep.CoordinatorVersion, rep.GoRuntime, rep.PilotScope)
+	for _, c := range rep.Checks {
+		fmt.Printf("- %-24s [%s] %s\n", c.Name, c.Status, c.Details)
+	}
+}
+
+func runReplay(args []string) {
+	fs := flag.NewFlagSet("replay", flag.ExitOnError)
+	asJSON := fs.Bool("json", false, "output JSON")
+	asMD := fs.Bool("markdown", false, "output Markdown table")
+	_ = fs.Parse(args)
+
+	rep := pilot.RunP1Matrix()
+	switch {
+	case *asJSON:
+		writeJSON(rep)
+	case *asMD:
+		fmt.Print(rep.FormatMarkdown())
+	default:
+		fmt.Printf("P1 Focus Matrix: %d/%d passed (focus_safe=%v)\n", rep.Passed, rep.Total, rep.FocusSafe)
+		for _, c := range rep.Cases {
+			tag := "PASS"
+			if !c.Pass {
+				tag = "FAIL"
+			}
+			fmt.Printf("  [%s] %s %-38s -> %s\n", tag, c.ID, c.Name, c.Observed.Decision)
+		}
+	}
+	if !rep.FocusSafe {
+		os.Exit(1)
+	}
+}
+
+// runFocusDemo executes HANDOFF step 4 end-to-end on synthetic fixtures:
+// synthetic blocked event + two agent panes + prior window -> deliberate focus ->
+// verified Back -> stale ID replay after reconnect proves zero side effects.
+func runFocusDemo(args []string) {
+	fs := flag.NewFlagSet("focus", flag.ExitOnError)
+	asJSON := fs.Bool("json", false, "output JSON")
+	_ = fs.Parse(args)
+
+	adapter := queue.NewFakeAdapter("win-prior")
+	adapter.Windows = []queue.CompositorWindow{
+		{WindowID: "win-prior", AppID: "notes-app", Title: "Notes"},
+		{WindowID: "win-forge", AppID: "aether-forge", Title: "Forge Terminal", ClientID: "cli-forge"},
+	}
+	p1 := queue.HerdrPane{
+		Target: queue.TargetIdentity{
+			MachineID: "node-fixture", ProjectID: "proj-forge", SessionID: "sess-forge",
+			PaneID: "pane-1", ProcessGen: 1, EventRev: 1, AgentName: "claude", AppID: "aether-forge",
+		},
+		State:           queue.StateBlocked,
+		Summary:         "Synthetic blocked question (not approval)",
+		Source:          "herdr.snapshot",
+		AttachedClients: []queue.HerdrClient{{ClientID: "cli-forge", WindowID: "win-forge", AppID: "aether-forge"}},
+	}
+	p2 := queue.HerdrPane{
+		Target: queue.TargetIdentity{
+			MachineID: "node-fixture", ProjectID: "proj-forge", SessionID: "sess-forge",
+			PaneID: "pane-2", ProcessGen: 1, EventRev: 1, AgentName: "codex", AppID: "aether-forge",
+		},
+		State:           queue.StateWorking,
+		Summary:         "Background build fixture",
+		Source:          "herdr.snapshot",
+		AttachedClients: []queue.HerdrClient{{ClientID: "cli-forge", WindowID: "win-forge", AppID: "aether-forge"}},
+	}
+	adapter.Panes[p1.Target.PaneID] = p1
+	adapter.Panes[p2.Target.PaneID] = p2
+
+	r := queue.NewReducer(adapter)
+	_ = r.ApplySnapshot(queue.Snapshot{Epoch: 1, Panes: []queue.HerdrPane{p1, p2}})
+
+	focused := r.Select(queue.SelectRequest{Deliberate: true, ProjectID: "proj-forge", AgentName: "claude"})
+	returned := r.Back()
+
+	// Disconnect, reconnect with bumped ProcessGen, and replay stale target pin.
+	stalePin := p1.Target
+	r.ApplyEvent(queue.Event{Kind: queue.EventDisconnect, Epoch: 1})
+	reconnected := p1
+	reconnected.Target.ProcessGen = 2
+	reconnected.Target.EventRev = 1
+	adapter.Panes[reconnected.Target.PaneID] = reconnected
+	_ = r.ApplySnapshot(queue.Snapshot{Epoch: 2, Panes: []queue.HerdrPane{reconnected, p2}})
+	staleReplay := r.Select(queue.SelectRequest{
+		Deliberate: true,
+		ProjectID:  "proj-forge",
+		AgentName:  "claude",
+		Expected:   &stalePin,
+	})
+
+	result := struct {
+		Focus       queue.FocusOutcome     `json:"focus"`
+		Back        queue.FocusOutcome     `json:"back"`
+		StaleReplay queue.FocusOutcome     `json:"stale_replay"`
+		SideEffects queue.SideEffectCounts `json:"side_effects"`
+	}{
+		Focus:       focused,
+		Back:        returned,
+		StaleReplay: staleReplay,
+		SideEffects: adapter.SideEffects,
+	}
+
+	if *asJSON {
+		writeJSON(result)
+		return
+	}
+	fmt.Printf("1. Select blocked pane -> %s (client=%s window=%s pane=%s approval=%v verified=%v)\n",
+		focused.Decision, focused.ClientID, focused.WindowID, focused.PaneID, focused.IsApproval, focused.Verified)
+	fmt.Printf("2. Back                -> %s (window=%s verified=%v)\n",
+		returned.Decision, returned.WindowID, returned.Verified)
+	fmt.Printf("3. Stale ID replay     -> %s (focus_changed=%v side_effects=%+v)\n",
+		staleReplay.Decision, staleReplay.FocusChanged, adapter.SideEffects)
+}
+
+func runProfile(args []string) {
+	if len(args) < 1 {
+		fmt.Fprintln(os.Stderr, "profile requires subcommand: backup | verify | restore")
+		os.Exit(2)
+	}
+	sub := args[0]
+	fs := flag.NewFlagSet("profile "+sub, flag.ExitOnError)
+	profileDir := fs.String("profile", "", "path to disposable profile directory")
+	backupDir := fs.String("backup", "", "path to backup directory")
+	_ = fs.Parse(args[1:])
+
+	switch sub {
+	case "backup":
+		m, err := profile.Backup(*profileDir, *backupDir)
+		must(err)
+		writeJSON(m)
+	case "verify":
+		m, err := profile.LoadManifest(*backupDir)
+		must(err)
+		rep, err := profile.Verify(*profileDir, m)
+		must(err)
+		writeJSON(rep)
+		if !rep.Parity {
+			os.Exit(1)
+		}
+	case "restore":
+		rep, err := profile.Restore(*profileDir, *backupDir, profile.RestoreOptions{})
+		must(err)
+		writeJSON(rep)
+		if !rep.VerifiedParity {
+			os.Exit(1)
+		}
+	default:
+		fmt.Fprintf(os.Stderr, "unknown profile subcommand %q\n", sub)
+		os.Exit(2)
+	}
+}
+
+func must(err error) {
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "error:", err)
+		os.Exit(1)
+	}
+}
+
+func writeJSON(v any) {
+	enc := json.NewEncoder(os.Stdout)
+	enc.SetIndent("", "  ")
+	_ = enc.Encode(v)
+}

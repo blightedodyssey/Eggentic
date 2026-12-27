@@ -1,0 +1,33 @@
+{
+  "bar.idle": "AETHER",
+  "bar.needs_you": {
+    "one": "%1 needs you",
+    "other": "%1 need you"
+  },
+  "bar.stale": "AETHER · Stale",
+  "tooltip.idle": "AETHER pilot · No pending decisions",
+  "tooltip.pending": {
+    "one": "AETHER pilot · %1 item waiting (%2)",
+    "other": "AETHER pilot · %1 items waiting (%2)"
+  },
+  "tooltip.stale": "AETHER pilot · Queue stale after disconnect. Refresh before focusing.",
+  "panel.title": "AETHER",
+  "panel.scope_badge": "Pilot preview · Fixtures",
+  "panel.informational_badge": "Queue informational · Live focus off",
+  "panel.stale_banner": "Queue stale after disconnect. Refresh snapshot before focusing.",
+  "verb.do": "Do",
+  "verb.make": "Make",
+  "verb.arrange": "Arrange",
+  "state.blocked_non_approval": "Observed: blocked (question — not approval)",
+  "state.trusted_approval": "Trusted structured approval",
+  "state.working": "Observed: working",
+  "state.idle": "Observed: idle",
+  "state.done": "Observed: done",
+  "state.unknown": "Observed: unknown",
+  "action.focus": "Focus pane",
+  "action.back": "Back",
+  "action.refresh": "Refresh",
+  "empty.queue": "No pending reviews in this fixture.",
+  "make.placeholder": "Make builders stay in draft mode during the P1 pilot.",
+  "arrange.placeholder": "Workspace restore is deferred until P1 focus passes."
+}

@@ -1,0 +1,327 @@
+import QtQuick
+import qs.Commons
+import qs.Commons as Commons
+import "Model.js" as Model
+
+// Single AETHER pilot panel surface: three verbs (Do / Make / Arrange) and an
+// explicit, non-approval-assuming review queue backed by synthetic fixtures.
+Column {
+  id: root
+
+  required property var strings
+  property string activeVerb: "do"
+  property bool queueStale: false
+  property bool focusEnabled: false
+  property bool hasPriorWindow: false
+  property var items: Model.fixtureItems()
+
+  signal verbChosen(string verb)
+  signal focusRequested(string itemId)
+  signal backRequested()
+  signal refreshRequested()
+
+  readonly property string currentVerb: Model.normalizeVerb(activeVerb)
+  readonly property var safeItems: Model.sanitizeItems(items)
+
+  focus: true
+  Keys.onPressed: function(event) {
+    if (event.key === Qt.Key_1) {
+      root.verbChosen("do")
+      event.accepted = true
+    } else if (event.key === Qt.Key_2) {
+      root.verbChosen("make")
+      event.accepted = true
+    } else if (event.key === Qt.Key_3) {
+      root.verbChosen("arrange")
+      event.accepted = true
+    } else if (event.key === Qt.Key_R) {
+      root.refreshRequested()
+      event.accepted = true
+    } else if (event.key === Qt.Key_B && root.hasPriorWindow) {
+      root.backRequested()
+      event.accepted = true
+    }
+  }
+
+  spacing: Style.space(12)
+
+  // Header row: AETHER title + pilot scope badge.
+  Row {
+    width: parent.width
+    spacing: Style.space(8)
+
+    PlainText {
+      text: root.strings.t("panel.title")
+      color: Commons.Color.popups.text
+      font.family: Style.font.family
+      font.pixelSize: Style.font.subtitle
+      font.bold: true
+    }
+
+    Rectangle {
+      anchors.verticalCenter: parent.verticalCenter
+      radius: Style.space(8)
+      color: Commons.Color.popups.surface || "#1F2640"
+      width: badgeText.implicitWidth + Style.space(12)
+      height: badgeText.implicitHeight + Style.space(4)
+
+      PlainText {
+        id: badgeText
+        anchors.centerIn: parent
+        text: root.focusEnabled
+          ? root.strings.t("panel.scope_badge")
+          : root.strings.t("panel.informational_badge")
+        color: Commons.Color.popups.textMuted || "#AEB7D0"
+        font.family: Style.font.family
+        font.pixelSize: Math.max(10, Style.font.body - 2)
+      }
+    }
+  }
+
+  // Three-verb selector: Do / Make / Arrange.
+  Row {
+    width: parent.width
+    spacing: Style.space(8)
+
+    Repeater {
+      model: Model.VERBS
+
+      Rectangle {
+        required property string modelData
+        readonly property bool selected: root.currentVerb === modelData
+
+        radius: Style.space(8)
+        height: Style.space(28)
+        width: verbLabel.implicitWidth + Style.space(20)
+        color: selected ? (Commons.Color.accent || "#BCAFFF") : "transparent"
+        border.width: 1
+        border.color: selected ? (Commons.Color.accent || "#BCAFFF") : (Commons.Color.popups.border || "#2A3252")
+
+        Behavior on opacity {
+          NumberAnimation {
+            duration: Style.duration(120)
+            easing.type: Easing.OutCubic
+          }
+        }
+
+        PlainText {
+          id: verbLabel
+          anchors.centerIn: parent
+          text: root.strings.t("verb." + modelData)
+          color: selected ? (Commons.Color.background || "#151A2C") : Commons.Color.popups.text
+          font.family: Style.font.family
+          font.pixelSize: Style.font.body
+          font.bold: selected
+        }
+
+        MouseArea {
+          anchors.fill: parent
+          cursorShape: Qt.PointingHandCursor
+          onClicked: root.verbChosen(modelData)
+        }
+      }
+    }
+  }
+
+  // Stale warning banner shown after disconnect until snapshot refresh.
+  Rectangle {
+    visible: root.queueStale
+    width: parent.width
+    height: visible ? staleLabel.implicitHeight + Style.space(12) : 0
+    radius: Style.space(8)
+    color: "#33261E"
+    border.width: 1
+    border.color: "#F4B886"
+
+    PlainText {
+      id: staleLabel
+      anchors.left: parent.left
+      anchors.right: parent.right
+      anchors.verticalCenter: parent.verticalCenter
+      anchors.margins: Style.space(6)
+      wrapMode: Text.WordWrap
+      text: root.strings.t("panel.stale_banner")
+      color: "#F5F5FF"
+      font.family: Style.font.family
+      font.pixelSize: Style.font.body
+    }
+  }
+
+  // Verb content: Do (review queue), Make (deferred), Arrange (deferred).
+  Column {
+    visible: root.currentVerb === "do"
+    width: parent.width
+    spacing: Style.space(8)
+
+    PlainText {
+      visible: root.safeItems.length === 0
+      width: parent.width
+      text: root.strings.t("empty.queue")
+      color: Commons.Color.popups.textMuted || "#AEB7D0"
+      font.family: Style.font.family
+      font.pixelSize: Style.font.body
+    }
+
+    Repeater {
+      model: root.safeItems
+
+      Rectangle {
+        required property var modelData
+        width: parent.width
+        height: cardCol.implicitHeight + Style.space(16)
+        radius: Style.space(10)
+        color: Commons.Color.popups.surface || "#1F2640"
+        border.width: 1
+        border.color: modelData.isApproval
+          ? (Commons.Color.accent || "#BCAFFF")
+          : (Commons.Color.popups.border || "#2A3252")
+
+        Column {
+          id: cardCol
+          anchors.left: parent.left
+          anchors.right: parent.right
+          anchors.top: parent.top
+          anchors.margins: Style.space(8)
+          spacing: Style.space(4)
+
+          PlainText {
+            width: parent.width
+            text: modelData.project + " / " + modelData.agent
+            color: Commons.Color.popups.text
+            font.family: Style.font.family
+            font.pixelSize: Style.font.body
+            font.bold: true
+          }
+
+          PlainText {
+            width: parent.width
+            wrapMode: Text.WordWrap
+            maximumLineCount: 2
+            text: root.strings.t(Model.stateLabelKey(modelData)) + " · " + modelData.source
+            color: Commons.Color.popups.textMuted || "#AEB7D0"
+            font.family: Style.font.family
+            font.pixelSize: Math.max(10, Style.font.body - 2)
+          }
+
+          PlainText {
+            width: parent.width
+            visible: modelData.summary !== ""
+            wrapMode: Text.WordWrap
+            maximumLineCount: 2
+            text: modelData.summary
+            color: Commons.Color.popups.text
+            font.family: Style.font.family
+            font.pixelSize: Style.font.body
+          }
+
+          Row {
+            spacing: Style.space(8)
+
+            Rectangle {
+              readonly property bool enabledAction: Model.canFocusItem(modelData, root.queueStale, root.focusEnabled)
+              radius: Style.space(8)
+              height: Style.space(26)
+              width: focusLbl.implicitWidth + Style.space(16)
+              color: enabledAction ? (Commons.Color.accent || "#BCAFFF") : "transparent"
+              border.width: 1
+              border.color: enabledAction ? (Commons.Color.accent || "#BCAFFF") : (Commons.Color.popups.border || "#2A3252")
+              opacity: enabledAction ? 1.0 : 0.72
+
+              PlainText {
+                id: focusLbl
+                anchors.centerIn: parent
+                text: root.strings.t("action.focus")
+                color: parent.enabledAction ? (Commons.Color.background || "#151A2C") : (Commons.Color.popups.textMuted || "#AEB7D0")
+                font.family: Style.font.family
+                font.pixelSize: Math.max(10, Style.font.body - 1)
+                font.bold: parent.enabledAction
+              }
+
+              MouseArea {
+                anchors.fill: parent
+                enabled: parent.enabledAction
+                cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                onClicked: root.focusRequested(modelData.id)
+              }
+            }
+          }
+        }
+      }
+    }
+
+    // Footer actions: Back (independent prior window) and Refresh (read-only).
+    Row {
+      spacing: Style.space(8)
+
+      Rectangle {
+        radius: Style.space(8)
+        height: Style.space(26)
+        width: backLbl.implicitWidth + Style.space(16)
+        opacity: root.hasPriorWindow ? 1.0 : 0.45
+        color: "transparent"
+        border.width: 1
+        border.color: Commons.Color.popups.border || "#2A3252"
+
+        PlainText {
+          id: backLbl
+          anchors.centerIn: parent
+          text: root.strings.t("action.back")
+          color: Commons.Color.popups.text
+          font.family: Style.font.family
+          font.pixelSize: Style.font.body
+        }
+
+        MouseArea {
+          anchors.fill: parent
+          enabled: root.hasPriorWindow
+          cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+          onClicked: root.backRequested()
+        }
+      }
+
+      Rectangle {
+        radius: Style.space(8)
+        height: Style.space(26)
+        width: refreshLbl.implicitWidth + Style.space(16)
+        color: "transparent"
+        border.width: 1
+        border.color: Commons.Color.popups.border || "#2A3252"
+
+        PlainText {
+          id: refreshLbl
+          anchors.centerIn: parent
+          text: root.strings.t("action.refresh")
+          color: Commons.Color.popups.text
+          font.family: Style.font.family
+          font.pixelSize: Style.font.body
+        }
+
+        MouseArea {
+          anchors.fill: parent
+          cursorShape: Qt.PointingHandCursor
+          onClicked: root.refreshRequested()
+        }
+      }
+    }
+  }
+
+  PlainText {
+    visible: root.currentVerb === "make"
+    width: parent.width
+    wrapMode: Text.WordWrap
+    text: root.strings.t("make.placeholder")
+    color: Commons.Color.popups.textMuted || "#AEB7D0"
+    font.family: Style.font.family
+    font.pixelSize: Style.font.body
+  }
+
+  PlainText {
+    visible: root.currentVerb === "arrange"
+    width: parent.width
+    wrapMode: Text.WordWrap
+    text: root.strings.t("arrange.placeholder")
+    color: Commons.Color.popups.textMuted || "#AEB7D0"
+    font.family: Style.font.family
+    font.pixelSize: Style.font.body
+  }
+}

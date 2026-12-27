@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "eggentic.aether",
+  "name": "AETHER Pilot",
+  "version": "0.1.0",
+  "author": "eggentic",
+  "description": "Isolated AETHER pilot bar indicator and Do / Make / Arrange review queue preview.",
+  "kinds": ["bar-widget"],
+  "activation": "on-demand",
+  "entryPoints": {
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "AETHER Pilot",
+    "description": "Shows pending agent decisions and opens the isolated Do / Make / Arrange preview panel on demand.",
+    "category": "AI",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}
