@@ -8,17 +8,31 @@ This document describes proposed behavior for an Omarchy extension. The examples
 
 ## 1. Scope and approval
 
-Approve in slices. The first slice combines A and B. It is useful even if recognition proves too slow or no cloud provider is available.
+Start with A and B in isolation. Add C1 only for a supervised playback test. C2 requires a separate decision on audio capture and routing. These are proposed scopes, not authorization to start them.
 
 | Decision | What this would authorize | What remains outside that approval |
 |---|---|---|
 | A · Identity | A theme and one QML plugin preview in a separate test profile | Applying the theme to personal apps, overwriting the existing Aether theme or changing login |
 | B · Review queue | A local test coordinator, fake event stream and disposable Herdr session with controlled window focus | Personal agent history, live prompts, billing, background startup or new accounts |
-| C · Voice | First an explicit audio test, then approved local navigation, dictation, readback and supported app controls | Always-on listening, uploading audio, passwords, privileged execution and blanket consent |
-| D · Memory | Layout snapshots and a selected Project vault project in read-only mode, followed by a separate test-vault write trial | Live vault writes, sync, agent messages, chat imports or cross-vault promotion |
+| C1 · Playback | Play a local test sample, interrupt it and inspect the output route | Microphone input, remote synthesis, extra model installs and audio retention |
+| C2 · Voice control | Test local dialogue, recognition and spoken interruption after the playback check | Always-on listening, audio uploads, voice authentication and unattended privileged actions |
+| D · Memory | Layout snapshots and one selected project in the work vault in read-only mode, followed by a separate test-vault write trial | Live vault writes, sync, agent messages, chat imports or cross-vault promotion |
 | E · Workshop | Visual skill, CLI, MCP, API and HTML editors using mock data. Preview, test, pin and revert | Installing third-party tools or allowing a connection to access real data without its own review |
 
 An approval for a feature does not authorize an unrelated system change. In particular, no branch upgrade, service enablement, package installation, firewall change or broad config replacement is part of this document.
+
+### Pilot decision
+
+**Current status — untested.** Start with two independent experiments. Use synthetic tasks in a disposable profile. The visual prototype can proceed with fixtures while a hardware test is unavailable. Treat a skipped check as unverified.
+
+| Experiment | Exercise | Required evidence | If it fails |
+|---|---|---|---|
+| P1 · Find and return | Run 20 focus trials split evenly between normal selection and Back, duplicate names, stale or reused pane IDs, and detached or reconnected clients. Include a second project with the same agent name. | Verify the exact client, window and pane on every positive case. On ambiguity or a stale identity, keep focus unchanged and offer a chooser or refresh. No duplicate launches, prompts or approvals. | Keep the queue informational. Disable automatic focus until the failing cases pass. |
+| P2 · Stop playback | With separate permission to play a local sample, queue two synthetic sentences. Interrupt the first with Stop. Repeat 20 times per supported output. Include a mute followed by disconnect, reconnect and lock. Leave the microphone off. | Report the 95th percentile from Stop to audible silence per device, targeting under 100 ms. Confirm the second sentence never plays. A software stop event alone does not prove silence. | Keep text feedback. A missed latency target blocks the fast-interruption claim. Any replay after mute disables speech on that route. |
+
+For P1, record the expected and observed target using disposable labels. Track the original focus separately so Back cannot reopen a closed window. For P2, report the measurement method and any missing devices. Use a permitted external measurement or mark acoustic timing unverified. Test spoken interruption separately in phase 3, including speech recognition and echo. A button test cannot establish voice latency.
+
+**Decision after the pilot.** Record pass, fail or unverified for each experiment, the build and fixture revision, exclusions, evidence and fallback. Re-estimate the remaining stages before expanding scope. A failure in one path leaves the other usable if its own checks passed. Do not start automatic task dispatch, install software or enable live vault writes during the pilot.
 
 ## 2. Target environment and assumptions
 
@@ -76,6 +90,16 @@ Develop against a pinned shell build. Use documented user plugin paths and avoid
 | Project vault | A narrow adapter reads selected project notes. One authorized writer accepts reviewed handoffs. No global scan, new watcher daemon or unconditional sync. |
 | Diagnostics | Read-only **Check setup** reports versions, current permission scope, stale event count, session reachability, audio route and missing adapters. Provide a redacted export preview before sharing anything. |
 
+### Who can authorize an action?
+
+A request from a local process, recorded voice, document, tool response or HTML panel is a proposal. Only the trusted review surface can authorize a consequential operation.
+
+1. Present the project, exact target, operation, affected files or destination, data leaving the device and required permission. Include the content and tool revision in the proposal.
+2. Bind consent to that proposal, the active unlocked session and a short expiry. Recheck the target and revision immediately before use. Cancel if the session locks, the target changes, the grant is revoked or the preview expires.
+3. Consume the decision once. If the result is uncertain, query the source before offering a retry. A repeated message must not send a second prompt, install a package twice or write a second note.
+
+Use this rule across package helpers, agent requests, connection grants and vault changes. A native authentication dialog always belongs to the user. Never treat a successful local connection as a substitute for consent.
+
 ### Six commands to build into the coordinator
 
 These are proposed interfaces, not commands available in a release. A single binary can expose them to a test harness and to the visible panel.
@@ -123,6 +147,8 @@ Preserve existing shortcuts and user overrides. Check Super + A for Select All, 
 
 **Control coverage ladder.** First use a named application API, Hyprland or Omarchy helper. Next inspect the focused window through AT-SPI and invoke the accessible action by stable identity. If the app exposes only a canvas, offer a coarse 3×3 grid that can be narrowed twice, or a user-requested local OCR pass restricted to the visible window. Recheck bounds at action time. Never act on a number after the window moves. Protected prompts, inaccessible surfaces and locked sessions are explicit limitations. Never use privileged global input injection to defeat them.
 
+**Before the first utterance**, disable any independent native action or routing path that could bypass the selected policy. If it cannot be isolated, do not attach it to the command listener. Test on a disconnected fixture and verify that a synthetic local request produces no outbound attempt. Fail closed to text if the route cannot be determined.
+
 **Audio decision.** Check the configured native voice endpoint before capture. The native discovery code can find paired remote voice models. If local-only cannot be guaranteed, leave that path disabled for private voice. Benchmark native echo cancellation and cancellation under speaker playback. Compare a small streaming CPU recognizer only if needed. Keep Kokoro warm for an active conversation and feed short, stable clauses. Tag queued audio with turn and device generation. Mute invalidates both, clears pending synthesis and stops playback. Begin text-only after an audio crash. Pronunciation aliases for “Aether”, “Eggentic” and project names stay on-device.
 
 **Speech style.** Use one familiar system voice, a short agent name before a result and optionally different local voices per profile. Prefer “Claude found one issue. Open it?” over reading a log. Audio alerts are opt-in, respect existing mute, quiet hours and screen sharing, and coalesce repeated events. Speak neither content from private notes nor raw tool output by default.
@@ -138,6 +164,8 @@ One catalogue stores typed actions and their project grants. An adapter translat
 | API | Reviewed OpenAPI operation or one manually described request, method, fixed origin, input fields and response projection | Generate a redacted sample request. Validate the host, redirect destination, body size, time limit and allowed fields. Reject unsupported external schema references. No arbitrary URL or secret is passed to a model. |
 | HTML | Prompt, layout, sample dataset and allowed display fields | Start with static HTML/CSS. Use an isolated origin, restrictive content policy and no network, clipboard, filesystem, shell or account session. An optional scripted view needs a separate sandbox test and typed message bridge. Keep it disabled if isolation fails. |
 | CLI profile | Executable from an approved path, fixed arguments, project directory, launch or resume action, model reference, budget and voice | Preview the argument vector without secrets. Use an explicit working directory, no string-to-shell evaluation and no automatic dependency downloads. Verify missing executables fail visibly. |
+
+**Isolation test.** Give a sample skill an instruction to read another project. Have a mock MCP server advertise a newly added write tool. Ask an HTML preview to contact an unapproved host. All three must be denied without leaking data or broadening the previous grant. Keep the affected builder in draft mode on a failure.
 
 **Example build.** Say “Make a tool that shows the reviews I owe.” AETHER proposes the existing queue as its only data source. It renders a local HTML preview containing sample rows, tests the empty and stale states, then offers **Pin to Forge**. A later request to send results outside the machine is a different permission.
 
@@ -180,7 +208,7 @@ Validate the selected vault identity and approved relative note path. Re-read on
 
 | Test | Measure | Release gate |
 |---|---|---|
-| Focus | 20 scripted transitions across two projects, conflicting agent names, detached clients and a stale event | No wrong focus, duplicate launches, agent prompts or unwanted approvals |
+| Focus | Run the P1 matrix again after restore or adapter changes | Verify both forward and Back targets. No unexpected focus, launches, prompts or approvals. |
 | Restore | 10 layouts including delayed windows, screen unplug, missing notes, one already-open project, restart and offline mode | All are usable. Existing tasks are never reissued. Missing roles are identified. |
 | Speech timing | 100 commands split across quiet, fan noise, music and ambiguous names. Report warm median and p95. Measure 10 cold sessions separately. | At least 95 correct outcomes, with a clarification counting as correct only for an ambiguous request. Zero unsafe actions. Warm end-of-speech to verified effect p95 below 500 ms. |
 | Playback | Measure text-ready to audible playback and stop request to silence. Log first provider token separately. | Warm first audio p95 below 400 ms. Stop p95 below 100 ms. No queued playback after mute, lock or route switch. Provider delay has no fixed promise. |
@@ -197,16 +225,20 @@ Validate the selected vault identity and approved relative note path. Re-read on
 | Stage | Effort | Result to review |
 |---|---:|---|
 | 0 · Inventory and recovery | 1–2 days | Live compatibility report, backup parity, restore rehearsal |
-| 1 · Identity and review pilot | 3–5 days | Theme preview, one panel, one project, two fake agent sessions, focus and Back |
+| 1 · Focus and playback pilot | 3–5 days | Run P1 on disposable sessions and P2 on approved outputs. Record independent results and revise the estimate. |
 | 2 · Workspace continuity | 3–5 days | Tiling, scrolling, freeform, restore and monitor fallback |
-| 3 · Local voice | 4–8 days | Controlled dialogue with working interruption and timing report |
+| 3 · Local voice | 4–8 days | Verify offline routing, then test spoken interruption, recognition and echo on an explicitly approved microphone. |
 | 4 · Project vault | 2–4 days | One read-only workspace and an approved test-vault handoff |
 | 5 · Trial and recovery | 2–4 days | Measured daily use, update rehearsal and recovery proof |
 | Extension · Accessible controls and package previews | 5–10 days | Coverage matrix, contextual numbering, grid and transaction preview |
 | Extension · Personal map | 2–5 days | One selected task and recorded destinations with clear blind spots |
 | Extension · Make and Arrange | 8–16 days | First working versions of the five builders, revision management and isolation tests |
 
-Rough planning allowance is **4–7 engineering days for the pilot**, **15–28 for the core including the pilot**, and **30–59 for core plus the scoped extensions**. These are one-developer estimates for bounded first versions. They exclude universal third-party compatibility, custom compositor development, authentication redesign, fine-tuning and external service delays. Re-estimate after the first vertical slice.
+Rough planning allowance is **4–7 engineering days for the pilot**, **15–28 for the core including the pilot**, and **30–59 for core plus the scoped extensions**. These are one-developer estimates for bounded first versions. They exclude universal third-party compatibility, custom compositor development, authentication redesign, fine-tuning and external service delays. Treat the range as provisional until the P1 and P2 results are available. Full coverage of arbitrary third-party interfaces has no fixed completion estimate.
+
+### Evidence before publication
+
+Review the exact staged paths, commit identity, Markdown links, embedded metadata and rendered images in the public edition. Use fictional inputs. Keep real machine details, logs, session data, private notes and working archives outside every published commit. State what is proposed, what was exercised and what remains unverified.
 
 ### Rollback
 

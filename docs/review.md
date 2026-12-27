@@ -19,9 +19,11 @@ Deliver the smallest reliable route from a waiting task to the correct window. P
 | Vault writes can conflict with human edits. | Bind one writer to one approved vault and revision. | Repeated saves have one result and concurrent edits survive. |
 | Visual polish may hide a hardware mismatch. | Test native scale, reduced motion, warm speech and battery separately. | Verify the artwork and timing budgets on real hardware before claims about production readiness. |
 
-## The first stop condition
+## Decisions adopted in the plan
 
-If focus cannot be matched reliably, keep the queue informational. If speech cannot be interrupted, fall back to text. Do not expand an unsafe feature to more applications.
+The [pilot](build-plan.md#pilot-decision) now tests exact focus and playback interruption before workspace restoration. A skipped device test stays unverified. The [authorization rule](build-plan.md#who-can-authorize-an-action) applies to every consequential request. The [builder tests](build-plan.md#6-make-useful-tools-without-editing-config-files) check cross-project access, newly advertised tools and outbound requests.
+
+The plan also requires a per-app coverage matrix, a single revision-aware vault writer, a limited task map and a [public release check](build-plan.md#evidence-before-publication). All runtime checks are pending. The visual mockups are examples and cannot serve as results.
 
 ## Release discipline
 

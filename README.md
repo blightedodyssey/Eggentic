@@ -14,7 +14,12 @@
 |---|---|---|
 | Focus a review, dictate a note or prepare a download. | Draft a skill, CLI profile, MCP connection, API action or HTML view. | Tile, scroll, float, pin and restore by voice or pointer. |
 
-The first experiment is deliberately small. Two simulated agent panes share a project. One becomes blocked. The user selects the alert, sees the correct pane and returns. Expired alerts must never trigger a prompt, a second process or an approval.
+## First pilot
+
+1. **Find the right pane and return.** Test selection and Back with duplicate names, stale events and disconnected clients. Leave the queue informational if a target cannot be matched reliably.
+2. **Stop queued speech.** With playback permission, interrupt a local sample and reconnect the output. No buffered sentence may resume. Keep the microphone off until a separate voice trial.
+
+Both experiments are pending. The [pilot decision](docs/build-plan.md#pilot-decision) defines the evidence required before expanding the build.
 
 ![Forge tiled review with an editor, terminal and agent panels](previews/AETHER-Forge.png)
 
