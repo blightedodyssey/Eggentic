@@ -29,7 +29,7 @@ func Run() Report {
 	rep := Report{
 		CoordinatorVersion: "0.1.0-pilot",
 		GoRuntime:          runtime.Version(),
-		PilotScope:         "A+B isolated (synthetic fixtures; C1 playback & C2 capture off)",
+		PilotScope:         "A+B isolated + opt-in C1 playback check (C2 capture off)",
 	}
 	rep.Checks = append(rep.Checks,
 		checkOmarchy(),

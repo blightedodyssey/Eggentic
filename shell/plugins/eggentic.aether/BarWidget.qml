@@ -39,30 +39,30 @@ BarWidget {
   }
 
   Commons.Translations {
-    id: strings
+    id: tr
     directory: Qt.resolvedUrl("i18n")
   }
 
   readonly property string barLabelText: {
-    if (root.queueStale) return strings.t("bar.stale")
+    if (root.queueStale) return tr.t("bar.stale")
     if (root.clampedPending > 0) {
-      return "\u2022 " + strings.tn("bar.needs_you", root.clampedPending).arg(Commons.I18n.formatNumber(root.clampedPending))
+      return "\u2022 " + tr.tn("bar.needs_you", root.clampedPending).arg(Commons.I18n.formatNumber(root.clampedPending))
     }
-    return strings.t("bar.idle")
+    return tr.t("bar.idle")
   }
 
   readonly property string safeTooltipText: {
-    if (root.queueStale) return Model.sanitizeText(strings.t("tooltip.stale"), Model.MAX_TOOLTIP_LEN)
+    if (root.queueStale) return Model.sanitizeText(tr.t("tooltip.stale"), Model.MAX_TOOLTIP_LEN)
     if (root.clampedPending > 0) {
       var detail = Model.sanitizeText(root.previewSummary !== "" ? root.previewSummary : "fixture", Model.MAX_TITLE_LEN)
       return Model.sanitizeText(
-        strings.tn("tooltip.pending", root.clampedPending)
+        tr.tn("tooltip.pending", root.clampedPending)
           .arg(Commons.I18n.formatNumber(root.clampedPending))
           .arg(detail),
         Model.MAX_TOOLTIP_LEN
       )
     }
-    return Model.sanitizeText(strings.t("tooltip.idle"), Model.MAX_TOOLTIP_LEN)
+    return Model.sanitizeText(tr.t("tooltip.idle"), Model.MAX_TOOLTIP_LEN)
   }
 
   WidgetButton {
@@ -81,13 +81,14 @@ BarWidget {
     }
   }
 
-  // On-demand PopupCard: instantiated only while open in a live bar so idle
-  // widgets hold zero layer-shell windows and offscreen previews load cleanly.
+  // On-demand KeyboardPanel: instantiated only while open in a live bar so idle
+  // widgets hold zero layer-shell windows, offscreen previews load cleanly, and
+  // Escape + click-outside dismissal both work on Wayland.
   Loader {
     id: popupLoader
     active: root.popupOpen && root.bar !== null
     sourceComponent: Component {
-      PopupCard {
+      KeyboardPanel {
         id: popup
         anchorItem: root
         bar: root.bar
@@ -96,16 +97,21 @@ BarWidget {
         contentWidth: popup.fittedContentWidth(Style.space(380))
         contentHeight: popup.fittedContentHeight(content.implicitHeight)
 
-        PanelContent {
-          id: content
-          width: parent.width
-          strings: strings
-          activeVerb: root.activeVerb
-          queueStale: root.queueStale
-          focusEnabled: root.focusEnabled
-          hasPriorWindow: root.hasPriorWindow
-          onVerbChosen: function(v) { root.activeVerb = v }
-          onRefreshRequested: root.queueStale = false
+        PanelKeyCatcher {
+          anchors.fill: parent
+          onCloseRequested: root.close()
+
+          PanelContent {
+            id: content
+            width: parent.width
+            strings: tr
+            activeVerb: root.activeVerb
+            queueStale: root.queueStale
+            focusEnabled: root.focusEnabled
+            hasPriorWindow: root.hasPriorWindow
+            onVerbChosen: function(v) { root.activeVerb = v }
+            onRefreshRequested: root.queueStale = false
+          }
         }
       }
     }

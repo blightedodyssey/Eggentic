@@ -7,16 +7,17 @@
 ## Current state
 
 - **Branch:** `antigravity/pilot-p1` (branched from `master` at `3ffa64c`)
-- **Latest pilot commit:** `1bc4165` (*Add isolated A+B pilot: Go focus queue, 20-case P1 matrix, and plugin preview*)
-- **Completed & verified (offline / fixtures):**
+- **Completed & verified:**
   - Disposable profile backup, SHA-256 parity verification, and user-drift diff refusal (`internal/profile`, 2/2 tests + stock `shell.json` CLI rehearsal)
-  - Single stdlib-only Go coordinator (`cmd/aether`, `internal/queue`, `internal/doctor`)
+  - Single stdlib-only Go coordinator (`cmd/aether`, `internal/queue`, `internal/doctor`, `internal/playback`)
   - 20-case P1 focus matrix (`internal/pilot`: 20/20 PASS, `focus_safe=true`, `Launches: 0, Approvals: 0, Submits: 0`)
-  - Isolated Quickshell plugin preview (`shell/plugins/eggentic.aether`: `omarchy plugin validate` PASS, `node --test tests/plugin-model.test.mjs` 6/6 PASS, offscreen `BarWidget` and `PanelContent` renders clean with 0 QML errors/warnings)
+  - Isolated Quickshell plugin preview (`shell/plugins/eggentic.aether`: `omarchy plugin validate` PASS, `node --test tests/plugin-model.test.mjs` 6/6 PASS, live Wayland `2x` HiDPI renders clean, live layer-shell `KeyboardPanel` + `PanelKeyCatcher` open/close verified with `0` plugin warnings after fixing a `strings: strings` self-binding defect)
   - Preview-only palette (`themes/eggentic-aether-preview/colors.toml`: 0 color/contrast issues via `omarchy agent look theme`; documented `1536x1024 < 1920x1080` wallpaper size note retained)
-- **Authorized for the next session (user explicitly approved):**
-  1. Run the **read-only live Stage 0 baseline** on the host Wayland/Hyprland session.
-  2. Build and run the independent **C1 / P2 playback interruption harness** (microphone OFF).
+  - Read-only live Stage 0 host baseline: `aether doctor` verified `hyprland_compositor [ok]` (`1` HiDPI monitor at `2x` scale); confirmed all 5 candidate shortcuts (`Super+A`, `Super+L`, `Super+D`, `Right Alt`, `Super+Tab`) are already owned on the host; confirmed an existing personal `aether` theme is present (never overwrite); verified `omarchy-launch-tui --app-id` pass-through; confirmed no `herdr` daemon is running
+  - Independent C1 / P2 playback interruption pilot (`internal/playback` + `aether measure`, microphone OFF): `go test -race` 5/5 PASS; live `aether measure --live --trials 20` on `output-1 (built-in-analog)` (`PipeWire`) recorded software stop min `1.04` / p50 `1.16` / p95 `1.44` / max `1.53 ms`, `0` sentence-2 plays, `0` post-mute replays across disconnect/reconnect/lock, crash-to-text-only PASS; acoustic silence latency honestly marked `UNVERIFIED` (keep text-only fallback)
+- **Next scope (awaiting user authorization before mutating live adapters/profiles):**
+  1. Rehearse disposable profile backup/verify/restore and connect a read-only/opt-in `--live` Hyprland + Herdr `FocusAdapter` against a disposable Herdr session.
+  2. Optionally measure external acoustic silence latency for P2 (and test additional Bluetooth/USB/HDMI outputs when connected).
 
 ## Exact next steps
 
@@ -28,44 +29,27 @@ Run at the repository root on branch `antigravity/pilot-p1`:
 git status -sb
 git log -3 --oneline
 git fetch origin
-go test -count=1 ./...
+go test -race -count=1 ./...
+go run ./cmd/aether measure
 node --test tests/plugin-model.test.mjs
 omarchy plugin validate shell/plugins/eggentic.aether
 ```
 
 Confirm no unexpected changes exist on `master` or parallel remote branches before editing.
 
-### Step 2 · Run the read-only live Stage 0 check (host session)
+### Step 2 · Live Stage 0 baseline & C1 / P2 playback pilot (Completed)
 
-Inspect live host capabilities without mutating `~/.config/omarchy`, `~/.config/hypr`, themes, or services:
+Both authorized stages are recorded (redacted) in [docs/pilot-p1-results.md](pilot-p1-results.md):
 
-1. `go run ./cmd/aether doctor` — verify `hyprland_compositor` transitions from `unverified` to `ok`.
-2. Check monitor geometry and scale (`hyprctl monitors -j`).
-3. Check active shortcut ownership (`hyprctl binds -j`) against `Super + A`, `Super + L`, `Super + D`, `Right Alt`, and `Super + Tab`.
-4. Check loaded shell plugins (`omarchy plugin list --json`) and verify whether a personal Aether theme already exists (never overwrite it).
-5. Verify terminal `--app-id` pairing behavior with `omarchy-launch-tui` and live `herdr api snapshot`.
-6. Run on-screen `omarchy agent look plugin shell/plugins/eggentic.aether` (and verify `PopupCard` opens, dismisses on click-outside/Escape, and leaves zero QML errors on the live Wayland session).
-7. Record only **redacted pass/fail capability summaries** in [docs/pilot-p1-results.md](pilot-p1-results.md). Keep hostnames, usernames, private paths, personal bindings, and live window titles out of the public repository.
+- **Stage 0 findings to carry forward:** Do not claim `Super+A`, `Super+L`, `Super+D`, `Right Alt`, or `Super+Tab` by default (all 5 are owned on the host). Keep `themes/eggentic-aether-preview` strictly separate from the host's personal `aether` theme.
+- **P2 posture:** Software stop and mute/disconnect/reconnect/lock safety pass (`0` sentence-2 plays, `0` post-mute replays), while external acoustic silence latency remains `UNVERIFIED` and Bluetooth/USB/HDMI outputs were not connected. Keep feedback text-only until external acoustic verification passes.
 
-### Step 3 · Build and run the C1 / P2 playback interruption pilot
+### Step 3 · Gate before connecting live focus adapters (Next)
 
-Keep C1 completely independent from P1 focus and leave the **microphone OFF**:
+Only after explicit user authorization for live disposable-session focus trials:
 
-1. Add a focused stdlib-only Go package (`internal/playback`) and wire `aether measure` in `cmd/aether/main.go`.
-2. Tag every queued utterance with `(turn_id, device_generation)`. Stopping or muting must invalidate both, clear queued synthesis, and immediately stop playback so a second queued sentence **never** plays.
-3. Build a deterministic unit test suite first (fake audio sink proving cancellation, mute, disconnect/reconnect, lock, and zero replay of sentence 2).
-4. With explicit local playback on approved output devices, run **20 interruption trials per supported output** (`docs/build-plan.md#pilot-decision`):
-   - Queue two synthetic local sentences; interrupt sentence 1 with `Stop`.
-   - Test mute followed by output disconnect, reconnect, and session lock.
-   - Report per-output stop latency and measurement method honestly: **do not report software/button stop timing as acoustic silence latency** — mark acoustic timing `UNVERIFIED` unless measured externally.
-5. Record C1/P2 results and fallback posture in [docs/pilot-p1-results.md](pilot-p1-results.md). If any output replays after mute or fails safety checks, disable speech on that route and keep feedback text-only.
-
-### Step 4 · Gate before connecting live focus adapters
-
-Only after Steps 2 and 3 are recorded:
-
-1. Rehearse `aether profile backup` on a fresh disposable test profile directory and verify hash parity (`docs/pilot-rollback.md`).
-2. Keep the live Hyprland + Herdr `FocusAdapter` behind an explicit opt-in flag (`--live`) while keeping the bar widget informational until live P1 focus verification passes.
+1. Rehearse `aether profile backup` / `verify` / `restore` on a fresh disposable test profile directory and verify hash parity (`docs/pilot-rollback.md`).
+2. Add a live Hyprland + Herdr `FocusAdapter` behind an explicit opt-in flag (`--live`) while keeping the bar widget informational until live P1 focus verification passes against a disposable Herdr session.
 3. Re-estimate Stage 2 (workspace continuity) before expanding scope.
 
 ## Boundaries & invariants to preserve

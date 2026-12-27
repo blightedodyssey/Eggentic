@@ -8,6 +8,7 @@ import (
 
 	"github.com/blightedodyssey/Eggentic/internal/doctor"
 	"github.com/blightedodyssey/Eggentic/internal/pilot"
+	"github.com/blightedodyssey/Eggentic/internal/playback"
 	"github.com/blightedodyssey/Eggentic/internal/profile"
 	"github.com/blightedodyssey/Eggentic/internal/queue"
 )
@@ -26,6 +27,8 @@ func main() {
 		runFocusDemo(os.Args[2:])
 	case "profile":
 		runProfile(os.Args[2:])
+	case "measure":
+		runMeasure(os.Args[2:])
 	case "-h", "--help", "help":
 		printUsage()
 	default:
@@ -44,7 +47,9 @@ Usage:
   aether focus [--json]                          Run the end-to-end blocked-event, Back, and stale-replay sequence
   aether profile backup  --profile DIR --backup DIR
   aether profile verify  --profile DIR --backup DIR
-  aether profile restore --profile DIR --backup DIR`)
+  aether profile restore --profile DIR --backup DIR
+  aether measure [--live] [--trials N] [--json | --markdown]
+                                                 Run independent C1/P2 playback interruption check (mic OFF)`)
 }
 
 func runDoctor(args []string) {
@@ -206,6 +211,51 @@ func runProfile(args []string) {
 	default:
 		fmt.Fprintf(os.Stderr, "unknown profile subcommand %q\n", sub)
 		os.Exit(2)
+	}
+}
+
+func runMeasure(args []string) {
+	fs := flag.NewFlagSet("measure", flag.ExitOnError)
+	live := fs.Bool("live", false, "run supervised local playback trials on live PipeWire outputs (microphone OFF)")
+	trials := fs.Int("trials", playback.DefaultTrialCount, "number of interruption trials per output")
+	asJSON := fs.Bool("json", false, "output JSON")
+	asMD := fs.Bool("markdown", false, "output Markdown table")
+	_ = fs.Parse(args)
+
+	var (
+		rep playback.MeasureReport
+		err error
+	)
+	if *live {
+		opts := playback.DefaultLiveOptions()
+		opts.Trials = *trials
+		rep, err = playback.RunLiveMeasure(opts)
+		must(err)
+	} else {
+		opts := playback.DefaultFixtureOptions()
+		opts.Trials = *trials
+		rep = playback.RunFixtureMeasure(opts)
+	}
+
+	switch {
+	case *asJSON:
+		writeJSON(rep)
+	case *asMD:
+		fmt.Print(rep.FormatMarkdown())
+	default:
+		fmt.Printf("C1 / P2 Playback Interruption (%s)\n", rep.Mode)
+		fmt.Printf("Microphone: %s\n", rep.Microphone)
+		fmt.Printf("Method:     %s\n", rep.MeasurementMethod)
+		for _, o := range rep.Outputs {
+			fmt.Printf("- %-30s trials=%d stop_ms(min/p50/p95/max)=%.2f/%.2f/%.2f/%.2f s2_plays=%d mute_replays=%d acoustic=UNVERIFIED pass=%v\n",
+				o.OutputLabel, o.Trials,
+				o.SoftwareStopMinMs, o.SoftwareStopP50Ms, o.SoftwareStopP95Ms, o.SoftwareStopMaxMs,
+				o.SecondSentencePlays, o.PostMuteReplays, o.Pass)
+			fmt.Printf("  Fallback: %s\n", o.FallbackPosture)
+		}
+	}
+	if !rep.AllSoftwareSafe {
+		os.Exit(1)
 	}
 }
 

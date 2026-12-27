@@ -5,9 +5,9 @@
 ## Status summary
 
 - **Branch:** `antigravity/pilot-p1` (branched from `master` at `3ffa64c`)
-- **Scope exercised:** Isolated **Scope A** (Quickshell plugin + preview-only palette) and **Scope B** (Go review-queue coordinator + synthetic fixture P1 matrix + disposable profile recovery)
-- **Outside scope (not started):** C1 audio playback / P2 interruption trial, C2 microphone capture, live compositor focus switching, background service startup, package installation, and Obsidian vault writes
-- **Fallback posture:** Keep the review queue **informational** until live Hyprland + Herdr verification runs against a disposable test profile
+- **Scope exercised:** Isolated **Scope A** (Quickshell plugin + preview-only palette), **Scope B** (Go review-queue coordinator + synthetic fixture P1 matrix + disposable profile recovery), read-only **Stage 0 live host baseline**, and independent **Scope C1 / P2 playback interruption pilot** (microphone OFF)
+- **Outside scope (not started):** C2 microphone capture / voice commands, live compositor focus switching, starting a live Herdr daemon, background service startup, package installation, applying preview themes, and Obsidian vault writes
+- **Fallback posture:** Keep the review queue **informational** until live Hyprland + disposable Herdr P1 focus verification passes; keep speech feedback **text-only** until external acoustic silence latency (<100 ms p95) is verified on target outputs
 
 | Gate | Status | Evidence |
 |---|---|---|
@@ -15,10 +15,10 @@
 | P1 · Find and return (fixtures) | **PASS (20/20)** | `go test -v ./internal/pilot` and `go run ./cmd/aether replay` — 0 failures, 0 unintended launches/approvals/submits |
 | End-to-end blocked -> Back -> stale replay | **PASS (fixtures)** | `go run ./cmd/aether focus` — verified `blocked` is not approval, exact `Back` return, and stale ID replay rejected after reconnect |
 | Plugin manifest & UI safety | **PASS** | `omarchy plugin validate shell/plugins/eggentic.aether` + `node --test tests/plugin-model.test.mjs` (6/6 pass: markup neutralization, length/count caps, non-approval label, stale blocking) |
-| Bar widget & panel QML checks | **PASS (offscreen)** | `omarchy agent look plugin` rendered idle (`60x26`), pending (`110x26`, with markup-shaped tooltip input), and stale (`118x26`) with zero QML errors; `PanelContent.qml` rendered clean (`400x430`) with zero warnings after fixing a height binding loop on the stale banner |
+| Bar widget & panel QML checks | **PASS (live Wayland + offscreen)** | Live `omarchy agent look plugin` at `2x` scale rendered idle (`70x30`), pending (`129x30`, markup-shaped tooltip input), and stale (`137x30`) with zero QML errors; live layer-shell `KeyboardPanel` open/close check caught and fixed a `strings: strings` self-binding bug in `BarWidget.qml` and upgraded the popup to `KeyboardPanel` + `PanelKeyCatcher` (Escape + click-outside dismissal) with `0` plugin warnings |
 | Preview palette contrast | **PASS (colors) / NOTE (wallpaper)** | `omarchy agent look theme` passed all required key and contrast checks on `#151A2C`; reported the documented wallpaper resolution limitation (`1536x1024 < 1920x1080`) |
-| Live compositor / Herdr socket trial | **UNVERIFIED** | Hyprland compositor socket was unreachable from the isolated build environment (`aether doctor` reports `hyprland_compositor [unverified]`); on-screen layer-shell `PopupCard` open and live shortcut conflict inspection remain pending |
-| P2 · Stop playback (C1) | **UNVERIFIED (deferred)** | Requires separate playback authorization and per-output acoustic measurement; microphone stays off |
+| Live Stage 0 host baseline (read-only) | **PASS (compositor) / PENDING (live Herdr)** | Live host `aether doctor` reported `hyprland_compositor [ok]` (`1` HiDPI display at `2x` scale); all `5` candidate shortcuts (`Super+A`, `Super+L`, `Super+D`, `Right Alt`, `Super+Tab`) are already owned on the host; existing personal `aether` theme detected (must never overwrite); `omarchy-launch-tui` `--app-id` pass-through verified; `herdr api snapshot` returned `server_not_running` (read-only check did not start a daemon) |
+| P2 · Stop playback (C1, mic OFF) | **PASS (software) / UNVERIFIED (acoustic)** | `go test -race -v ./internal/playback/...` (5/5 pass) + live `aether measure --live --trials 20` on `output-1 (built-in-analog)` (`PipeWire`): software stop min `1.04` / p50 `1.16` / p95 `1.44` / max `1.53 ms`, `0` sentence-2 plays, `0` post-mute replays across disconnect/reconnect/lock, crash-to-text-only pass. External acoustic silence latency remains **UNVERIFIED**; Bluetooth/USB/HDMI outputs not connected during check |
 
 ## Capability check (`aether doctor`)
 
@@ -27,7 +27,18 @@ Read-only check run without modifying system state or reading secrets:
 - `omarchy_shell`: `ok` — installed Omarchy shell `4.0.0.alpha`
 - `herdr_schema`: `ok` — `herdr 0.9.5`; verified `events.subscribe`, `pane.agent_status_changed`, `agent.focus`, `agent.list`, `pane.list`, and `client` in bundled JSON schema
 - `omarchy_plugin_validator`: `ok` — `omarchy-plugin-validate` available
-- `hyprland_compositor`: `unverified` — compositor socket unreachable from the isolated environment; live monitor scale, binding ownership, and window pairing checks remain pending
+- `hyprland_compositor`: `ok` (live host session) — compositor reachable; single HiDPI monitor at `2x` scale observed (redacted; hardware model/serial omitted)
+
+## Live Stage 0 baseline (read-only, redacted)
+
+Inspected without modifying `~/.config/omarchy`, `~/.config/hypr`, themes, or running services:
+
+- **Display geometry:** 1 active HiDPI monitor at `2x` scale (`DPMS` on during live preview checks).
+- **Shortcut ownership (`hyprctl binds -j`):** All 5 candidate shortcuts (`Super+A`, `Super+L`, `Super+D`, `Right Alt`, `Super+Tab`) are already bound on the host desktop. AETHER must ship with **zero** default compositor shortcut claims; bindings remain strictly user-assigned.
+- **Shell plugins & theme collision check:** `eggentic.aether` is not loaded in the live bar; an existing personal `aether` theme directory is present on the host, confirming `themes/eggentic-aether-preview` must stay isolated and preview-only.
+- **Terminal `--app-id` pairing:** Verified `omarchy-launch-tui` supports `--app-id=<id>` and forwards it to `omarchy-launch-terminal` while setting the window title via OSC 2 so compositor app-id matching stays deterministic.
+- **Live Herdr server:** `herdr api snapshot` returned `server_not_running` (no daemon started during read-only inspection). Live Herdr pairing remains pending an explicitly authorized disposable session.
+- **Live Wayland plugin & popup check:** `omarchy agent look plugin` rendered idle (`70x30`), pending (`129x30`), and stale (`137x30`) cleanly at `2x` scale. An isolated live Wayland layer-shell open/close check caught a QML `strings: strings` self-binding defect in `BarWidget.qml`; fixed by renaming the local `Translations` id to `tr` and upgrading the on-demand popup from `PopupCard` to `KeyboardPanel` + `PanelKeyCatcher` so Escape and outside-click dismissal both work (`0` plugin warnings/errors on re-check).
 
 ## P1 · 20-case focus matrix (synthetic fixtures)
 
@@ -71,19 +82,35 @@ All 20 cases ran through the real Go reducer (`internal/queue`) and deterministi
   - Verified by `omarchy agent look theme` against `wallpapers/Midnight-Observatory.png` in a temporary staging directory: **0** color/contrast problems (`#F5F5FF` on `#151A2C` = 15.94:1, `#AEB7D0` = 8.62:1, `#BCAFFF` = 8.81:1).
   - Retained known limitation: source wallpapers are `1536x1024` (below Omarchy's `1920x1080` theme-production floor); do not package as a production theme until higher-resolution art is supplied or scaled output is explicitly approved on native hardware.
 
+## P2 · Stop playback pilot (C1, microphone OFF)
+
+Executed independently from P1 focus via `internal/playback` (`go test -race -count=1 -v ./internal/playback/...`, 5/5 pass) and `go run ./cmd/aether measure` (offline fixture + supervised live PipeWire output). Every queued utterance is tagged with `(turn_id, device_generation)`. `Stop`, `Mute`, `Disconnect`, `Reconnect`, `Lock`, and sink errors invalidate both generations, clear queued synthesis, and immediately stop playback. Zero audio input/capture devices were opened.
+
+| Output | Driver | Trials | Software Stop min/p50/p95/max (ms) | Sentence-2 Plays | Mute->Disc->Reconn->Lock | Crash->TextOnly | Acoustic Silence | Result |
+|---|---|---:|---|---:|---|---|---|---|
+| `output-fixture (synthetic-sink)` | `FakeSink` | 20 | 1.08 / 1.18 / 1.33 / 1.34 | 0 | PASS (0 replays) | PASS | UNVERIFIED | PASS (software) |
+| `output-1 (built-in-analog)` | `PipeWire` | 20 | 1.04 / 1.16 / 1.44 / 1.53 | 0 | PASS (0 replays) | PASS | UNVERIFIED | PASS (software) |
+
+- **Measurement method:** Software wall-clock timer from `Controller.Stop()` to `pw-play` process `SIGKILL` + `Wait` exit (`--raw --rate 48000 --channels 1 --format s16 --latency 20ms --volume 0.12`).
+- **Honest acoustic caveat:** Software process termination (`1.44 ms` p95) does **not** prove audible acoustic silence latency at the listener's ears (PipeWire + ALSA hardware ring-buffer drain is not measured without an external microphone or hardware loopback). Acoustic timing is recorded as **UNVERIFIED** and the `<100 ms` fast-interruption claim remains blocked.
+- **Missing outputs:** Bluetooth, USB audio, and HDMI outputs were not connected on this host during the run and remain **UNVERIFIED**.
+- **Fallback posture:** Keep feedback **text-only** until external acoustic silence measurement passes on every supported output route.
+
 ## Re-run commands
 
 ```bash
-go test -v ./...
+go test -race -count=1 ./...
 go run ./cmd/aether doctor
 go run ./cmd/aether focus
 go run ./cmd/aether replay
+go run ./cmd/aether measure
+go run ./cmd/aether measure --live --trials 20
 node --test tests/plugin-model.test.mjs
 omarchy plugin validate shell/plugins/eggentic.aether
 ```
 
-## Remaining prerequisites before enabling live focus
+## Remaining prerequisites before enabling live focus or speech
 
-1. Run `aether doctor` and live Hyprland/Herdr read-only inspection on an unlocked host session (monitors, scale, active user shortcuts, terminal `--app-id` ownership).
-2. Visually inspect on-screen `PopupCard` open/close and Escape handling in a disposable profile before adding `eggentic.aether` to any live bar.
-3. Run the independent C1 / P2 playback interruption test separately before enabling audio feedback.
+1. Rehearse `aether profile backup` / `verify` / `restore` on a fresh disposable test profile directory before connecting a live Hyprland + Herdr `FocusAdapter` (kept behind explicit `--live` opt-in).
+2. Run live P1 focus verification against a disposable Herdr session while keeping the bar widget informational until live P1 passes.
+3. Attach a permitted external acoustic measurement (and test additional Bluetooth/USB/HDMI outputs when available) before enabling speech feedback or claiming `<100 ms` acoustic stop latency.
