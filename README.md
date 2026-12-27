@@ -4,7 +4,7 @@
 
 **Design study · No installer or running desktop yet.** Screens contain fictional tasks and example data. Performance numbers are targets.
 
-[Illustrated guide · 24 pages](docs/field-guide.pdf) · [Engineering plan](docs/build-plan.md) · [Retrospective](docs/review.md)
+[Session handoff](HANDOFF.md) · [Illustrated guide · 24 pages](docs/field-guide.pdf) · [Engineering plan](docs/build-plan.md) · [Retrospective](docs/review.md)
 
 ![AETHER Home with a single code review waiting against an alpine night sky](previews/home.png)
 
