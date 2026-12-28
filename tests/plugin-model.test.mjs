@@ -74,7 +74,7 @@ test('a click that led nowhere always has something to say', () => {
   assert.deepEqual(Model.parseClick('{"went":true,"back":true,"outcome":{}}\n'), { went: true, why: '', back: true })
   assert.deepEqual(Model.parseClick('{"went":false,"why":"busy","back":false}'), { went: false, why: 'busy', back: false })
   for (const text of ['', 'usage', 'null', '[]', '7', '{"went":"true","back":1}']) {
-    assert.deepEqual(Model.parseClick(text), { went: false, why: '', back: false }, text)
+    assert.deepEqual(Model.parseClick(text), { went: false, why: '', back: null }, text)
   }
   const texts = require('../shell/plugins/eggentic.aether/i18n/en.json')
   for (const verb of ['show', 'back']) {

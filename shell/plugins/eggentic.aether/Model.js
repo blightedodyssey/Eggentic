@@ -142,14 +142,14 @@ function canFocusItem(item, queueStale, focusEnabled) {
 }
 
 // What the command behind "Focus pane" and "Back" printed. Without a readable
-// answer it didn't go anywhere.
+// answer it didn't go anywhere, and whether there is a way back is as before.
 function parseClick(text) {
   var result = null
   try {
     result = JSON.parse(String(text))
   } catch (e) {}
   if (!result || typeof result !== "object") result = {}
-  return { went: result.went === true, why: String(result.why || ""), back: result.back === true }
+  return { went: result.went === true, why: String(result.why || ""), back: typeof result.back === "boolean" ? result.back : null }
 }
 
 // Why a click led nowhere, as a string key.

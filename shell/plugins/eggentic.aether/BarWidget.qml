@@ -115,7 +115,7 @@ BarWidget {
     var result = Model.parseClick(goer.answer)
     var all = root.bar !== null && typeof root.bar.moduleWidgets === "function"
       ? root.bar.moduleWidgets(root.moduleName) : [root]
-    for (var i = 0; i < all.length; i++) if (all[i]) all[i].hasPriorWindow = result.back
+    if (result.back !== null) for (var i = 0; i < all.length; i++) if (all[i]) all[i].hasPriorWindow = result.back
     if (result.went) return
     root.notice = Model.noticeKey(goer.verb, result.why)
     if (Date.now() - goer.since < 1000) root.open()
