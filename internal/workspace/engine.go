@@ -135,8 +135,9 @@ func (e *Engine) Apply(snap LayoutSnapshot, opts ApplyOptions) (RestoreResult, e
 
 	plan := buildPlan(snap, monitors, windows, timedOutRoles)
 
-	// Record single Undo snapshot BEFORE mutating any workspace state.
-	rec := captureUndoRecord(snap.WorkspaceID, priorMode, windows)
+	// Record single Undo snapshot BEFORE mutating any workspace state,
+	// scoped strictly to windows on snap.WorkspaceID or touched by plan.Actions.
+	rec := captureUndoRecord(snap.WorkspaceID, priorMode, windows, plan.Actions)
 
 	if err := e.adapter.SetWorkspaceMode(snap.WorkspaceID, snap.Mode); err != nil {
 		return RestoreResult{Plan: plan}, fmt.Errorf("set workspace mode: %w", err)
@@ -314,7 +315,13 @@ func (e *Engine) waitForExpectedWindows(snap LayoutSnapshot, opts ApplyOptions) 
 	return windows, timedOut, nil
 }
 
-func captureUndoRecord(workspaceID int, priorMode Mode, windows []OpenWindow) undoRecord {
+func captureUndoRecord(workspaceID int, priorMode Mode, windows []OpenWindow, actions []PlannedAction) undoRecord {
+	touched := make(map[string]bool, len(actions))
+	for _, act := range actions {
+		if act.WindowID != "" {
+			touched[act.WindowID] = true
+		}
+	}
 	rec := undoRecord{
 		SchemaVersion: undoSchemaVersion,
 		WorkspaceID:   workspaceID,
@@ -326,6 +333,9 @@ func captureUndoRecord(workspaceID int, priorMode Mode, windows []OpenWindow) un
 	}
 	var scrolls []scrollEntry
 	for _, w := range windows {
+		if w.WorkspaceID != workspaceID && !touched[w.WindowID] {
+			continue
+		}
 		rec.Windows = append(rec.Windows, undoWindowState{
 			WindowID:    w.WindowID,
 			WorkspaceID: w.WorkspaceID,

@@ -339,3 +339,27 @@ func TestDefaultUndoPathUsesXDGStateHome(t *testing.T) {
 		t.Fatalf("expected %q, got %q", want, got)
 	}
 }
+
+func TestUndoScopesStrictlyToTargetWorkspaceAndTouchedWindows(t *testing.T) {
+	ad := NewFakeAdapter()
+	ad.Modes[9] = ModeScrolling
+	ad.WindowList = []OpenWindow{
+		{WindowID: "win-other-1", AppID: "browser", WorkspaceID: 1, MonitorID: "eDP-1"},
+		{WindowID: "win-other-3", AppID: "editor", WorkspaceID: 3, MonitorID: "eDP-1"},
+	}
+	snap := LayoutSnapshot{
+		SchemaVersion: 1, Name: "empty-ws9", ProjectID: "u2", WorkspaceID: 9, Mode: ModeFreeform,
+		Roles: []RoleSpec{{RoleID: "term", ProjectID: "u2", AppID: "eggentic.u2.missing", Optional: true}},
+	}
+	eng := NewEngine(ad)
+	if _, err := eng.Apply(snap, ApplyOptions{DryRun: false}); err != nil {
+		t.Fatalf("Apply: %v", err)
+	}
+	u, err := eng.Undo()
+	if err != nil {
+		t.Fatalf("Undo: %v", err)
+	}
+	if !u.Undone || u.RestoredMode != ModeScrolling || u.RestoredWindows != 0 || u.SkippedClosed != 0 {
+		t.Fatalf("expected Undo on empty ws9 to touch 0 unrelated windows, got %+v", u)
+	}
+}

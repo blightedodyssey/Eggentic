@@ -139,6 +139,20 @@ Executed independently from P1 focus via `internal/playback` (`go test -race -co
 - **Missing outputs:** Bluetooth, USB audio, and HDMI outputs were not connected on this host during the run and remain **UNVERIFIED**.
 - **Fallback posture:** Keep feedback **text-only** until external acoustic silence measurement passes on every supported output route.
 
+## Stage 2 · Live disposable workspace restore trial (`U2`)
+
+Authorized live rehearsal on an empty unused Hyprland workspace (`ws=9`, prior Omarchy mode `scrolling`, active user workspace `ws=3` untouched, `1` HiDPI monitor `eDP-1` at `2x` scale) using a temporary `--undo-file` (zero touches to `~/.config/hypr`, `~/.config/omarchy`, or `~/.local/state/aether`):
+
+| Step | Command / Action | Expected | Observed | Result |
+|---|---|---|---|---|
+| `U2-01` | `aether restore --plan <disposable-freeform> --live` (dry-run) | Zero mutations, `undo=false`, missing roles skipped with repair hints | `DRY-RUN PLAN`, `ws=9 mode=freeform (floating)`, `matched=0 missing=2`, `undo=false` | PASS |
+| `U2-02` | `aether restore --plan <disposable-freeform> --apply --live` | Apply `o.workspace_mode` (`floating`) + `omarchy-shell` refresh, persist single Undo, zero launches | `APPLIED`, `ws=9 mode=freeform (floating)`, wait timeout skipped missing roles with repair offers, `undo=true` | PASS |
+| `U2-03` | `aether restore --undo --live` (first Undo) | Revert `ws=9` to `scrolling`, consume persisted Undo file (one-shot) | `undone=true mode=scrolling`, Undo file removed, active `ws=3` and 4 user windows intact | PASS |
+| `U2-04` | `aether restore --undo --live` (second Undo) | Clean no-op after one-shot consumption | `undone=false` (`no prior layout change recorded for Undo`) | PASS |
+
+- **Live defect caught & fixed:** During `U2-03`, `captureUndoRecord` recorded all 4 open windows on unrelated workspaces (`ws 1, 2, 3, 5`) and issued no-op `hl.dsp.window.move` dispatches to their existing workspaces (`restored=4`). While this live-verified `F1`'s Hyprland `0.57.2` Lua `hl.dsp.window.move({ workspace, follow = false, window })` dispatcher with zero visual drift, `captureUndoRecord` was tightened immediately afterward to scope Undo strictly to windows on `snap.WorkspaceID` or explicitly touched by `plan.Actions` (`TestUndoScopesStrictlyToTargetWorkspaceAndTouchedWindows`).
+- **Scope caveat:** Live window placement (`PlaceFloating` + `SetTileRatio`) on a spawned disposable window remains `UNVERIFIED` on live Hyprland (no disposable window was spawned during `U2` to keep the session non-disruptive; covered by deterministic unit tests and the 10-case Stage 2 matrix).
+
 ## Re-run commands
 
 ```bash
@@ -148,6 +162,8 @@ go run ./cmd/aether focus
 go run ./cmd/aether focus --live --session <disposable-session> --app-id <deterministic-app-id> --markdown
 go run ./cmd/aether replay
 go run ./cmd/aether restore
+go run ./cmd/aether restore --plan <disposable-snapshot.json> --live
+go run ./cmd/aether restore --undo --live --undo-file <path>
 go run ./cmd/aether measure
 go run ./cmd/aether measure --live --trials 20
 node --test tests/plugin-model.test.mjs
