@@ -24,7 +24,7 @@ Rectangle {
     anchors.margins: Style.space(6)
     text: root.text
     color: root.warns ? "#F5F5FF" : Commons.Color.popups.text
-    font.family: root.mono ? "JetBrains Mono" : Style.font.family
+    font.family: root.mono ? "monospace" : Style.font.family
     font.pixelSize: root.mono ? Math.max(10, Style.font.body - 2) : Style.font.body
   }
 }
