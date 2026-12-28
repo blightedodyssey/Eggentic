@@ -149,19 +149,23 @@ func (d *desktop) launch(beside *window, hidden bool, argv ...string) (*window, 
 	if err != nil {
 		return nil, err
 	}
-	if err := d.place.PlaceFloating(w.id, "", at); err != nil {
-		return nil, err
-	}
 	return w, d.until(fmt.Sprintf("the window %s goes to %+v", class, at), func() (bool, error) {
 		all, err := d.place.Windows()
 		for _, x := range all {
-			if x.WindowID == w.id && x.Floating && near(x.Rect, at) {
+			if x.WindowID != w.id {
+				continue
+			}
+			if x.Floating && near(x.Rect, at) {
 				return true, nil
 			}
-			if x.WindowID == w.id {
-				err = fmt.Errorf("it is at %+v, floating: %t", x.Rect, x.Floating)
-			}
+			err = fmt.Errorf("it is at %+v, floating: %t", x.Rect, x.Floating)
 		}
+		// Again when it didn't work, because a window that just opened may still
+		// ask for a size of its own.
+		if err := d.place.PlaceFloating(w.id, "", at); err != nil {
+			return false, err
+		}
+		time.Sleep(100 * time.Millisecond)
 		return false, err
 	})
 }
