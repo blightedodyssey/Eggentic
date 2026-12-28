@@ -88,6 +88,9 @@ type HerdrPane struct {
 	Source                    string         `json:"source"`
 	TrustedStructuredApproval bool           `json:"trusted_structured_approval"`
 	Detached                  bool           `json:"detached"`
+	// Busy means that its window would refuse to go there now, because the
+	// person is typing in it or it has a question of its own open.
+	Busy                      bool           `json:"busy,omitempty"`
 	AttachedClients           []HerdrClient  `json:"attached_clients"`
 }
 

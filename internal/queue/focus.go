@@ -102,6 +102,17 @@ func (r *Reducer) Select(req SelectRequest) FocusOutcome {
 		}
 	}
 
+	if livePane.Busy {
+		return FocusOutcome{
+			Decision:      DecisionUnavailable,
+			Reason:        "its window is busy: somebody types there, or it has a question open",
+			PaneID:        livePane.Target.PaneID,
+			ProcessGen:    livePane.Target.ProcessGen,
+			ObservedState: item.State,
+			IsApproval:    item.TrustedStructuredApproval,
+		}
+	}
+
 	windows, err := r.adapter.ListWindows()
 	if err != nil {
 		return FocusOutcome{
