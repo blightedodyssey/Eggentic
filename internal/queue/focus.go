@@ -1,6 +1,7 @@
 package queue
 
 import (
+	"errors"
 	"fmt"
 	"sort"
 )
@@ -77,6 +78,12 @@ func (r *Reducer) Select(req SelectRequest) FocusOutcome {
 
 	// Re-read live pane from Herdr before mutating focus.
 	livePane, err := r.adapter.ReadPane(item.Target.PaneID)
+	if err != nil && !errors.Is(err, ErrNotFound) {
+		return FocusOutcome{
+			Decision: DecisionUnavailable,
+			Reason:   "the pane can't be read: " + err.Error(),
+		}
+	}
 	if err != nil {
 		r.rejectedStaleCount++
 		return FocusOutcome{
@@ -187,7 +194,9 @@ func (r *Reducer) Select(req SelectRequest) FocusOutcome {
 		}
 	}
 
-	if prevWinID != "" && prevWinID != chosen.window.WindowID {
+	if prevWinID == "" {
+		r.prior = PriorFocus{} // From an empty workspace. An older window is not the one that was left.
+	} else if prevWinID != chosen.window.WindowID {
 		r.prior = PriorFocus{
 			WindowID: prevWinID,
 			AppID:    prev.AppID,

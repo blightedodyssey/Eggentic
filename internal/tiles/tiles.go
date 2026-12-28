@@ -86,8 +86,10 @@ func (a *Adapter) ReadPane(paneID string) (queue.HerdrPane, error) {
 		}
 		at, err := ask(a.door(session), "")
 		switch {
-		case err != nil:
-			// An app without a door, or one that hangs: nothing can go there.
+		case errors.Is(err, fs.ErrNotExist), errors.Is(err, syscall.ECONNREFUSED):
+			// An app without a door: nothing can go there.
+		case err != nil: // One that hangs, or speaks another language.
+			return p, err
 		case at.Window == "":
 			// It runs in no window, or can't tell in which, as in tmux.
 		default:

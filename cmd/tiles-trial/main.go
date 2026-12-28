@@ -95,6 +95,9 @@ func trial(app string, elsewhere int, keep bool, only []string) (rep pilot.Matri
 	if err != nil {
 		return rep, err
 	}
+	if err := ready(elsewhere); err != nil {
+		return rep, err
+	}
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 	// Not in the runtime folder: the path to Hyprland's socket would get too

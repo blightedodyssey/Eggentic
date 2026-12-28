@@ -149,7 +149,31 @@ func (d *desktop) launch(beside *window, hidden bool, argv ...string) (*window, 
 	if err != nil {
 		return nil, err
 	}
-	return w, d.place.PlaceFloating(w.id, "", at)
+	if err := d.place.PlaceFloating(w.id, "", at); err != nil {
+		return nil, err
+	}
+	return w, d.until(fmt.Sprintf("the window %s goes to %+v", class, at), func() (bool, error) {
+		all, err := d.place.Windows()
+		for _, x := range all {
+			if x.WindowID == w.id && x.Floating && near(x.Rect, at) {
+				return true, nil
+			}
+			if x.WindowID == w.id {
+				err = fmt.Errorf("it is at %+v, floating: %t", x.Rect, x.Floating)
+			}
+		}
+		return false, err
+	})
+}
+
+// near leaves room for borders and for whole lines of text.
+func near(a, b workspace.PixelRect) bool {
+	for _, d := range []int{a.X - b.X, a.Y - b.Y, a.W - b.W, a.H - b.H} {
+		if d < -40 || d > 40 {
+			return false
+		}
+	}
+	return true
 }
 
 // room is the place of the nth window: a small one in the lower left corner to
