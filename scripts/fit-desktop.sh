@@ -19,6 +19,7 @@ TOGGLES="$STATE_HOME/omarchy/toggles/hypr"
 FILE="$TOGGLES/borderline.lua"
 WORKSPACE=6
 NUMBERS="omarchy.workspaces"
+THEME_DIR="$STATE_HOME/omarchy/current"
 
 fail() {
   echo "FAIL: $*" >&2
@@ -40,6 +41,11 @@ each_bar() {
   done
 }
 
+# The name of the theme, when it brings a bar of its own.
+theme_with_bar() {
+  [[ ! -f "$THEME_DIR/theme/unpacked/shell.json" ]] || tr -cd '[:alnum:]._ -' <"$THEME_DIR/theme.name"
+}
+
 without_numbers() { on_bar "$NUMBERS" || printf '%s ' "$1"; }
 
 put_numbers() {
@@ -54,11 +60,14 @@ take_numbers() {
   ! on_bar "$NUMBERS"
 }
 
-# The shortcuts on Super and one of the two keys, as "key: what it does".
+# The shortcuts on Super and one of the two keys, as "key: what it does". A
+# shortcut can also go by the place of the key: 56 is B, 29 is Y.
 shortcuts() {
   hyprctl binds -j | jq -r '.[]
-    | select(.modmask == 64 and (.submap // "") == "" and (.key | ascii_upcase | IN("B", "Y")))
-    | "Super+\(.key | ascii_upcase): \(.description // .arg // "")"'
+    | select(.modmask == 64 and (.submap // "") == "")
+    | ({"56": "B", "29": "Y"}[.keycode | tostring] // (.key | ascii_upcase)) as $key
+    | select($key | IN("B", "Y"))
+    | "Super+\($key): \(.description // .arg // "")"'
 }
 
 # Loads Hyprland's settings again and prints what is wrong with them. Asked for
@@ -68,8 +77,15 @@ reload() { hyprctl --batch "reload ; configerrors" | sed -E '/^(ok)?[[:space:]]*
 put_back() {
   trap '' INT TERM HUP PIPE
   set +e
-  local bad=""
+  local bad="" theme
   MISSING="$(sed -n 's/^-- numbers put on the bar: //p' "$FILE" 2>/dev/null)"
+  theme="$(sed -n 's/^-- and on the bar of the theme: //p' "$FILE" 2>/dev/null)"
+  if [[ "$theme" != "$(theme_with_bar)" ]]; then
+    # Another theme's bar is none of our business.
+    [[ "$MISSING" != *false* || -z "$theme" ]] ||
+      echo "The bar of the theme $theme keeps its workspace numbers. To lose them there too, switch to it and run: omarchy plugin disable $NUMBERS" >&2 || true
+    MISSING="${MISSING/false/}"
+  fi
   each_bar take_numbers || bad="the workspace numbers are still on the bar"
   rm -f "$FILE" "$FILE.new"
   reload >/dev/null
@@ -116,12 +132,14 @@ undo_all() {
   exit "$code"
 }
 
-MISSING="$(each_bar without_numbers)"
-mkdir -p "$TOGGLES"
 trap undo_all EXIT
 trap 'exit 130' INT TERM HUP
+MISSING="$(each_bar without_numbers)"
+THEME="$(theme_with_bar)"
+[[ -n "$THEME" ]] || MISSING="${MISSING/false/}" # Then there is only one bar.
+mkdir -p "$TOGGLES"
 
-sed -e "s/@PANEL@/$PANEL/g; s/@WORKSPACE@/$WORKSPACE/g; s/@NUMBERS@/$MISSING/" "$ROOT/shell/hypr/borderline.lua" >"$FILE.new"
+sed -e "s/@PANEL@/$PANEL/g; s/@WORKSPACE@/$WORKSPACE/g; s/@NUMBERS@/$MISSING/; s/@THEME@/$THEME/" "$ROOT/shell/hypr/borderline.lua" >"$FILE.new"
 mv "$FILE.new" "$FILE"
 NEW_ERRORS="$(reload)"
 [[ -z "$NEW_ERRORS" ]] || fail "Hyprland doesn't take the new file: $NEW_ERRORS"
