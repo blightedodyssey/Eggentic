@@ -16,7 +16,7 @@ import (
 const (
 	// ProtocolVersion is the pinned local IPC protocol version shared with the
 	// Quickshell plugin (shell/plugins/eggentic.aether/Model.js).
-	ProtocolVersion = "aether.ipc.v1"
+	ProtocolVersion = "borderline.ipc.v1"
 
 	// MaxFrameBytes bounds every inbound and outbound newline-delimited JSON frame.
 	MaxFrameBytes = 64 * 1024
@@ -27,6 +27,7 @@ const (
 	KindHello         = "hello"
 	KindHelloAck      = "hello_ack"
 	KindGetSnapshot   = "get_snapshot"
+	KindWatch         = "watch"
 	KindQueueSnapshot = "queue_snapshot"
 	KindError         = "error"
 )
@@ -85,16 +86,24 @@ func BuildQueueSnapshotFrame(items []queue.ReviewItem, stats queue.Stats) QueueS
 		limit = MaxSnapshotItems
 	}
 	out := make([]SnapshotItem, 0, limit)
+	size := 256 // Everything around the items.
 	for i := 0; i < limit; i++ {
 		it := items[i]
-		out = append(out, SnapshotItem{
+		item := SnapshotItem{
 			ID:                        preview.SanitizePlainText(it.ID, 120),
 			ProjectID:                 preview.SanitizePlainText(it.Target.ProjectID, 80),
 			AgentName:                 preview.SanitizePlainText(it.Target.AgentName, 80),
 			State:                     string(it.State),
 			Summary:                   preview.SanitizePlainText(it.Summary, 160),
 			TrustedStructuredApproval: it.TrustedStructuredApproval,
-		})
+		}
+		// A frame over the limit is never sent, so the last items go instead.
+		raw, err := json.Marshal(item)
+		if err != nil || size+len(raw)+1 > MaxFrameBytes {
+			break
+		}
+		size += len(raw) + 1
+		out = append(out, item)
 	}
 	return QueueSnapshotFrame{
 		Protocol: ProtocolVersion,
@@ -123,7 +132,7 @@ func ParseClientFrame(raw []byte) (ClientFrame, error) {
 		return ClientFrame{}, fmt.Errorf("%w: got %q, want %q", ErrProtocolMismatch, f.Protocol, ProtocolVersion)
 	}
 	switch strings.TrimSpace(f.Kind) {
-	case KindHello, KindGetSnapshot:
+	case KindHello, KindGetSnapshot, KindWatch:
 		return f, nil
 	default:
 		return ClientFrame{}, fmt.Errorf("%w: rejected kind %q", ErrConsentNotAllowed, f.Kind)

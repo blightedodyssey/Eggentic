@@ -6,17 +6,20 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 
 	"github.com/blightedodyssey/Eggentic/internal/ipc"
 	"github.com/blightedodyssey/Eggentic/internal/live"
 	"github.com/blightedodyssey/Eggentic/internal/queue"
+	"github.com/blightedodyssey/Eggentic/internal/sources"
 )
 
 func runServe(args []string) {
 	fs := flag.NewFlagSet("serve", flag.ExitOnError)
-	socketPath := fs.String("socket", "", "Unix socket path (default $XDG_RUNTIME_DIR/aether/aether.sock)")
-	herdrSocket := fs.String("herdr-socket", "", "optional live Herdr Unix socket path for events.subscribe")
+	socketPath := fs.String("socket", "", "Unix socket path (default $XDG_RUNTIME_DIR/borderline/borderline.sock)")
+	sourcesDir := fs.String("sources", "", "folder where agent apps put their read-only sockets; it is made private to you (default: sources, beside the socket)")
+	herdrSocket := fs.String("herdr-socket", "", "optional live Herdr Unix socket path for events.subscribe; the bar then gets changes only when its panel opens")
 	session := fs.String("session", "", "optional Herdr session name for live mode")
 	appID := fs.String("app-id", "", "deterministic compositor --app-id for live mode")
 	_ = fs.Parse(args)
@@ -24,12 +27,21 @@ func runServe(args []string) {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	provider, err := snapshotProvider(ctx, *herdrSocket, live.Config{Session: *session, AppID: *appID})
+	if *socketPath == "" {
+		path, err := ipc.DefaultSocketPath()
+		must(err)
+		*socketPath = path
+	}
+	if *sourcesDir == "" {
+		*sourcesDir = filepath.Join(filepath.Dir(*socketPath), "sources")
+	}
+	provider, changed, err := agentSource(ctx, *sourcesDir, *herdrSocket, live.Config{Session: *session, AppID: *appID})
 	must(err)
 
 	srv, err := ipc.NewServer(ipc.ServerConfig{
 		SocketPath: *socketPath,
 		Provider:   provider,
+		Changed:    changed,
 	})
 	must(err)
 
@@ -37,17 +49,22 @@ func runServe(args []string) {
 	must(srv.Serve(ctx))
 }
 
-// snapshotProvider returns what the service offers. While no agent source is
-// connected that is an empty list, never made-up entries.
-func snapshotProvider(ctx context.Context, herdrSocket string, cfg live.Config) (ipc.SnapshotProvider, error) {
+// agentSource returns what the service offers: the agents of every app that has
+// a socket in sourcesDir, or those of Herdr when its socket is given. While
+// there are none that is an empty list, never made-up entries.
+func agentSource(ctx context.Context, sourcesDir, herdrSocket string, cfg live.Config) (ipc.SnapshotProvider, ipc.ChangeNotifier, error) {
 	if herdrSocket == "" {
-		return func() ipc.QueueSnapshotFrame {
-			return ipc.BuildQueueSnapshotFrame(nil, queue.Stats{})
-		}, nil
+		set, err := sources.Follow(ctx, sourcesDir, func(format string, args ...any) {
+			fmt.Fprintf(os.Stderr, format+"\n", args...)
+		})
+		if err != nil {
+			return nil, nil, err
+		}
+		return set.Snapshot, set.Changed, nil
 	}
 	adapter, err := live.NewAdapter(cfg)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	syncer := live.NewEventSync(queue.NewReducer(adapter), adapter, func(ctx context.Context) (live.EventStream, error) {
 		return live.DialHerdrEvents(ctx, herdrSocket, 0)
@@ -57,5 +74,5 @@ func snapshotProvider(ctx context.Context, herdrSocket string, cfg live.Config) 
 			fmt.Fprintf(os.Stderr, "herdr event stream ended (queue marked stale): %v\n", err)
 		}
 	}()
-	return syncer.SnapshotFrame, nil
+	return syncer.SnapshotFrame, nil, nil
 }

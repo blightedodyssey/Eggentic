@@ -3,7 +3,7 @@ import qs.Commons
 import qs.Commons as Commons
 import "Model.js" as Model
 
-// Single AETHER pilot panel surface: three verbs (Do / Make / Arrange) and an
+// Single Border-line pilot panel surface: three verbs (Do / Make / Arrange) and an
 // explicit, non-approval-assuming review queue.
 Column {
   id: root
@@ -14,10 +14,9 @@ Column {
   property bool focusEnabled: false
   property bool hasPriorWindow: false
   property string serviceState: "loading"
-  // Already sanitized by Model.parseIpcFrame. Sanitizing again would drop the
-  // trusted-approval mark and escape the text twice.
+  // Already sanitized by Model.parseIpcFrame. Doing it again would drop the
+  // trusted-approval mark.
   property var items: []
-  property int hiddenCount: 0
 
   signal verbChosen(string verb)
   signal focusRequested(string itemId)
@@ -50,7 +49,7 @@ Column {
 
   spacing: Style.space(12)
 
-  // Header row: AETHER title + pilot scope badge.
+  // Header row: Border-line title + pilot scope badge.
   Row {
     width: parent.width
     spacing: Style.space(8)
@@ -162,16 +161,6 @@ Column {
       visible: root.items.length === 0 && root.emptyKey !== ""
       width: parent.width
       text: root.emptyKey !== "" ? root.strings.t(root.emptyKey) : ""
-      color: Commons.Color.popups.textMuted || "#AEB7D0"
-      font.family: Style.font.family
-      font.pixelSize: Style.font.body
-    }
-
-    // Above the cards, because a long list runs off the panel.
-    PlainText {
-      visible: root.hiddenCount > 0
-      width: parent.width
-      text: root.strings.t("panel.hidden").arg(Commons.I18n.formatNumber(root.hiddenCount))
       color: Commons.Color.popups.textMuted || "#AEB7D0"
       font.family: Style.font.family
       font.pixelSize: Style.font.body

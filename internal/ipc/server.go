@@ -24,6 +24,10 @@ const (
 // SnapshotProvider supplies the current read-only sanitized queue snapshot.
 type SnapshotProvider func() QueueSnapshotFrame
 
+// ChangeNotifier returns a channel that is closed at the next change of the
+// queue. It has to be called before the snapshot it belongs to is taken.
+type ChangeNotifier func() <-chan struct{}
+
 // PeerCredentialCheck returns the peer UID for a Unix domain socket connection.
 // Nil defaults to Linux SO_PEERCRED verification.
 type PeerCredentialCheck func(*net.UnixConn) (uint32, error)
@@ -32,6 +36,7 @@ type PeerCredentialCheck func(*net.UnixConn) (uint32, error)
 type ServerConfig struct {
 	SocketPath   string
 	Provider     SnapshotProvider
+	Changed      ChangeNotifier // Optional. Without it a watch gets the first snapshot only.
 	ExpectedUID  *uint32
 	PeerUIDCheck PeerCredentialCheck
 	ReadTimeout  time.Duration
@@ -47,18 +52,19 @@ type Server struct {
 	claim         *os.File
 	mu            sync.Mutex
 	closed        bool
+	done          chan struct{} // Closed by Close.
 	wg            sync.WaitGroup
 	rejectedPeers atomic.Int64
 }
 
-// DefaultSocketPath returns $XDG_RUNTIME_DIR/aether/aether.sock.
+// DefaultSocketPath returns $XDG_RUNTIME_DIR/borderline/borderline.sock.
 // It refuses to fall back to a shared directory like /tmp.
 func DefaultSocketPath() (string, error) {
 	rt := os.Getenv("XDG_RUNTIME_DIR")
 	if rt == "" {
 		return "", errors.New("XDG_RUNTIME_DIR is unset; refusing to place private socket in shared temp dir")
 	}
-	return filepath.Join(rt, "aether", "aether.sock"), nil
+	return filepath.Join(rt, "borderline", "borderline.sock"), nil
 }
 
 // NewServer prepares the private 0700 runtime directory, binds the 0600 Unix
@@ -90,7 +96,7 @@ func NewServer(cfg ServerConfig) (*Server, error) {
 	}
 
 	dir := filepath.Dir(cfg.SocketPath)
-	if err := ensurePrivateDir(dir); err != nil {
+	if err := EnsurePrivateDir(dir); err != nil {
 		return nil, err
 	}
 	claim, err := claimSocketPath(cfg.SocketPath)
@@ -115,6 +121,7 @@ func NewServer(cfg ServerConfig) (*Server, error) {
 		expectedUID: expectedUID,
 		listener:    ln,
 		claim:       claim,
+		done:        make(chan struct{}),
 	}, nil
 }
 
@@ -170,6 +177,7 @@ func (s *Server) Close() error {
 		return nil
 	}
 	s.closed = true
+	close(s.done)
 	ln := s.listener
 	s.mu.Unlock()
 
@@ -197,6 +205,11 @@ func (s *Server) handleConn(conn *net.UnixConn) {
 	handshaked := false
 
 	for {
+		select {
+		case <-s.done:
+			return // A peer that keeps asking must not hold up the end.
+		default:
+		}
 		_ = conn.SetReadDeadline(time.Now().Add(s.cfg.ReadTimeout))
 		raw, err := ReadBoundedFrame(reader)
 		if err != nil {
@@ -257,11 +270,14 @@ func (s *Server) handleConn(conn *net.UnixConn) {
 			if err := WriteBoundedFrame(conn, snap); err != nil {
 				return
 			}
+		case KindWatch:
+			s.watch(conn, reader)
+			return
 		}
 	}
 }
 
-// QuerySnapshot connects to sockPath, completes the aether.ipc.v1 handshake,
+// QuerySnapshot connects to sockPath, completes the borderline.ipc.v1 handshake,
 // and fetches one bounded read-only QueueSnapshotFrame.
 func QuerySnapshot(ctx context.Context, sockPath string) (QueueSnapshotFrame, error) {
 	var d net.Dialer
@@ -307,7 +323,8 @@ func QuerySnapshot(ctx context.Context, sockPath string) (QueueSnapshotFrame, er
 	return snap, nil
 }
 
-func ensurePrivateDir(dir string) error {
+// EnsurePrivateDir makes dir and lets nobody but its owner use it.
+func EnsurePrivateDir(dir string) error {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return fmt.Errorf("create runtime dir %s: %w", dir, err)
 	}

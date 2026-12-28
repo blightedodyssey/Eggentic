@@ -2,11 +2,11 @@
 // Quickshell plugin. Kept locale- and Qt-free so Node tests can verify markup
 // neutralization, length caps, and non-approval invariants directly.
 
-var MAX_ITEMS = 12
+var MAX_ITEMS = 64
 var MAX_TITLE_LEN = 48
 var MAX_SUMMARY_LEN = 120
 var MAX_TOOLTIP_LEN = 140
-var IPC_PROTOCOL = "aether.ipc.v1"
+var IPC_PROTOCOL = "borderline.ipc.v1"
 var IPC_MAX_FRAME_BYTES = 64 * 1024
 var IPC_MAX_SNAPSHOT_ITEMS = 64
 var VERBS = ["do", "make", "arrange"]
@@ -19,17 +19,21 @@ var VALID_STATES = {
 }
 
 // Neutralize markup characters and control bytes before passing dynamic text
-// to any shared tooltip, notification, or plain-text sink.
+// to any shared tooltip, notification, or plain-text sink. All of these show
+// plain text, so this is only a second guard, and "&" stays as it is. Doing it
+// twice is harmless.
 function sanitizeText(raw, maxLen) {
   var limit = (typeof maxLen === "number" && maxLen > 0) ? maxLen : MAX_SUMMARY_LEN
   var str = (raw === null || raw === undefined) ? "" : String(raw)
   // Replace control chars and newlines with single spaces.
-  str = str.replace(/[\u0000-\u001F\u007F]+/g, " ")
-  // Neutralize markup delimiters so AutoText sinks cannot parse HTML/rich tags.
-  str = str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+  str = str.replace(/[\u0000-\u001F\u007F-\u009F]+/g, " ")
+  // Invisible characters, and those that change the direction of the rest.
+  str = str.replace(/[\u061C\u200B\u200E\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/g, "")
+  str = str.replace(/</g, "\u2039").replace(/>/g, "\u203A")
   str = str.replace(/\s+/g, " ").trim()
   if (str.length > limit) {
-    str = str.slice(0, Math.max(1, limit - 1)).trim() + "\u2026"
+    // Not in the middle of an emoji.
+    str = str.slice(0, Math.max(1, limit - 1)).replace(/[\uD800-\uDBFF]$/, "").trim() + "\u2026"
   }
   return str
 }
@@ -53,7 +57,7 @@ function sanitizeItem(entry, index) {
   var projectVal = (entry.project !== undefined) ? entry.project : entry.project_id
   var agentVal = (entry.agent !== undefined) ? entry.agent : entry.agent_name
   return {
-    id: sanitizeText(entry.id || ("item-" + (index + 1)), MAX_TITLE_LEN),
+    id: sanitizeText(entry.id || ("item-" + (index + 1)), MAX_SUMMARY_LEN),
     project: sanitizeText(projectVal || "unknown project", MAX_TITLE_LEN),
     agent: sanitizeText(agentVal || "unknown agent", MAX_TITLE_LEN),
     observedState: normalizeState(entry.observedState || entry.state),
@@ -102,11 +106,20 @@ function countActionable(items) {
   return Array.isArray(items) ? clampCount(items.filter(isActionable).length) : 0
 }
 
-// Tooltip detail: what the first item that needs the person says, or else who
-// it is. Empty when nothing needs them.
+// Tooltip detail: who the first item is that needs the person, and why. Empty
+// when nothing needs them.
 function firstActionableText(items) {
   var first = Array.isArray(items) ? items.find(isActionable) : undefined
-  return first ? (first.summary || (first.project + " / " + first.agent)) : ""
+  if (!first) return ""
+  return first.project + " / " + first.agent + (first.summary ? ": " + first.summary : "")
+}
+
+// The app that an agent runs in. The service puts the name of the app's socket
+// in front of an id, such as "app-session/pane".
+function sourceOf(id) {
+  var app = /^([A-Za-z0-9]+)-[^\/]*\/[^\/]*$/.exec(String(id))
+  if (!app) return "ipc.snapshot"
+  return app[1] === "borderline" ? "Border-line" : app[1]
 }
 
 // The panel's banner above the cards, as a string key; "" for no banner.
@@ -166,14 +179,14 @@ var SNAPSHOT_ITEM_KEYS = {
   trusted_structured_approval: true
 }
 
-// Build a read-only newline-delimited aether.ipc.v1 client request frame.
+// Build a read-only newline-delimited borderline.ipc.v1 client request frame.
 // Returns null for any disallowed or action/consent kind.
 function buildClientFrame(kind) {
-  if (kind !== "hello" && kind !== "get_snapshot") return null
+  if (kind !== "hello" && kind !== "get_snapshot" && kind !== "watch") return null
   return JSON.stringify({ protocol: IPC_PROTOCOL, kind: kind }) + "\n"
 }
 
-// Strictly parse one bounded newline-delimited aether.ipc.v1 server frame.
+// Strictly parse one bounded newline-delimited borderline.ipc.v1 server frame.
 // Rejects oversized frames, unknown fields, protocol mismatches, and any
 // forged action/consent kinds.
 function parseIpcFrame(rawLine) {
@@ -265,24 +278,22 @@ function parseIpcFrame(rawLine) {
         state: item.state,
         summary: item.summary,
         trusted_structured_approval: item.trusted_structured_approval === true,
-        source: "ipc.snapshot",
+        source: sourceOf(item.id),
         stale: parsed.stale === true
       })
     }
 
-    // Count before cutting the list, and show those that need the person first.
+    // Those that need the person come first.
     var all = mapped.map(sanitizeItem)
     var others = all.filter(function(entry) { return !isActionable(entry) })
-    var shown = all.filter(isActionable).concat(others).slice(0, MAX_ITEMS)
     return {
       ok: true,
       protocol: IPC_PROTOCOL,
       kind: "queue_snapshot",
       epoch: parsed.epoch,
       stale: parsed.stale,
-      items: shown,
-      actionable: countActionable(all),
-      hidden: all.length - shown.length
+      items: all.filter(isActionable).concat(others),
+      actionable: countActionable(all)
     }
   }
 
@@ -307,6 +318,7 @@ if (typeof module !== "undefined" && module.exports) {
     clampCount: clampCount,
     countActionable: countActionable,
     firstActionableText: firstActionableText,
+    sourceOf: sourceOf,
     bannerKey: bannerKey,
     emptyKey: emptyKey,
     canFocusItem: canFocusItem,

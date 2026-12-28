@@ -8,8 +8,8 @@ if [[ -z "$RUNTIME_DIR" ]]; then
   exit 1
 fi
 
-SOCK_DIR="$RUNTIME_DIR/aether"
-SOCK_PATH="$SOCK_DIR/aether.sock"
+SOCK_DIR="$RUNTIME_DIR/borderline"
+SOCK_PATH="$SOCK_DIR/borderline.sock"
 
 DIR_MODE=$(stat -c '%a' "$SOCK_DIR")
 SOCK_MODE=$(stat -c '%a' "$SOCK_PATH")
@@ -31,24 +31,22 @@ const Model = require(process.argv[1]);
 const sockPath = process.argv[2];
 
 const c = net.createConnection(sockPath);
-c.setTimeout(3000, () => {
-  c.destroy();
+setTimeout(() => {
   console.error("FAIL: IPC handshake timed out");
   process.exit(1);
-});
+}, 3000).unref();
 
 let buf = "";
 const frames = [];
-c.on("connect", () => {
-  c.write(Model.buildClientFrame("hello"));
-  c.write(Model.buildClientFrame("get_snapshot"));
-});
+// It asks what the plugin asks, in the same order.
+c.on("connect", () => c.write(Model.buildClientFrame("hello")));
 c.on("data", (d) => {
   buf += d.toString("utf8");
   let idx;
   while ((idx = buf.indexOf("\n")) !== -1) {
     frames.push(Model.parseIpcFrame(buf.slice(0, idx)));
     buf = buf.slice(idx + 1);
+    if (frames.length === 1 && frames[0].ok) c.write(Model.buildClientFrame("watch"));
     if (frames.length === 2) {
       c.end();
       assert.equal(frames[0].ok, true);
@@ -60,8 +58,14 @@ c.on("data", (d) => {
     }
   }
 });
+c.on("close", () => {
+  if (frames.length < 2) {
+    console.error("FAIL: the service hung up on the plugin:", frames[0]?.error ?? "no answer");
+    process.exit(1);
+  }
+});
 c.on("error", (err) => {
-  console.error("FAIL:", err.message);
+  console.error("FAIL:", err.message, "(do the service and the plugin come from the same version?)");
   process.exit(1);
 });
 ' "$MODEL_JS" "$SOCK_PATH"
