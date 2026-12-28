@@ -7,7 +7,7 @@
 ## Current state
 
 - **Branch:** `antigravity/pilot-p1` (branched from `master` at `3ffa64c`; local commits ahead of `origin/antigravity/pilot-p1` — push when authorized)
-- **Latest implementation commit:** `2eed8b3` (*Add Stage 2 workspace continuity engine, 10-case restore matrix, and aether restore CLI*)
+- **Latest implementation commit:** `13b2598` (*Record live Stage 2 U2 trial, scope Undo to target workspace, update handoff*)
 - **Completed & verified:**
   - Disposable profile backup, SHA-256 parity verification, and user-drift diff refusal (`internal/profile`, 2/2 tests + fresh Step 3 CLI rehearsal)
   - Single stdlib-only Go coordinator (`cmd/aether`, `internal/cmdexec`, `internal/queue`, `internal/live`, `internal/workspace`, `internal/doctor`, `internal/playback`)
@@ -89,7 +89,7 @@ After `F1`–`F5` pass `go test -race -count=1 ./...` and P1/Stage 2 regression 
 4. **`U4` · Herdr `events.subscribe` stream + local Unix socket IPC (`$XDG_RUNTIME_DIR/aether/`):**
    - Add manual-start coordinator event subscription (inventory -> `events.subscribe` -> reconcile) and bounded-frame per-user Unix-socket IPC with peer credentials so `shell/plugins/eggentic.aether` can consume sanitized live read-only queue state (never treating a local socket message as human consent).
 5. **`U5` · Branch push, P2 optional follow-up, and PR hygiene:**
-   - Push `antigravity/pilot-p1` to `origin/antigravity/pilot-p1` once authorized (currently `[ahead 4]` locally before fixes); optionally run P2 external acoustic / multi-output (Bluetooth/USB/HDMI) checks before lifting the text-only speech fallback; run public release redaction audit (`git diff master..HEAD`) before opening a PR (never push directly to `master`).
+   - Push `antigravity/pilot-p1` to `origin/antigravity/pilot-p1` once authorized (currently `[ahead 8]` locally after `F1`–`F5`, `U1`, and `U2`); optionally run P2 external acoustic / multi-output (Bluetooth/USB/HDMI) checks before lifting the text-only speech fallback; run public release redaction audit (`git diff master..HEAD`) before opening a PR (never push directly to `master`).
 
 ## Boundaries & invariants to preserve
 
