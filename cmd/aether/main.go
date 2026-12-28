@@ -261,11 +261,44 @@ func runLiveFocus(session, appID, projectID, agentName, paneID string, checkDeta
 func runRestore(args []string) {
 	fs := flag.NewFlagSet("restore", flag.ExitOnError)
 	planFile := fs.String("plan", "", "path to LayoutSnapshot JSON file (dry-run by default)")
-	useLive := fs.Bool("live", false, "connect to live Hyprland + Omarchy workspace adapter (requires --plan)")
+	useLive := fs.Bool("live", false, "connect to live Hyprland + Omarchy workspace adapter (requires --plan or --undo)")
 	apply := fs.Bool("apply", false, "apply approved layout changes instead of dry-run plan")
+	undo := fs.Bool("undo", false, "revert the single last applied layout change")
+	undoFile := fs.String("undo-file", "", "override persisted undo state path (defaults to $XDG_STATE_HOME/aether/last-undo.json)")
 	asJSON := fs.Bool("json", false, "output JSON")
 	asMD := fs.Bool("markdown", false, "output Markdown table")
 	_ = fs.Parse(args)
+
+	resolveUndoPath := func() string {
+		if *undoFile != "" {
+			return *undoFile
+		}
+		p, err := workspace.DefaultUndoPath()
+		must(err)
+		return p
+	}
+
+	if *undo {
+		if *planFile != "" || *apply {
+			fmt.Fprintln(os.Stderr, "error: --undo cannot be combined with --plan or --apply")
+			os.Exit(2)
+		}
+		var ad workspace.Adapter = workspace.NewFakeAdapter()
+		if *useLive {
+			ad = workspace.NewLiveAdapter(nil)
+		}
+		eng := workspace.NewEngine(ad)
+		eng.SetUndoPath(resolveUndoPath())
+		res, err := eng.Undo()
+		must(err)
+		if *asJSON {
+			writeJSON(res)
+			return
+		}
+		fmt.Printf("Workspace Restore [UNDO]: undone=%v mode=%s restored=%d skipped_closed=%d reason=%q\n",
+			res.Undone, res.RestoredMode, res.RestoredWindows, res.SkippedClosed, res.Reason)
+		return
+	}
 
 	if *planFile != "" {
 		snap, err := workspace.LoadSnapshot(*planFile)
@@ -275,6 +308,7 @@ func runRestore(args []string) {
 			ad = workspace.NewLiveAdapter(nil)
 		}
 		eng := workspace.NewEngine(ad)
+		eng.SetUndoPath(resolveUndoPath())
 		res, err := eng.Apply(snap, workspace.ApplyOptions{
 			DryRun:         !*apply,
 			WaitForDelayed: *apply,
@@ -296,6 +330,9 @@ func runRestore(args []string) {
 		}
 		for _, r := range res.Plan.Repairs {
 			fmt.Printf("  ! repair %-14s (%s): %s\n", r.RoleID, r.AppID, r.Suggestion)
+		}
+		for _, w := range res.Warnings {
+			fmt.Printf("  ! warning: %s\n", w)
 		}
 		return
 	}

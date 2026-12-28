@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -236,5 +238,104 @@ func TestEngineApplyTreatsTileRatioErrorAsBestEffortWarning(t *testing.T) {
 	}
 	if !res.Applied || !res.UndoAvailable || len(res.Warnings) != 1 {
 		t.Fatalf("expected Applied=true UndoAvailable=true 1 warning, got %+v", res)
+	}
+}
+
+func TestPersistedSingleUndoAcrossEnginesClosedAndUnexpectedWindows(t *testing.T) {
+	undoPath := filepath.Join(t.TempDir(), "state", "aether", "last-undo.json")
+
+	ad := NewFakeAdapter()
+	ad.Modes[2] = ModeTiling
+	ad.WindowList = []OpenWindow{
+		{WindowID: "win-1", AppID: "aether-term", ProjectID: "proj-a", RoleID: "terminal", WorkspaceID: 2, MonitorID: "eDP-1", Floating: true, Rect: PixelRect{X: 10, Y: 40, W: 500, H: 400}},
+		{WindowID: "win-2", AppID: "aether-notes", ProjectID: "proj-a", RoleID: "notes", WorkspaceID: 2, MonitorID: "eDP-1", Floating: true, Rect: PixelRect{X: 520, Y: 40, W: 500, H: 400}},
+	}
+
+	snap := LayoutSnapshot{
+		SchemaVersion: 1, Name: "u1-persist", ProjectID: "proj-a", WorkspaceID: 2, Mode: ModeFreeform,
+		Roles: []RoleSpec{
+			{RoleID: "terminal", ProjectID: "proj-a", AppID: "aether-term", NormRect: &NormRect{X: 0, Y: 0, W: 0.5, H: 0.8}},
+			{RoleID: "notes", ProjectID: "proj-a", AppID: "aether-notes", NormRect: &NormRect{X: 0.5, Y: 0, W: 0.5, H: 0.8}},
+		},
+	}
+
+	// Dry-run must NOT create an undo file.
+	eng1 := NewEngine(ad)
+	eng1.SetUndoPath(undoPath)
+	if _, err := eng1.Apply(snap, ApplyOptions{DryRun: true}); err != nil {
+		t.Fatalf("DryRun Apply: %v", err)
+	}
+	if _, err := os.Stat(undoPath); !os.IsNotExist(err) {
+		t.Fatalf("expected dry-run not to persist undo file, stat err=%v", err)
+	}
+
+	// Real Apply persists the single Undo record atomically.
+	res, err := eng1.Apply(snap, ApplyOptions{DryRun: false})
+	if err != nil {
+		t.Fatalf("Apply: %v", err)
+	}
+	if !res.Applied || !res.UndoAvailable {
+		t.Fatalf("expected Applied=true UndoAvailable=true, got %+v", res)
+	}
+	if _, err := os.Stat(undoPath); err != nil {
+		t.Fatalf("expected persisted undo file at %s: %v", undoPath, err)
+	}
+
+	// Simulate user closing win-2 and opening an unexpected music app before Undo
+	// in a brand-new Engine instance (simulating a separate CLI invocation).
+	ad.WindowList = []OpenWindow{
+		ad.WindowList[0],
+		{WindowID: "win-music", AppID: "spotify", WorkspaceID: 2, MonitorID: "eDP-1"},
+	}
+
+	eng2 := NewEngine(ad)
+	eng2.SetUndoPath(undoPath)
+	if !eng2.HasUndo() {
+		t.Fatal("expected new Engine instance to see persisted undo record")
+	}
+	u1, err := eng2.Undo()
+	if err != nil {
+		t.Fatalf("Undo 1: %v", err)
+	}
+	if !u1.Undone || u1.RestoredMode != ModeTiling || u1.RestoredWindows != 1 || u1.SkippedClosed != 1 {
+		t.Fatalf("unexpected undo result: %+v", u1)
+	}
+	// Unexpected app must remain untouched and closed win-2 must not be reopened.
+	if len(ad.WindowList) != 2 || ad.WindowList[1].WindowID != "win-music" {
+		t.Fatalf("expected unexpected window preserved and closed window not reopened, got %+v", ad.WindowList)
+	}
+	if ad.WindowList[0].Rect != (PixelRect{X: 10, Y: 40, W: 500, H: 400}) {
+		t.Fatalf("expected win-1 prior rect restored, got %+v", ad.WindowList[0].Rect)
+	}
+	// Undo file must be consumed (one-shot).
+	if _, err := os.Stat(undoPath); !os.IsNotExist(err) {
+		t.Fatalf("expected undo file to be consumed after one-shot Undo, stat err=%v", err)
+	}
+	if eng2.HasUndo() {
+		t.Fatal("expected HasUndo=false after one-shot consumption")
+	}
+
+	// Second Undo in a third Engine instance must cleanly report Undone=false.
+	eng3 := NewEngine(ad)
+	eng3.SetUndoPath(undoPath)
+	u2, err := eng3.Undo()
+	if err != nil {
+		t.Fatalf("Undo 2: %v", err)
+	}
+	if u2.Undone {
+		t.Fatalf("expected second Undo to be no-op, got %+v", u2)
+	}
+}
+
+func TestDefaultUndoPathUsesXDGStateHome(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("XDG_STATE_HOME", dir)
+	got, err := DefaultUndoPath()
+	if err != nil {
+		t.Fatalf("DefaultUndoPath: %v", err)
+	}
+	want := filepath.Join(dir, "aether", "last-undo.json")
+	if got != want {
+		t.Fatalf("expected %q, got %q", want, got)
 	}
 }

@@ -22,19 +22,20 @@ type ApplyOptions struct {
 }
 
 type undoWindowState struct {
-	WindowID    string
-	WorkspaceID int
-	MonitorID   string
-	Floating    bool
-	Rect        PixelRect
-	ScrollIndex int
+	WindowID    string    `json:"window_id"`
+	WorkspaceID int       `json:"workspace_id"`
+	MonitorID   string    `json:"monitor_id"`
+	Floating    bool      `json:"floating"`
+	Rect        PixelRect `json:"rect"`
+	ScrollIndex int       `json:"scroll_index,omitempty"`
 }
 
 type undoRecord struct {
-	WorkspaceID int
-	PriorMode   Mode
-	Windows     []undoWindowState
-	ScrollOrder []string
+	SchemaVersion int               `json:"schema_version"`
+	WorkspaceID   int               `json:"workspace_id"`
+	PriorMode     Mode              `json:"prior_mode"`
+	Windows       []undoWindowState `json:"windows"`
+	ScrollOrder   []string          `json:"scroll_order,omitempty"`
 }
 
 // Engine plans, applies, and single-step-undoes workspace continuity restores
@@ -42,6 +43,7 @@ type undoRecord struct {
 type Engine struct {
 	adapter  Adapter
 	lastUndo *undoRecord
+	undoPath string
 }
 
 // NewEngine constructs a workspace restore engine over adapter.
@@ -49,9 +51,23 @@ func NewEngine(adapter Adapter) *Engine {
 	return &Engine{adapter: adapter}
 }
 
-// HasUndo reports whether a single Undo record is currently available.
+// SetUndoPath enables atomic persistence of the single Undo record at path
+// so `aether restore --undo` works across separate CLI invocations.
+func (e *Engine) SetUndoPath(path string) {
+	e.undoPath = path
+}
+
+// HasUndo reports whether a single Undo record is currently available in
+// memory or in the configured persisted undo store.
 func (e *Engine) HasUndo() bool {
-	return e.lastUndo != nil
+	if e.lastUndo != nil {
+		return true
+	}
+	if e.undoPath == "" {
+		return false
+	}
+	rec, err := loadUndoRecord(e.undoPath)
+	return err == nil && rec != nil
 }
 
 // Plan produces a zero-mutation dry-run restore plan against the current
@@ -159,11 +175,18 @@ func (e *Engine) Apply(snap LayoutSnapshot, opts ApplyOptions) (RestoreResult, e
 
 	// Store single Undo record (replaces any prior Undo per Restore Rules).
 	e.lastUndo = &rec
+	undoAvailable := true
+	if e.undoPath != "" {
+		if err := saveUndoRecord(e.undoPath, rec); err != nil {
+			warnings = append(warnings, fmt.Sprintf("persist undo state failed: %v", err))
+			undoAvailable = false
+		}
+	}
 
 	return RestoreResult{
 		DryRun:        false,
 		Applied:       true,
-		UndoAvailable: true,
+		UndoAvailable: undoAvailable,
 		Plan:          plan,
 		Warnings:      warnings,
 		SideEffects:   SideEffectCounts{},
@@ -176,14 +199,20 @@ func (e *Engine) Undo() (UndoResult, error) {
 	if e.adapter == nil {
 		return UndoResult{}, errors.New("workspace adapter is required")
 	}
-	if e.lastUndo == nil {
+	rec := e.lastUndo
+	if rec == nil && e.undoPath != "" {
+		loaded, err := loadUndoRecord(e.undoPath)
+		if err != nil {
+			return UndoResult{}, err
+		}
+		rec = loaded
+	}
+	if rec == nil {
 		return UndoResult{
 			Undone: false,
 			Reason: "no prior layout change recorded for Undo",
 		}, nil
 	}
-	rec := e.lastUndo
-	e.lastUndo = nil
 
 	liveWindows, err := e.adapter.Windows()
 	if err != nil {
@@ -196,6 +225,12 @@ func (e *Engine) Undo() (UndoResult, error) {
 
 	if err := e.adapter.SetWorkspaceMode(rec.WorkspaceID, rec.PriorMode); err != nil {
 		return UndoResult{}, fmt.Errorf("restore prior mode: %w", err)
+	}
+
+	// Consume the single Undo record once reversion has begun (one-shot).
+	e.lastUndo = nil
+	if err := removeUndoRecord(e.undoPath); err != nil {
+		return UndoResult{}, err
 	}
 
 	restored := 0
@@ -281,8 +316,9 @@ func (e *Engine) waitForExpectedWindows(snap LayoutSnapshot, opts ApplyOptions) 
 
 func captureUndoRecord(workspaceID int, priorMode Mode, windows []OpenWindow) undoRecord {
 	rec := undoRecord{
-		WorkspaceID: workspaceID,
-		PriorMode:   priorMode,
+		SchemaVersion: undoSchemaVersion,
+		WorkspaceID:   workspaceID,
+		PriorMode:     priorMode,
 	}
 	type scrollEntry struct {
 		idx int
