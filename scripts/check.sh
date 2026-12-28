@@ -10,6 +10,7 @@ go test -race -count=1 ./...
 echo "[2/9] Coordinator acceptance matrices"
 go run ./cmd/aether preview >/dev/null
 go run ./cmd/aether make >/dev/null
+node --test tests/make-model.test.mjs
 go run ./cmd/aether restore >/dev/null
 go run ./cmd/aether replay >/dev/null
 go run ./cmd/aether measure >/dev/null

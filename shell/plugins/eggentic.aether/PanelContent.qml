@@ -20,11 +20,14 @@ Column {
   // Already sanitized by Model.parseIpcFrame. Doing it again would drop the
   // trusted-approval mark.
   property var items: []
+  // Talks to Make's program, see MakeLink.qml.
+  property var makeLink: null
 
   signal verbChosen(string verb)
   signal focusRequested(string itemId)
   signal backRequested()
   signal refreshRequested()
+  signal closeRequested()
 
   readonly property bool canGoBack: focusEnabled && hasPriorWindow
   readonly property string currentVerb: Model.normalizeVerb(activeVerb)
@@ -331,8 +334,20 @@ Column {
     }
   }
 
+  Loader {
+    active: root.currentVerb === "make" && root.makeLink !== null
+    visible: active
+    width: parent.width
+    sourceComponent: Component {
+      MakeContent {
+        link: root.makeLink
+        onCloseRequested: root.closeRequested()
+      }
+    }
+  }
+
   PlainText {
-    visible: root.currentVerb === "make"
+    visible: root.currentVerb === "make" && root.makeLink === null
     width: parent.width
     wrapMode: Text.WordWrap
     text: root.strings.t("make.placeholder")
