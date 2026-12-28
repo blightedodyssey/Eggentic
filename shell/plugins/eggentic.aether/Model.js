@@ -6,6 +6,9 @@ var MAX_ITEMS = 12
 var MAX_TITLE_LEN = 48
 var MAX_SUMMARY_LEN = 120
 var MAX_TOOLTIP_LEN = 140
+var IPC_PROTOCOL = "aether.ipc.v1"
+var IPC_MAX_FRAME_BYTES = 64 * 1024
+var IPC_MAX_SNAPSHOT_ITEMS = 64
 var VERBS = ["do", "make", "arrange"]
 var VALID_STATES = {
   idle: true,
@@ -54,11 +57,13 @@ function sanitizeItems(rawList, maxItems) {
     var entry = rawList[i]
     if (!entry || typeof entry !== "object") continue
     var itemState = normalizeState(entry.observedState || entry.state)
-    var isTrustedApproval = entry.trustedStructuredApproval === true
+    var isTrustedApproval = entry.trustedStructuredApproval === true || entry.trusted_structured_approval === true
+    var projectVal = (entry.project !== undefined) ? entry.project : entry.project_id
+    var agentVal = (entry.agent !== undefined) ? entry.agent : entry.agent_name
     out.push({
       id: sanitizeText(entry.id || ("fixture-" + (i + 1)), MAX_TITLE_LEN),
-      project: sanitizeText(entry.project || "sample-project", MAX_TITLE_LEN),
-      agent: sanitizeText(entry.agent || "agent", MAX_TITLE_LEN),
+      project: sanitizeText(projectVal || "sample-project", MAX_TITLE_LEN),
+      agent: sanitizeText(agentVal || "agent", MAX_TITLE_LEN),
       observedState: itemState,
       summary: sanitizeText(entry.summary || "", MAX_SUMMARY_LEN),
       source: sanitizeText(entry.source || "fixture", MAX_TITLE_LEN),
@@ -118,12 +123,170 @@ function canFocusItem(item, queueStale, focusEnabled) {
   return item.id !== ""
 }
 
+function utf8ByteLength(str) {
+  var bytes = 0
+  for (var i = 0; i < str.length; i++) {
+    var code = str.charCodeAt(i)
+    if (code < 0x80) {
+      bytes += 1
+    } else if (code < 0x800) {
+      bytes += 2
+    } else if (code >= 0xD800 && code <= 0xDBFF) {
+      bytes += 4
+      i++
+    } else {
+      bytes += 3
+    }
+  }
+  return bytes
+}
+
+function hasOnlyAllowedKeys(obj, allowed) {
+  var keys = Object.keys(obj)
+  for (var i = 0; i < keys.length; i++) {
+    if (!allowed[keys[i]]) return false
+  }
+  return true
+}
+
+var HELLO_ACK_KEYS = { protocol: true, kind: true, read_only: true }
+var ERROR_FRAME_KEYS = { protocol: true, kind: true, error: true }
+var SNAPSHOT_FRAME_KEYS = { protocol: true, kind: true, epoch: true, stale: true, items: true }
+var SNAPSHOT_ITEM_KEYS = {
+  id: true,
+  project_id: true,
+  agent_name: true,
+  state: true,
+  summary: true,
+  trusted_structured_approval: true
+}
+
+// Build a read-only newline-delimited aether.ipc.v1 client request frame.
+// Returns null for any disallowed or action/consent kind.
+function buildClientFrame(kind) {
+  if (kind !== "hello" && kind !== "get_snapshot") return null
+  return JSON.stringify({ protocol: IPC_PROTOCOL, kind: kind }) + "\n"
+}
+
+// Strictly parse one bounded newline-delimited aether.ipc.v1 server frame.
+// Rejects oversized frames, unknown fields, protocol mismatches, and any
+// forged action/consent kinds.
+function parseIpcFrame(rawLine) {
+  if (typeof rawLine !== "string") {
+    return { ok: false, error: "frame must be a string" }
+  }
+  var trimmed = rawLine.replace(/[\r\n]+$/, "")
+  if (trimmed.length === 0) {
+    return { ok: false, error: "empty frame" }
+  }
+  if (utf8ByteLength(trimmed) > IPC_MAX_FRAME_BYTES) {
+    return { ok: false, error: "frame exceeds 64 KiB limit" }
+  }
+
+  var parsed
+  try {
+    parsed = JSON.parse(trimmed)
+  } catch (e) {
+    return { ok: false, error: "invalid json" }
+  }
+
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return { ok: false, error: "frame must be a json object" }
+  }
+  if (parsed.protocol !== IPC_PROTOCOL) {
+    return { ok: false, error: "protocol mismatch" }
+  }
+
+  if (parsed.kind === "hello_ack") {
+    if (!hasOnlyAllowedKeys(parsed, HELLO_ACK_KEYS)) {
+      return { ok: false, error: "unknown field in hello_ack" }
+    }
+    if (parsed.read_only !== true) {
+      return { ok: false, error: "hello_ack must assert read_only=true" }
+    }
+    return {
+      ok: true,
+      protocol: IPC_PROTOCOL,
+      kind: "hello_ack",
+      readOnly: true
+    }
+  }
+
+  if (parsed.kind === "error") {
+    if (!hasOnlyAllowedKeys(parsed, ERROR_FRAME_KEYS)) {
+      return { ok: false, error: "unknown field in error frame" }
+    }
+    if (typeof parsed.error !== "string") {
+      return { ok: false, error: "error frame missing message" }
+    }
+    return {
+      ok: true,
+      protocol: IPC_PROTOCOL,
+      kind: "error",
+      error: sanitizeText(parsed.error, MAX_SUMMARY_LEN)
+    }
+  }
+
+  if (parsed.kind === "queue_snapshot") {
+    if (!hasOnlyAllowedKeys(parsed, SNAPSHOT_FRAME_KEYS)) {
+      return { ok: false, error: "unknown field in queue_snapshot" }
+    }
+    if (typeof parsed.epoch !== "number" || !isFinite(parsed.epoch) || parsed.epoch < 0 || Math.floor(parsed.epoch) !== parsed.epoch) {
+      return { ok: false, error: "invalid epoch" }
+    }
+    if (typeof parsed.stale !== "boolean") {
+      return { ok: false, error: "invalid stale flag" }
+    }
+    if (!Array.isArray(parsed.items)) {
+      return { ok: false, error: "items must be an array" }
+    }
+    if (parsed.items.length > IPC_MAX_SNAPSHOT_ITEMS) {
+      return { ok: false, error: "items exceed snapshot limit" }
+    }
+
+    var mapped = []
+    for (var i = 0; i < parsed.items.length; i++) {
+      var item = parsed.items[i]
+      if (!item || typeof item !== "object" || Array.isArray(item)) {
+        return { ok: false, error: "snapshot item must be an object" }
+      }
+      if (!hasOnlyAllowedKeys(item, SNAPSHOT_ITEM_KEYS)) {
+        return { ok: false, error: "unknown field in snapshot item" }
+      }
+      mapped.push({
+        id: item.id,
+        project_id: item.project_id,
+        agent_name: item.agent_name,
+        state: item.state,
+        summary: item.summary,
+        trusted_structured_approval: item.trusted_structured_approval === true,
+        source: "ipc.snapshot",
+        stale: parsed.stale === true
+      })
+    }
+
+    return {
+      ok: true,
+      protocol: IPC_PROTOCOL,
+      kind: "queue_snapshot",
+      epoch: parsed.epoch,
+      stale: parsed.stale,
+      items: sanitizeItems(mapped)
+    }
+  }
+
+  return { ok: false, error: "disallowed or unknown frame kind" }
+}
+
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
     MAX_ITEMS: MAX_ITEMS,
     MAX_TITLE_LEN: MAX_TITLE_LEN,
     MAX_SUMMARY_LEN: MAX_SUMMARY_LEN,
     MAX_TOOLTIP_LEN: MAX_TOOLTIP_LEN,
+    IPC_PROTOCOL: IPC_PROTOCOL,
+    IPC_MAX_FRAME_BYTES: IPC_MAX_FRAME_BYTES,
+    IPC_MAX_SNAPSHOT_ITEMS: IPC_MAX_SNAPSHOT_ITEMS,
     VERBS: VERBS,
     sanitizeText: sanitizeText,
     normalizeState: normalizeState,
@@ -132,6 +295,8 @@ if (typeof module !== "undefined" && module.exports) {
     stateLabelKey: stateLabelKey,
     clampCount: clampCount,
     fixtureItems: fixtureItems,
-    canFocusItem: canFocusItem
+    canFocusItem: canFocusItem,
+    buildClientFrame: buildClientFrame,
+    parseIpcFrame: parseIpcFrame
   }
 }

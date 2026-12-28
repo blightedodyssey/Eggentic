@@ -66,3 +66,121 @@ test('normalizeVerb restricts tabs strictly to Do / Make / Arrange', () => {
   assert.equal(Model.normalizeVerb('Arrange'), 'arrange')
   assert.equal(Model.normalizeVerb('settings'), 'do')
 })
+
+test('buildClientFrame emits read-only aether.ipc.v1 frames and blocks actions', () => {
+  const hello = Model.buildClientFrame('hello')
+  assert.equal(hello, '{"protocol":"aether.ipc.v1","kind":"hello"}\n')
+  const snap = Model.buildClientFrame('get_snapshot')
+  assert.equal(snap, '{"protocol":"aether.ipc.v1","kind":"get_snapshot"}\n')
+  assert.equal(Model.buildClientFrame('approve'), null)
+  assert.equal(Model.buildClientFrame('consent'), null)
+  assert.equal(Model.buildClientFrame('submit'), null)
+})
+
+test('parseIpcFrame parses valid hello_ack, queue_snapshot, and error frames', () => {
+  const ack = Model.parseIpcFrame('{"protocol":"aether.ipc.v1","kind":"hello_ack","read_only":true}\n')
+  assert.deepEqual(ack, {
+    ok: true,
+    protocol: 'aether.ipc.v1',
+    kind: 'hello_ack',
+    readOnly: true,
+  })
+
+  const snapLine = JSON.stringify({
+    protocol: 'aether.ipc.v1',
+    kind: 'queue_snapshot',
+    epoch: 7,
+    stale: false,
+    items: [
+      {
+        id: 'proj-forge/sess-1/pane-1@g2',
+        project_id: 'proj-forge',
+        agent_name: '<b>claude</b>',
+        state: 'blocked',
+        summary: 'Waiting on review\n<img src=x>',
+        trusted_structured_approval: false,
+      },
+      {
+        id: 'proj-forge/sess-1/pane-2@g1',
+        project_id: 'proj-forge',
+        agent_name: 'codex',
+        state: 'blocked',
+        summary: 'Structured permission preview',
+        trusted_structured_approval: true,
+      },
+    ],
+  })
+  const snap = Model.parseIpcFrame(snapLine + '\n')
+  assert.equal(snap.ok, true)
+  assert.equal(snap.kind, 'queue_snapshot')
+  assert.equal(snap.epoch, 7)
+  assert.equal(snap.stale, false)
+  assert.equal(snap.items.length, 2)
+  assert.equal(snap.items[0].project, 'proj-forge')
+  assert.equal(snap.items[0].agent, '&lt;b&gt;claude&lt;/b&gt;')
+  assert.equal(snap.items[0].isApproval, false)
+  assert.equal(snap.items[0].source, 'ipc.snapshot')
+  assert.equal(Model.stateLabelKey(snap.items[0]), 'state.blocked_non_approval')
+  assert.ok(!snap.items[0].summary.includes('<'))
+  assert.equal(snap.items[1].isApproval, true)
+  assert.equal(Model.stateLabelKey(snap.items[1]), 'state.trusted_approval')
+
+  const errFrame = Model.parseIpcFrame('{"protocol":"aether.ipc.v1","kind":"error","error":"<bad>\\nframe"}')
+  assert.equal(errFrame.ok, true)
+  assert.equal(errFrame.kind, 'error')
+  assert.equal(errFrame.error, '&lt;bad&gt; frame')
+})
+
+test('parseIpcFrame propagates stale flag onto snapshot items and caps displayed items', () => {
+  const items = Array.from({ length: 20 }, (_, i) => ({
+    id: `item-${i}`,
+    project_id: 'proj-alpha',
+    agent_name: 'claude',
+    state: 'working',
+    summary: `task ${i}`,
+    trusted_structured_approval: false,
+  }))
+  const res = Model.parseIpcFrame(JSON.stringify({
+    protocol: 'aether.ipc.v1',
+    kind: 'queue_snapshot',
+    epoch: 2,
+    stale: true,
+    items,
+  }))
+  assert.equal(res.ok, true)
+  assert.equal(res.stale, true)
+  assert.equal(res.items.length, Model.MAX_ITEMS)
+  assert.equal(res.items[0].stale, true)
+  assert.equal(Model.canFocusItem(res.items[0], res.stale, true), false)
+})
+
+test('parseIpcFrame rejects oversized, malformed, mismatched, unknown-field, and forged frames', () => {
+  assert.equal(Model.parseIpcFrame('').ok, false)
+  assert.equal(Model.parseIpcFrame('{not-json').ok, false)
+  assert.equal(Model.parseIpcFrame('{"protocol":"aether.ipc.v2","kind":"hello_ack","read_only":true}').ok, false)
+  assert.equal(Model.parseIpcFrame('{"protocol":"aether.ipc.v1","kind":"hello_ack","read_only":false}').ok, false)
+  assert.equal(Model.parseIpcFrame('{"protocol":"aether.ipc.v1","kind":"approve","id":"x"}').ok, false)
+  assert.equal(Model.parseIpcFrame('{"protocol":"aether.ipc.v1","kind":"consent","grant":"x"}').ok, false)
+  assert.equal(Model.parseIpcFrame('{"protocol":"aether.ipc.v1","kind":"hello_ack","read_only":true,"extra":1}').ok, false)
+  assert.equal(Model.parseIpcFrame(JSON.stringify({
+    protocol: 'aether.ipc.v1',
+    kind: 'queue_snapshot',
+    epoch: 1,
+    stale: false,
+    items: [{ id: '1', project_id: 'p', agent_name: 'a', state: 'blocked', summary: 's', trusted_structured_approval: false, approve: true }],
+  })).ok, false)
+  assert.equal(Model.parseIpcFrame(JSON.stringify({
+    protocol: 'aether.ipc.v1',
+    kind: 'queue_snapshot',
+    epoch: -1,
+    stale: false,
+    items: [],
+  })).ok, false)
+
+  const huge = JSON.stringify({
+    protocol: 'aether.ipc.v1',
+    kind: 'error',
+    error: 'x'.repeat(Model.IPC_MAX_FRAME_BYTES + 16),
+  })
+  assert.equal(Model.parseIpcFrame(huge).ok, false)
+})
