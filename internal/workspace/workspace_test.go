@@ -47,11 +47,11 @@ func TestSnapshotValidationRejectsUnsafeInputs(t *testing.T) {
 func TestUndoSkipsClosedWindowWithoutReopening(t *testing.T) {
 	ad := NewFakeAdapter()
 	ad.WindowList = []OpenWindow{
-		{WindowID: "win-1", AppID: "aether-term", ProjectID: "proj-a", RoleID: "terminal", WorkspaceID: 1, MonitorID: "eDP-1"},
+		{WindowID: "win-1", AppID: "borderline-term", ProjectID: "proj-a", RoleID: "terminal", WorkspaceID: 1, MonitorID: "eDP-1"},
 	}
 	snap := LayoutSnapshot{
 		SchemaVersion: 1, Name: "undo-closed", ProjectID: "proj-a", WorkspaceID: 1, Mode: ModeFreeform,
-		Roles: []RoleSpec{{RoleID: "terminal", ProjectID: "proj-a", AppID: "aether-term"}},
+		Roles: []RoleSpec{{RoleID: "terminal", ProjectID: "proj-a", AppID: "borderline-term"}},
 	}
 	eng := NewEngine(ad)
 	if _, err := eng.Apply(snap, ApplyOptions{DryRun: false}); err != nil {
@@ -93,7 +93,7 @@ func (f *fakeWorkspaceRunner) Run(_ context.Context, name string, args ...string
 			clients := f.clients
 			if len(clients) == 0 {
 				clients = []hyprClientWire{
-					{Address: "0x55a001", Class: "aether-term", Floating: false, Monitor: 0, At: [2]int{0, 30}, Size: [2]int{960, 1050}, Workspace: struct{ ID int `json:"id"` }{ID: 1}},
+					{Address: "0x55a001", Class: "borderline-term", Floating: false, Monitor: 0, At: [2]int{0, 30}, Size: [2]int{960, 1050}, Workspace: struct{ ID int `json:"id"` }{ID: 1}},
 				}
 			}
 			return json.Marshal(clients)
@@ -200,7 +200,7 @@ func TestLiveAdapterWindowsMapsNonContiguousMonitorIDs(t *testing.T) {
 			{ID: 3, Name: "DP-2", X: 1920, Width: 2560, Height: 1440, Scale: 1.0},
 		},
 		clients: []hyprClientWire{
-			{Address: "0x55a010", Class: "aether-term", Monitor: 3, Workspace: struct{ ID int `json:"id"` }{ID: 2}},
+			{Address: "0x55a010", Class: "borderline-term", Monitor: 3, Workspace: struct{ ID int `json:"id"` }{ID: 2}},
 		},
 	}
 	ad := NewLiveAdapter(runner)
@@ -224,12 +224,12 @@ func (f *failingTileRatioAdapter) SetTileRatio(string, float64) error {
 func TestEngineApplyTreatsTileRatioErrorAsBestEffortWarning(t *testing.T) {
 	base := NewFakeAdapter()
 	base.WindowList = []OpenWindow{
-		{WindowID: "win-1", AppID: "aether-term", ProjectID: "proj-a", RoleID: "terminal", WorkspaceID: 1, MonitorID: "eDP-1"},
+		{WindowID: "win-1", AppID: "borderline-term", ProjectID: "proj-a", RoleID: "terminal", WorkspaceID: 1, MonitorID: "eDP-1"},
 	}
 	ad := &failingTileRatioAdapter{FakeAdapter: base}
 	snap := LayoutSnapshot{
 		SchemaVersion: 1, Name: "tile-warn", ProjectID: "proj-a", WorkspaceID: 1, Mode: ModeTiling,
-		Roles: []RoleSpec{{RoleID: "terminal", ProjectID: "proj-a", AppID: "aether-term", TileRatio: 0.4}},
+		Roles: []RoleSpec{{RoleID: "terminal", ProjectID: "proj-a", AppID: "borderline-term", TileRatio: 0.4}},
 	}
 	eng := NewEngine(ad)
 	res, err := eng.Apply(snap, ApplyOptions{DryRun: false})
@@ -242,20 +242,20 @@ func TestEngineApplyTreatsTileRatioErrorAsBestEffortWarning(t *testing.T) {
 }
 
 func TestPersistedSingleUndoAcrossEnginesClosedAndUnexpectedWindows(t *testing.T) {
-	undoPath := filepath.Join(t.TempDir(), "state", "aether", "last-undo.json")
+	undoPath := filepath.Join(t.TempDir(), "state", "borderline-panel", "last-undo.json")
 
 	ad := NewFakeAdapter()
 	ad.Modes[2] = ModeTiling
 	ad.WindowList = []OpenWindow{
-		{WindowID: "win-1", AppID: "aether-term", ProjectID: "proj-a", RoleID: "terminal", WorkspaceID: 2, MonitorID: "eDP-1", Floating: true, Rect: PixelRect{X: 10, Y: 40, W: 500, H: 400}},
-		{WindowID: "win-2", AppID: "aether-notes", ProjectID: "proj-a", RoleID: "notes", WorkspaceID: 2, MonitorID: "eDP-1", Floating: true, Rect: PixelRect{X: 520, Y: 40, W: 500, H: 400}},
+		{WindowID: "win-1", AppID: "borderline-term", ProjectID: "proj-a", RoleID: "terminal", WorkspaceID: 2, MonitorID: "eDP-1", Floating: true, Rect: PixelRect{X: 10, Y: 40, W: 500, H: 400}},
+		{WindowID: "win-2", AppID: "borderline-notes", ProjectID: "proj-a", RoleID: "notes", WorkspaceID: 2, MonitorID: "eDP-1", Floating: true, Rect: PixelRect{X: 520, Y: 40, W: 500, H: 400}},
 	}
 
 	snap := LayoutSnapshot{
 		SchemaVersion: 1, Name: "u1-persist", ProjectID: "proj-a", WorkspaceID: 2, Mode: ModeFreeform,
 		Roles: []RoleSpec{
-			{RoleID: "terminal", ProjectID: "proj-a", AppID: "aether-term", NormRect: &NormRect{X: 0, Y: 0, W: 0.5, H: 0.8}},
-			{RoleID: "notes", ProjectID: "proj-a", AppID: "aether-notes", NormRect: &NormRect{X: 0.5, Y: 0, W: 0.5, H: 0.8}},
+			{RoleID: "terminal", ProjectID: "proj-a", AppID: "borderline-term", NormRect: &NormRect{X: 0, Y: 0, W: 0.5, H: 0.8}},
+			{RoleID: "notes", ProjectID: "proj-a", AppID: "borderline-notes", NormRect: &NormRect{X: 0.5, Y: 0, W: 0.5, H: 0.8}},
 		},
 	}
 
@@ -334,7 +334,7 @@ func TestDefaultUndoPathUsesXDGStateHome(t *testing.T) {
 	if err != nil {
 		t.Fatalf("DefaultUndoPath: %v", err)
 	}
-	want := filepath.Join(dir, "aether", "last-undo.json")
+	want := filepath.Join(dir, "borderline-panel", "last-undo.json")
 	if got != want {
 		t.Fatalf("expected %q, got %q", want, got)
 	}

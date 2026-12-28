@@ -1,4 +1,4 @@
-// Pure, Qt-free view-model and UI-safety helpers for the eggentic.aether
+// Pure, Qt-free view-model and UI-safety helpers for the borderline.panel
 // Quickshell plugin. Kept locale- and Qt-free so Node tests can verify markup
 // neutralization, length caps, and non-approval invariants directly.
 
@@ -300,11 +300,14 @@ function parseIpcFrame(rawLine) {
       })
     }
 
-    // Two cards with one name can't be told apart in a click. Those that need
-    // the person come first.
+    // Long IDs are cut, so two cards can have the same one. The panel needs one
+    // name for each card, and no ID has a line break. Those that need the person
+    // come first.
     var seen = Object.create(null)
-    var all = mapped.map(sanitizeItem).filter(function(entry) {
-      return !seen[entry.id] && (seen[entry.id] = true)
+    var all = mapped.map(sanitizeItem)
+    all.forEach(function(entry) {
+      var n = seen[entry.id] = (seen[entry.id] || 0) + 1
+      entry.key = n === 1 ? entry.id : entry.id + "\n" + n
     })
     var others = all.filter(function(entry) { return !isActionable(entry) })
     return {

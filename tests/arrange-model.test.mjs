@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
 
 const require = createRequire(import.meta.url)
-const plugin = '../shell/plugins/eggentic.aether/'
+const plugin = '../shell/plugins/borderline.panel/'
 const Arrange = require(plugin + 'ArrangeModel.js')
 const { sanitizeText } = require(plugin + 'Model.js')
 const strings = require(plugin + 'i18n/en.json')
@@ -117,6 +117,14 @@ test('a name with a hole in it stays whole', () => {
 })
 
 // A key that has no text would show up as itself.
+test('the panel asks for the keyboard after windows were moved for it, and only then', () => {
+  assert.equal(Arrange.movedWindows({ change: 'restore', outcome: 'done' }), true)
+  assert.equal(Arrange.movedWindows({ change: 'swap', outcome: 'failed' }), true)
+  assert.equal(Arrange.movedWindows({ change: 'swap', outcome: 'refused' }), false)
+  assert.equal(Arrange.movedWindows({ change: 'save', outcome: 'done' }), false)
+  assert.equal(Arrange.movedWindows({ change: 'restore', outcome: 'late' }), false)
+})
+
 test('everything that can be said has a text', () => {
   const used = new Set(Arrange.REASONS.map((r) => 'arrange.reason.' + r))
   const add = ([key, args]) => {
@@ -138,7 +146,7 @@ test('everything that can be said has a text', () => {
     }
   }
   for (const id of ['space-1', 'space-1-before', 'writing']) add(Arrange.layoutLine({ id, name: 'Writing' }))
-  const dir = new URL('../shell/plugins/eggentic.aether/', import.meta.url)
+  const dir = new URL('../shell/plugins/borderline.panel/', import.meta.url)
   for (const file of readdirSync(dir).filter((f) => f.startsWith('Arrange') && !f.endsWith('.js'))) {
     for (const [, key] of readFileSync(new URL(file, dir), 'utf8').matchAll(/"(arrange\.[a-z_.]+)"/g)) used.add(key)
   }

@@ -49,7 +49,7 @@ func requireSocketInUse(t *testing.T, sockPath string) {
 }
 
 func TestSecondServerLeavesTheRunningOneAlone(t *testing.T) {
-	sockPath := filepath.Join(t.TempDir(), "runtime", "aether.sock")
+	sockPath := filepath.Join(t.TempDir(), "runtime", "borderline.sock")
 	first := startTestServer(t, sockPath, 1)
 
 	requireSocketInUse(t, sockPath)
@@ -65,7 +65,7 @@ func TestSecondServerLeavesTheRunningOneAlone(t *testing.T) {
 
 // A service that ends must never delete the socket of the one that follows it.
 func TestSuccessorKeepsItsSocketWhilePredecessorCloses(t *testing.T) {
-	sockPath := filepath.Join(t.TempDir(), "runtime", "aether.sock")
+	sockPath := filepath.Join(t.TempDir(), "runtime", "borderline.sock")
 	cfg := ServerConfig{SocketPath: sockPath, Provider: func() QueueSnapshotFrame { return QueueSnapshotFrame{} }}
 	current, err := NewServer(cfg)
 	if err != nil {
@@ -100,7 +100,7 @@ func TestServerRefusesSocketOfServiceWithoutLockFile(t *testing.T) {
 	if err := os.Mkdir(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	sockPath := filepath.Join(dir, "aether.sock")
+	sockPath := filepath.Join(dir, "borderline.sock")
 	older, err := net.Listen("unix", sockPath)
 	if err != nil {
 		t.Fatal(err)
@@ -120,7 +120,7 @@ func leaveCrashedSocket(t *testing.T) string {
 	if err := os.Mkdir(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	sockPath := filepath.Join(dir, "aether.sock")
+	sockPath := filepath.Join(dir, "borderline.sock")
 	crashed, err := net.ListenUnix("unix", &net.UnixAddr{Name: sockPath, Net: "unix"})
 	if err != nil {
 		t.Fatal(err)
@@ -172,7 +172,7 @@ func TestServerNeverOverwritesOrdinaryFile(t *testing.T) {
 	if err := os.Mkdir(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	path := filepath.Join(dir, "aether.sock")
+	path := filepath.Join(dir, "borderline.sock")
 	if err := os.WriteFile(path, []byte("keep me"), 0o600); err != nil {
 		t.Fatal(err)
 	}

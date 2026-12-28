@@ -4,9 +4,9 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
 
 const require = createRequire(import.meta.url)
-const plugin = new URL('../shell/plugins/eggentic.aether/', import.meta.url)
-const Make = require('../shell/plugins/eggentic.aether/MakeModel.js')
-const texts = require('../shell/plugins/eggentic.aether/i18n/make/en.json')
+const plugin = new URL('../shell/plugins/borderline.panel/', import.meta.url)
+const Make = require('../shell/plugins/borderline.panel/MakeModel.js')
+const texts = require('../shell/plugins/borderline.panel/i18n/make/en.json')
 
 const digest = 'sha256:' + 'a'.repeat(64)
 

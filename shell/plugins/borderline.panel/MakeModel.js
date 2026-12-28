@@ -1,5 +1,5 @@
 // Pure, Qt-free model of the Make tab: which fields a draft has, how they are
-// read and written, and the frames between the panel and `eggentic-aether make
+// read and written, and the frames between the panel and `borderline-panel make
 // --panel`. Node tests run it directly.
 
 var PROTOCOL = "borderline.make.v1"

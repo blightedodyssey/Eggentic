@@ -7,16 +7,16 @@ The **Make** tab builds five kinds of small tools without editing a file. Each o
 | Kind | What a yes puts where | How it is tried |
 | --- | --- | --- |
 | Skill | `~/.agents/skills/NAME/SKILL.md`, with a link in `~/.claude/skills`, and in `~/.hermes/skills` if Hermes is there | The sentences you give: which start it, which make it ask, which it refuses |
-| MCP connection | An entry in Border-line's `~/.config/borderline/mcp.json` that starts `eggentic-aether tool serve mcp/NAME` | **Look at what it offers** starts the server once in a closed box and calls what only reads |
-| API action | An entry that starts `eggentic-aether tool serve api/NAME` | A made-up answer, a redirect, a long answer, no answer. Nothing is sent |
+| MCP connection | An entry in Border-line's `~/.config/borderline/mcp.json` that starts `borderline-panel tool serve mcp/NAME` | **Look at what it offers** starts the server once in a closed box and calls what only reads |
+| API action | An entry that starts `borderline-panel tool serve api/NAME` | A made-up answer, a redirect, a long answer, no answer. Nothing is sent |
 | HTML view | Nothing outside of Make. **Open** shows it | Your rows, no rows, old rows and rows with hostile text |
-| CLI profile | Nothing outside of Make. You start it with `eggentic-aether tool run NAME` | The program and the folder are there, and arguments arrive in one piece |
+| CLI profile | Nothing outside of Make. You start it with `borderline-panel tool run NAME` | The program and the folder are there, and arguments arrive in one piece |
 
 Where Border-line isn't set up, Make changes nothing for a connection or an action and shows the command to add by hand.
 
 ## What keeps a yes a yes
 
-- The panel starts `eggentic-aether make --panel` itself and speaks `borderline.make.v1`, one JSON line for each request, on that pipe. The program ends with the tab, or when what it does then is finished, which takes 40 seconds at most. The service's socket stays read-only and knows nothing of Make.
+- The panel starts `borderline-panel make --panel` itself and speaks `borderline.make.v1`, one JSON line for each request, on that pipe. The program ends with the tab, or when what it does then is finished, which takes 40 seconds at most. The service's socket stays read-only and knows nothing of Make.
 - A yes needs a program that was started by Quickshell from a system folder, an unlocked screen (`hyprctl -j locked`), and the digest of the one preview that is open. It is used once, within five minutes, and only if everything worked out again is the same.
 - This is no wall against a program that already runs as you. It could write the same files, or put itself behind a shell of its own. It keeps an agent from publishing a tool by just running the command. What holds an agent back from the rest is its own question before a command.
 
@@ -32,4 +32,4 @@ Where Border-line isn't set up, Make changes nothing for a connection or an acti
 
 `$XDG_DATA_HOME/borderline-make/` holds `make.json` (drafts and the last versions), `make.before.json` (the state before the last change), `kept/` (files that a change replaced), `servers/` (where a connected program works) and `views/`. All are only for you to read.
 
-`eggentic-aether make` runs the 18 isolation cases without a panel.
+`borderline-panel make` runs the 18 isolation cases without a panel.

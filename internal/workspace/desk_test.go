@@ -347,3 +347,46 @@ func TestCuttingAnewWithoutTheFocus(t *testing.T) {
 		}
 	}
 }
+
+// The layout has changed, but Omarchy can't remember it.
+func TestALayoutThatCantBeRememberedStillHasAnUndo(t *testing.T) {
+	d := hyprtest.New()
+	a, _ := d.Open("a", "", 1), d.Open("b", "", 1)
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "workspace-layouts"), nil, 0o600); err != nil { // Where a folder belongs.
+		t.Fatal(err)
+	}
+	e := workspace.NewEngine(workspace.NewLiveDesk(d, dir))
+	e.SetUndoPath(filepath.Join(dir, "last-undo.json"))
+	snap := workspace.LayoutSnapshot{SchemaVersion: 1, Name: "x", WorkspaceID: 1, Mode: workspace.ModeFreeform, Roles: []workspace.RoleSpec{
+		{RoleID: "a", AppID: "a", NormRect: &workspace.NormRect{X: 0.1, Y: 0.1, W: 0.3, H: 0.3}},
+	}}
+	if _, err := e.Apply(snap, workspace.ApplyOptions{}); err == nil || d.Modes[1] != "floating" {
+		t.Fatalf("mode %q, %v", d.Modes[1], err)
+	}
+	if _, err := e.Undo(); err != nil && d.Modes[1] != "dwindle" {
+		t.Fatalf("mode %q, %v", d.Modes[1], err)
+	}
+	if w, _ := d.Get(a.Address); d.Modes[1] != "dwindle" || w.Floating {
+		t.Fatalf("mode %q, floating %v", d.Modes[1], w.Floating)
+	}
+}
+
+// Nothing has changed, so the way back from the last change still counts.
+func TestALayoutThatIsRefusedKeepsTheUndoFromBefore(t *testing.T) {
+	d := hyprtest.New()
+	editor, _, terminal := three(d)
+	left := rectOf(t, d, editor)
+	e, _ := engineOn(t, d)
+	if err := e.Change(workspace.Change{Kind: workspace.ChangeSwap, WindowID: editor.Address, OtherID: terminal.Address}); err != nil {
+		t.Fatal(err)
+	}
+	d.NoMode = true
+	snap := workspace.LayoutSnapshot{SchemaVersion: 1, Name: "x", WorkspaceID: 1, Mode: workspace.ModeFreeform, Roles: []workspace.RoleSpec{{RoleID: "e", AppID: "editor"}}}
+	if _, err := e.Apply(snap, workspace.ApplyOptions{}); err == nil {
+		t.Fatal("the stand-in should have refused the layout")
+	}
+	if res, err := e.Undo(); err != nil || !res.Undone || rectOf(t, d, editor) != left {
+		t.Fatalf("%+v, %v, editor at %+v", res, err, rectOf(t, d, editor))
+	}
+}

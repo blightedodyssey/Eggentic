@@ -1,6 +1,7 @@
 package arrange
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -27,7 +28,7 @@ var layoutID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
 // each file. Files that were written by hand count too.
 type Layouts struct{ Dir string }
 
-// DefaultLayoutsDir returns $XDG_STATE_HOME/aether/layouts.
+// DefaultLayoutsDir returns $XDG_STATE_HOME/borderline-panel/layouts.
 func DefaultLayoutsDir() (string, error) {
 	undo, err := workspace.DefaultUndoPath()
 	if err != nil {
@@ -93,7 +94,8 @@ func (l Layouts) load(id string) (workspace.LayoutSnapshot, string, error) {
 }
 
 // save keeps the layout of one space. The one it replaces stays as "before",
-// so a save that was a mistake loses nothing.
+// so a save that was a mistake loses nothing. Saving the same again leaves the
+// one before alone.
 func (l Layouts) save(snap workspace.LayoutSnapshot) error {
 	if err := os.MkdirAll(l.Dir, 0o700); err != nil {
 		return err
@@ -103,8 +105,20 @@ func (l Layouts) save(snap workspace.LayoutSnapshot) error {
 	if err := workspace.SaveSnapshot(fresh, snap); err != nil {
 		return err
 	}
+	if sameFile(path, fresh) {
+		return os.Rename(fresh, path)
+	}
 	if err := os.Rename(path, strings.TrimSuffix(path, ".json")+beforeTail+".json"); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return errors.Join(err, os.Remove(fresh))
 	}
 	return os.Rename(fresh, path)
+}
+
+func sameFile(a, b string) bool {
+	old, err := os.ReadFile(a)
+	if err != nil {
+		return false
+	}
+	fresh, err := os.ReadFile(b)
+	return err == nil && bytes.Equal(old, fresh)
 }

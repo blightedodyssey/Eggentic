@@ -70,7 +70,7 @@ type OutputReport struct {
 	RawSoftwareStopMs            []float64 `json:"raw_software_stop_ms"`
 }
 
-// MeasureReport is the top-level output of `aether measure`.
+// MeasureReport is the top-level output of `borderline-panel measure`.
 type MeasureReport struct {
 	Scope             string         `json:"scope"`
 	Mode              string         `json:"mode"`

@@ -16,7 +16,7 @@ import "Model.js" as Model
 // - Dynamic text passed to shared tooltip sinks is neutralized through Model.js.
 BarWidget {
   id: root
-  moduleName: "eggentic.aether"
+  moduleName: "borderline.panel"
   implicitWidth: button.implicitWidth
   implicitHeight: button.implicitHeight
 
@@ -24,7 +24,7 @@ BarWidget {
   property int pendingCount: 0
   property bool queueStale: false
   // Off until its cases have passed on a real desktop. Omarchy can switch it:
-  // omarchy bar set eggentic.aether focusEnabled true --json
+  // omarchy bar set borderline.panel focusEnabled true --json
   property bool focusEnabled: setting("focusEnabled", false) === true
   property bool hasPriorWindow: false
   property string activeVerb: "do"
@@ -104,7 +104,7 @@ BarWidget {
     goer.verb = args[0]
     goer.answer = ""
     goer.since = Date.now()
-    goer.command = [(Quickshell.env("HOME") || "") + "/.local/bin/eggentic-aether"].concat(args)
+    goer.command = [(Quickshell.env("HOME") || "") + "/.local/bin/borderline-panel"].concat(args)
     goer.running = true
   }
 
@@ -162,7 +162,7 @@ BarWidget {
         if (frame.ok && frame.kind === "hello_ack") ipcSocket.send("watch")
         else if (frame.ok && frame.kind === "queue_snapshot") root.show(frame)
         else {
-          console.warn("eggentic.aether: the service said " + frame.error)
+          console.warn("borderline.panel: the service said " + frame.error)
           ipcSocket.connected = false
         }
       }
@@ -317,6 +317,12 @@ BarWidget {
               onFocusRequested: function(itemId) { root.go(["show", itemId]) }
               onBackRequested: root.go(["back"])
               onCloseRequested: root.close()
+              // Windows that were moved got the keyboard. A panel that yields and
+              // comes back asks for it again.
+              onKeyboardNeeded: {
+                popup.yielding = true
+                popup.yielding = false
+              }
             }
           }
         }

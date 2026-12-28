@@ -19,9 +19,9 @@ if [[ "$DIR_MODE" != "700" || "$SOCK_MODE" != "600" ]]; then
 fi
 
 CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
-MODEL_JS="$CONFIG_HOME/omarchy/plugins/eggentic.aether/Model.js"
+MODEL_JS="$CONFIG_HOME/omarchy/plugins/borderline.panel/Model.js"
 if [[ ! -f "$MODEL_JS" ]]; then
-  MODEL_JS="$ROOT/shell/plugins/eggentic.aether/Model.js"
+  MODEL_JS="$ROOT/shell/plugins/borderline.panel/Model.js"
 fi
 
 node -e '
@@ -74,8 +74,8 @@ if command -v journalctl >/dev/null 2>&1; then
   # Omarchy logs the shell under a tag, not a unit, and Quickshell puts the
   # level ahead of the file name.
   SHELL_LOG="$(journalctl --user -t omarchy-shell --since "${SMOKE_LOG_SINCE:-30 seconds ago}" --no-pager 2>/dev/null || true)"
-  if grep -F 'eggentic.aether' <<<"$SHELL_LOG" | grep -Ei 'warn|error|failed'; then
-    echo "FAIL: omarchy-shell logged eggentic.aether warnings/errors" >&2
+  if grep -F 'borderline.panel' <<<"$SHELL_LOG" | grep -Ei 'warn|error|failed'; then
+    echo "FAIL: omarchy-shell logged borderline.panel warnings/errors" >&2
     exit 1
   fi
 fi

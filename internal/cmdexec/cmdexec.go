@@ -33,6 +33,9 @@ func (r ExecRunner) Run(ctx context.Context, name string, args ...string) ([]byt
 	if len(r.Env) > 0 {
 		cmd.Env = append(os.Environ(), r.Env...)
 	}
+	// A helper script that is stopped can leave a child behind that still holds
+	// the output open. Without this, Run would wait for that one too.
+	cmd.WaitDelay = time.Second
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr

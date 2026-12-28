@@ -20,11 +20,10 @@ import (
 )
 
 const (
-	writeTimeout = 2 * time.Second
-	helloTimeout = 2 * time.Second
-	scenePause   = 150 * time.Millisecond // Shortest time between two scenes.
-	maxPeers     = 8
-	maxUsed      = 32
+	peerTimeout = 2 * time.Second        // To say hello, and to take an answer.
+	scenePause  = 150 * time.Millisecond // Shortest time between two scenes.
+	maxPeers    = 8
+	maxUsed     = 32
 )
 
 // SocketPath returns the arrange socket that belongs to the main one. Whoever
@@ -62,7 +61,10 @@ func (s *Service) Serve(ctx context.Context, socketPath string) error {
 	defer ln.Close()
 
 	var wg sync.WaitGroup
-	defer wg.Wait()
+	defer func() {
+		wg.Wait() // Then nobody can start another wait.
+		s.finish()
+	}()
 	peers := make(chan struct{}, maxPeers)
 	for {
 		conn, err := ln.AcceptUnix()
@@ -108,14 +110,14 @@ type peer struct {
 func (p *peer) run(ctx context.Context) {
 	defer p.conn.Close()
 	uid, pid, err := peerOf(p.conn)
-	if err != nil || uid != os.Getuid() {
+	if err != nil || uid != p.service.uid {
 		p.fail(errors.New("peer credential check failed"))
 		return
 	}
 	p.pid = pid
 
 	r := bufio.NewReaderSize(p.conn, 4096)
-	_ = p.conn.SetReadDeadline(time.Now().Add(helloTimeout))
+	_ = p.conn.SetReadDeadline(time.Now().Add(p.service.patience))
 	first, err := p.next(r)
 	if err != nil || first.Kind != kindHello {
 		p.fail(errors.New("handshake required: send hello first"))
@@ -157,7 +159,7 @@ func (p *peer) next(r *bufio.Reader) (request, error) {
 }
 
 func (p *peer) send(frame any) {
-	_ = p.conn.SetWriteDeadline(time.Now().Add(writeTimeout))
+	_ = p.conn.SetWriteDeadline(time.Now().Add(p.service.patience))
 	if err := ipc.WriteBoundedFrame(p.conn, frame); err != nil {
 		_ = p.conn.Close()
 	}

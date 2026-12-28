@@ -37,6 +37,9 @@ func matchSnapshot(snap LayoutSnapshot, monitors []Monitor, windows []OpenWindow
 			}
 		}
 	}
+	if snap.OnlyNamed {
+		return matched
+	}
 	for _, role := range snap.Roles {
 		if _, done := matched[role.RoleID]; done {
 			continue

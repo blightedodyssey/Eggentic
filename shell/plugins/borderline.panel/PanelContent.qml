@@ -28,6 +28,7 @@ Column {
   signal backRequested()
   signal refreshRequested()
   signal closeRequested()
+  signal keyboardNeeded()
 
   readonly property bool canGoBack: focusEnabled && hasPriorWindow
   readonly property string currentVerb: Model.normalizeVerb(activeVerb)
@@ -191,7 +192,7 @@ Column {
       // between press and release would lose the click.
       model: ScriptModel {
         values: root.items
-        objectProp: "id"
+        objectProp: "key"
       }
 
       Rectangle {
@@ -366,6 +367,7 @@ Column {
       ArrangePane {
         width: arrange.width
         strings: root.strings
+        onKeyboardNeeded: root.keyboardNeeded()
       }
     }
   }

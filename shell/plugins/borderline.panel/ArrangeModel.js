@@ -257,6 +257,12 @@ function resultLine(r) {
   return ["arrange.result.failed", []]
 }
 
+// Whether windows were moved because this panel asked for it a moment ago. For a
+// window that opens late the service leaves the keyboard alone.
+function movedWindows(r) {
+  return r.change !== "save" && (r.outcome === "done" || r.outcome === "failed")
+}
+
 // The layouts this panel saved itself have a name in the person's language.
 function layoutLine(saved) {
   var own = /^space-(\d+)(-before)?$/.exec(saved.id)
@@ -269,6 +275,6 @@ if (typeof module !== "undefined" && module.exports) {
     PROTOCOL: PROTOCOL, MAX_WINDOWS: MAX_WINDOWS, REASONS: REASONS,
     buildFrame: buildFrame, parseFrame: parseFrame, find: find, withDraft: withDraft, step: step, neighbour: neighbour,
     moveByKey: moveByKey, moveByDrag: moveByDrag, targets: targets, nextLayout: nextLayout, fill: fill,
-    draftLines: draftLines, resultLine: resultLine, layoutLine: layoutLine
+    draftLines: draftLines, resultLine: resultLine, movedWindows: movedWindows, layoutLine: layoutLine
   }
 }

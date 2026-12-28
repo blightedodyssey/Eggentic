@@ -3,7 +3,7 @@ import Quickshell
 import Quickshell.Io
 import "MakeModel.js" as Make
 
-// Talks to `eggentic-aether make --panel` for the Make tab, and keeps what the
+// Talks to `borderline-panel make --panel` for the Make tab, and keeps what the
 // person typed while the panel is closed. The program is a child of the shell
 // and only runs while the tab is on show. Nobody else can speak on its pipe, so
 // a yes can only come from here. The service's socket is not used for this.
@@ -15,7 +15,7 @@ Item {
   property bool wanted: false
   property string program: {
     var home = Quickshell.env("HOME") || ""
-    return home !== "" ? home + "/.local/bin/eggentic-aether" : ""
+    return home !== "" ? home + "/.local/bin/borderline-panel" : ""
   }
 
   // "loading", "ready" or "offline".
@@ -91,7 +91,7 @@ Item {
   function take(line) {
     var answer = Make.parseAnswer(line)
     if (answer === null || !root.waiting || answer.id !== root.waiting.id) {
-      console.warn("eggentic.aether: Make's program gave an answer that can't be read")
+      console.warn("borderline.panel: Make's program gave an answer that can't be read")
       maker.stdinEnabled = false
       return
     }

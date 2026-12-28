@@ -119,11 +119,11 @@ func case06DuplicateAgentAcrossTwoProjects() CaseResult {
 			ProcessGen: 1,
 			EventRev:   1,
 			AgentName:  "claude",
-			AppID:      "aether-beta",
+			AppID:      "borderline-beta",
 		},
 		State:           queue.StateBlocked,
 		Summary:         "Second project with same agent name",
-		AttachedClients: []queue.HerdrClient{{ClientID: "cli-beta", WindowID: "win-beta", AppID: "aether-beta"}},
+		AttachedClients: []queue.HerdrClient{{ClientID: "cli-beta", WindowID: "win-beta", AppID: "borderline-beta"}},
 	}
 	adapter.Panes[betaClaude.Target.PaneID] = betaClaude
 	_ = r.ApplySnapshot(queue.Snapshot{Epoch: 2, Panes: []queue.HerdrPane{p1, betaClaude}})
@@ -151,11 +151,11 @@ func case07ProjectAppIDDisambiguatesAgent() CaseResult {
 			ProcessGen: 1,
 			EventRev:   1,
 			AgentName:  "claude",
-			AppID:      "aether-beta",
+			AppID:      "borderline-beta",
 		},
 		State:           queue.StateBlocked,
 		Summary:         "Project-scoped app-id target",
-		AttachedClients: []queue.HerdrClient{{ClientID: "cli-beta", AppID: "aether-beta"}},
+		AttachedClients: []queue.HerdrClient{{ClientID: "cli-beta", AppID: "borderline-beta"}},
 	}
 	adapter.Panes[betaClaude.Target.PaneID] = betaClaude
 	_ = r.ApplySnapshot(queue.Snapshot{Epoch: 2, Panes: []queue.HerdrPane{p1, betaClaude}})

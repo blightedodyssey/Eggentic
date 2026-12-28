@@ -63,7 +63,7 @@ func newFixture() (*fixture, error) {
 		session: func() preview.SessionState { return preview.SessionState{SessionID: "fixture", Unlocked: f.unlocked} },
 		places: places{
 			skills: filepath.Join(dir, "skills"), claude: filepath.Join(dir, "claude"),
-			config: filepath.Join(dir, "app"), data: filepath.Join(dir, "app"), program: "/usr/bin/eggentic-aether",
+			config: filepath.Join(dir, "app"), data: filepath.Join(dir, "app"), program: "/usr/bin/borderline-panel",
 		},
 	}
 	return f, os.Mkdir(filepath.Join(dir, "app"), 0o700)

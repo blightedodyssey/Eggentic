@@ -128,7 +128,7 @@ func newBench(t *testing.T) *bench {
 			skills: filepath.Join(home, "agents", "skills"), claude: filepath.Join(home, "claude", "skills"),
 			hermes: filepath.Join(home, "hermes", "skills"),
 			config: filepath.Join(home, "config", "borderline"), data: filepath.Join(home, "data", "borderline"),
-			program: "/usr/local/bin/eggentic-aether",
+			program: "/usr/local/bin/borderline-panel",
 		},
 	}
 	return b

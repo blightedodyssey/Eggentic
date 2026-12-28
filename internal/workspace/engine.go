@@ -64,7 +64,7 @@ func NewEngine(adapter Adapter) *Engine {
 }
 
 // SetUndoPath enables atomic persistence of the single Undo record at path
-// so `aether restore --undo` works across separate CLI invocations.
+// so `borderline-panel restore --undo` works across separate CLI invocations.
 func (e *Engine) SetUndoPath(path string) {
 	e.undoPath = path
 }
@@ -157,20 +157,26 @@ func (e *Engine) Apply(snap LayoutSnapshot, opts ApplyOptions) (RestoreResult, e
 		rec = e.lastUndo.with(rec, monitors, windows)
 	}
 
-	// A Desk remembers the mode, so it is only set when it changes.
-	if desk == nil || modeErr != nil || priorMode != snap.Mode {
-		if err := e.adapter.SetWorkspaceMode(snap.WorkspaceID, snap.Mode); err != nil {
-			return RestoreResult{Plan: plan}, fmt.Errorf("set workspace mode: %w", err)
-		}
-	}
-
-	// From here on something has changed, so even a restore that fails halfway
-	// can be undone. The record replaces any prior Undo per Restore Rules.
+	// The Undo comes first, so that even a restore that fails halfway has one.
+	// The record replaces any prior Undo per Restore Rules.
+	before, _ := e.undoRecord()
 	var warnings []string
 	undoAvailable := true
 	if err := e.keepUndo(rec); err != nil {
 		warnings = append(warnings, err.Error())
 		undoAvailable = false
+	}
+	// A Desk remembers the mode, so it is only set when it changes.
+	if desk == nil || modeErr != nil || priorMode != snap.Mode {
+		if err := e.adapter.SetWorkspaceMode(snap.WorkspaceID, snap.Mode); err != nil {
+			err = fmt.Errorf("set workspace mode: %w", err)
+			// It can fail after the layout has changed, for example when Omarchy
+			// can't remember it. Otherwise the Undo from before still counts.
+			if now, readErr := e.adapter.WorkspaceMode(snap.WorkspaceID); before != nil && readErr == nil && now == priorMode {
+				err = errors.Join(err, e.keepUndo(*before))
+			}
+			return RestoreResult{Plan: plan, Warnings: warnings, UndoAvailable: undoAvailable}, err
+		}
 	}
 	for _, act := range plan.Actions {
 		err := e.run(act, snap.WorkspaceID, windows)

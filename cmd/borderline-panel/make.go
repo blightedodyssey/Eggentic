@@ -51,7 +51,7 @@ func runMake(args []string) {
 // person starts "run" in a terminal.
 func runTool(args []string) {
 	if len(args) != 2 || args[0] != "serve" && args[0] != "run" {
-		fmt.Fprintln(os.Stderr, "usage: aether tool serve mcp/NAME | aether tool serve api/NAME | aether tool run NAME")
+		fmt.Fprintln(os.Stderr, "usage: borderline-panel tool serve mcp/NAME | borderline-panel tool serve api/NAME | borderline-panel tool run NAME")
 		os.Exit(2)
 	}
 	s, err := maker.Open(makeDir(""))
