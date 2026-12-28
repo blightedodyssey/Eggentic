@@ -9,8 +9,9 @@ import (
 	"os/exec"
 	"os/signal"
 	"runtime"
-	"strconv"
+	"sync"
 	"syscall"
+	"time"
 	"unsafe"
 )
 
@@ -18,19 +19,29 @@ import (
 // The trial can type into that program through a socket, and into nothing else:
 // not into a window that happens to be in front.
 
-// relay runs a program on a pseudo-terminal of its own until it ends or the
-// window closes. What comes in on the socket counts as typed. Beside the socket
-// it writes down its own process id, and what the program draws.
+// grace is how long a program may take to end when it is asked to.
+var grace = 5 * time.Second
+
+// relay runs a program on a pseudo-terminal of its own. What comes in on the
+// first connection to the socket counts as typed, and the program ends with
+// that connection. So nothing stays open when the trial is gone, whatever ended
+// it. What the program draws is written down beside the socket.
 func relay(sock string, argv []string) error {
-	master, slave, err := openPTY()
-	if err != nil {
-		return err
-	}
 	keys, err := net.Listen("unix", sock)
 	if err != nil {
 		return err
 	}
-	defer keys.Close()
+	_ = keys.(*net.UnixListener).SetDeadline(time.Now().Add(patience))
+	line, err := keys.Accept()
+	_ = keys.Close()
+	if err != nil {
+		return err
+	}
+	defer line.Close()
+	master, slave, err := openPTY()
+	if err != nil {
+		return err
+	}
 	log, err := os.OpenFile(sock+".log", os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
 	if err != nil {
 		return err
@@ -51,11 +62,18 @@ func relay(sock string, argv []string) error {
 	runtime.LockOSThread() // The program ends with the thread that started it.
 	cmd := exec.Command(argv[0], argv[1:]...)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = slave, slave, slave
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true, Setctty: true, Pdeathsig: syscall.SIGHUP}
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true, Setctty: true, Pdeathsig: syscall.SIGKILL}
 	if err := cmd.Start(); err != nil {
 		return err
 	}
 	_ = slave.Close()
+	end := sync.OnceFunc(func() {
+		_ = cmd.Process.Signal(syscall.SIGTERM)
+		time.AfterFunc(grace, func() {
+			_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) // and what it started in this terminal
+			_ = master.Close()
+		})
+	})
 
 	signals := make(chan os.Signal, 4)
 	signal.Notify(signals, syscall.SIGWINCH, syscall.SIGHUP, syscall.SIGTERM, syscall.SIGINT)
@@ -66,24 +84,13 @@ func relay(sock string, argv []string) error {
 				_ = ioctl(master.Fd(), syscall.TIOCSWINSZ, unsafe.Pointer(&size))
 				continue
 			}
-			_ = cmd.Process.Signal(syscall.SIGTERM)
+			end()
 		}
 	}()
 	go func() { _, _ = io.Copy(master, os.Stdin) }()
-	go func() {
-		for {
-			c, err := keys.Accept()
-			if err != nil {
-				return
-			}
-			_, _ = io.Copy(master, c)
-			_ = c.Close()
-		}
-	}()
-	if err := os.WriteFile(sock+".pid", []byte(strconv.Itoa(os.Getpid())), 0o600); err != nil {
-		return err
-	}
-	_, _ = io.Copy(io.MultiWriter(log, os.Stdout), master) // until nobody has the terminal open any more
+	go func() { _, _ = io.Copy(master, line); end() }()
+	_, _ = io.Copy(io.MultiWriter(log, os.Stdout), master) // until nobody has the terminal open any more, or the window is gone
+	end()
 	return cmd.Wait()
 }
 
