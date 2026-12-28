@@ -7,22 +7,23 @@
 ## Current state
 
 - **Branch:** `antigravity/pilot-p1` (branched from `master` at `3ffa64c`; local commits ahead of `origin/antigravity/pilot-p1` — push when authorized)
-- **Latest implementation commit:** `13b2598` (*Record live Stage 2 U2 trial, scope Undo to target workspace, update handoff*)
+- **Latest implementation commit:** Step 5 `U3` (*Add `aether preview` authorization contract and 16-case permission matrix (`U3`)*; prior commit `232b1a7`)
 - **Completed & verified:**
   - Disposable profile backup, SHA-256 parity verification, and user-drift diff refusal (`internal/profile`, 2/2 tests + fresh Step 3 CLI rehearsal)
-  - Single stdlib-only Go coordinator (`cmd/aether`, `internal/cmdexec`, `internal/queue`, `internal/live`, `internal/workspace`, `internal/doctor`, `internal/playback`)
+  - Single stdlib-only Go coordinator (`cmd/aether`, `internal/cmdexec`, `internal/queue`, `internal/live`, `internal/workspace`, `internal/preview`, `internal/doctor`, `internal/playback`)
   - 20-case P1 focus matrix (`internal/pilot`: 20/20 PASS, `focus_safe=true`, `Launches: 0, Approvals: 0, Submits: 0`)
   - Opt-in `--live` Hyprland + Herdr `FocusAdapter` (`internal/live`: `go test -race` 8/8 PASS) + live disposable P1 focus trial (`LIVE-01`..`LIVE-07` 7/7 PASS, `L:0 A:0 S:0`, prior window restored, detached refusal verified, zero touches to `~/.config/herdr`, `~/.config/omarchy`, or `~/.config/hypr`; caught & fixed Hyprland `0.57` Lua `hl.dsp.focus` dispatch syntax with legacy `focuswindow` fallback)
   - Stage 2 workspace continuity (`internal/workspace` + `aether restore`): dry-run planner, tiling/scrolling/freeform restore engine mapped onto Omarchy `4.0` `o.workspace_mode` + Hyprland `0.57` Lua `hl.dsp.window.*` dispatchers, monitor-unplug clamping to laptop primary, delayed-window deadline wait, single Undo, offline snapshot persistence, and 10-case acceptance matrix (`R2-01`..`R2-10` 10/10 PASS, `restore_safe=true`, `C:0 R:0 D:0`) + P1 20/20 regression pass
   - Step 4 retrospective fixes (`F1`–`F5`): shared bounded-timeout runner + hex address validator (`internal/cmdexec`), verified Hyprland `0.57.2` Lua dispatchers (`hl.dsp.window.move({ workspace, follow = false, window })`, `hl.dsp.layout("splitratio exact ...")`, Omarchy shell bar/dock refresh, non-fatal best-effort tile-ratio warnings), non-contiguous Hyprland monitor ID mapping after hot-unplug, single-pane `ReadPane` process-info lookup (eliminating N+1 fan-out), and `TrialOptions.RotateShell` hook for real `LIVE-05` `shell_pid` rotation verification (`go test -race -count=1 ./...` 8/8 packages PASS)
   - Step 5 `U1` persisted single-Undo (`internal/workspace/undo_store.go`, `engine.go`, `cmd/aether/main.go`): atomic `0600` persistence to `$XDG_STATE_HOME/aether/last-undo.json` (with `--undo-file` override), `aether restore --undo [--live]`, one-shot consumption, closed-window skip without reopening, and unexpected-window preservation (`go test -race ./internal/workspace` 10/10 PASS + live CLI cross-process smoke PASS)
   - Step 5 `U2` authorized live Stage 2 workspace trial (empty `ws=9` on Hyprland `0.57.2` + Omarchy `4.0`, redacted in [docs/pilot-p1-results.md](pilot-p1-results.md)): dry-run -> `--apply` (`o.workspace_mode` + `omarchy-shell` refresh) -> `--undo` (reverted `ws=9` to `scrolling`, one-shot consumed) -> second `--undo` (`undone=false`) all PASS with active `ws=3` and 4 user windows intact; caught and fixed `captureUndoRecord` workspace scoping so Undo never touches unrelated workspaces (`TestUndoScopesStrictlyToTargetWorkspaceAndTouchedWindows`)
+  - Step 5 `U3` `aether preview` authorization contract (`internal/preview`, `cmd/aether/preview.go`): 6th of 6 coordinator commands; strict `DisallowUnknownFields` JSON proposal resolver, ANSI/HTML/control-char sanitization, canonical SHA-256 digest, one-shot `ConsentGrant` bound to trusted review surface + unlocked session + target/source/content/tool revisions + short expiry + side-effect/egress/native-auth checks, and 16-case permission acceptance matrix (`PERM-01`..`PERM-16` 16/16 PASS, `permission_safe=true`, `go test -race -count=1 ./...` 9/9 packages PASS)
   - Isolated Quickshell plugin preview (`shell/plugins/eggentic.aether`: `omarchy plugin validate` PASS, `node --test tests/plugin-model.test.mjs` 6/6 PASS, live Wayland `2x` HiDPI renders clean, live layer-shell `KeyboardPanel` + `PanelKeyCatcher` open/close verified with `0` plugin warnings)
   - Preview-only palette (`themes/eggentic-aether-preview/colors.toml`: 0 color/contrast issues via `omarchy agent look theme`; documented `1536x1024 < 1920x1080` wallpaper size note retained)
   - Read-only live Stage 0 host baseline: `aether doctor` verified `hyprland_compositor [ok]` (`1` HiDPI monitor at `2x` scale); confirmed all 5 candidate shortcuts (`Super+A`, `Super+L`, `Super+D`, `Right Alt`, `Super+Tab`) are already owned on the host; confirmed an existing personal `aether` theme is present (never overwrite); verified `omarchy-launch-tui --app-id` pass-through; confirmed default `herdr` daemon remained unstarted
   - Independent C1 / P2 playback interruption pilot (`internal/playback` + `aether measure`, microphone OFF): `go test -race` 5/5 PASS; live `aether measure --live --trials 20` on `output-1 (built-in-analog)` (`PipeWire`) recorded software stop min `1.04` / p50 `1.16` / p95 `1.44` / max `1.53 ms`, `0` sentence-2 plays, `0` post-mute replays across disconnect/reconnect/lock, crash-to-text-only PASS; acoustic silence latency honestly marked `UNVERIFIED` (keep text-only fallback)
 - **Next scope:**
-  1. **Step 5 follow-up upgrades (`U3`–`U5`):** `aether preview` (6th of 6 coordinator commands, `U3`), Herdr `events.subscribe` + `$XDG_RUNTIME_DIR/aether/` Unix-socket IPC (`U4`), and branch push/PR hygiene (`U5`).
+  1. **Step 5 follow-up upgrades (`U4`–`U5`):** Herdr `events.subscribe` + `$XDG_RUNTIME_DIR/aether/` Unix-socket IPC (`U4`), and branch push/PR hygiene (`U5`).
 
 ## Exact next steps
 
@@ -35,6 +36,7 @@ git status -sb
 git log -3 --oneline
 git fetch origin
 go test -race -count=1 ./...
+go run ./cmd/aether preview
 go run ./cmd/aether restore
 go run ./cmd/aether replay
 go run ./cmd/aether measure
@@ -84,12 +86,12 @@ After `F1`–`F5` pass `go test -race -count=1 ./...` and P1/Stage 2 regression 
    - Persisted `Engine`'s single Undo record atomically (`0600` temp + `fsync` + rename) to `$XDG_STATE_HOME/aether/last-undo.json` (with `--undo-file` override), exposed `aether restore --undo [--live]` with one-shot consumption and closed/unexpected-window safety tests (`TestPersistedSingleUndoAcrossEnginesClosedAndUnexpectedWindows`, `TestDefaultUndoPathUsesXDGStateHome`, plus cross-process CLI smoke verification).
 2. **`U2` · Authorized live disposable Stage 2 workspace restore trial (Completed):**
    - Authorized rehearsal completed on empty unused Hyprland workspace `9` (`dry-run` -> `--apply` -> `--undo` -> second `--undo` no-op, active `ws=3` and 4 user windows verified unchanged) and recorded redacted in [docs/pilot-p1-results.md](pilot-p1-results.md). Caught and fixed `captureUndoRecord` workspace scoping (`TestUndoScopesStrictlyToTargetWorkspaceAndTouchedWindows`).
-3. **`U3` · Build `aether preview` (6th of 6 coordinator commands — Authorization Contract):**
-   - Implement `internal/preview` + `aether preview` for typed proposals and one-shot consent tokens bound to target, revision, active unlocked session, and short expiry (`docs/build-plan.md` §4 "Who can authorize an action?"), plus permission acceptance tests (`docs/build-plan.md` §9: replay, expiry, swapped target/source, locked session, hostile content).
+3. **`U3` · Build `aether preview` (6th of 6 coordinator commands — Authorization Contract) (Completed):**
+   - Implemented `internal/preview` (`proposal.go`, `authorizer.go`, `matrix.go`, `preview_test.go`) + `cmd/aether/preview.go` (`aether preview [--file FILE] [--json | --markdown]`) enforcing strict JSON decoding, plain-text sanitization, canonical digests, trusted-surface-only one-shot consent tokens, and the 16-case permission acceptance matrix (`PERM-01`..`PERM-16` 16/16 PASS, `permission_safe=true`).
 4. **`U4` · Herdr `events.subscribe` stream + local Unix socket IPC (`$XDG_RUNTIME_DIR/aether/`):**
    - Add manual-start coordinator event subscription (inventory -> `events.subscribe` -> reconcile) and bounded-frame per-user Unix-socket IPC with peer credentials so `shell/plugins/eggentic.aether` can consume sanitized live read-only queue state (never treating a local socket message as human consent).
 5. **`U5` · Branch push, P2 optional follow-up, and PR hygiene:**
-   - Push `antigravity/pilot-p1` to `origin/antigravity/pilot-p1` once authorized (currently `[ahead 8]` locally after `F1`–`F5`, `U1`, and `U2`); optionally run P2 external acoustic / multi-output (Bluetooth/USB/HDMI) checks before lifting the text-only speech fallback; run public release redaction audit (`git diff master..HEAD`) before opening a PR (never push directly to `master`).
+   - Push `antigravity/pilot-p1` to `origin/antigravity/pilot-p1` once authorized (currently `[ahead 9]` locally after `F1`–`F5`, `U1`, `U2`, and `U3`); optionally run P2 external acoustic / multi-output (Bluetooth/USB/HDMI) checks before lifting the text-only speech fallback; run public release redaction audit (`git diff master..HEAD`) before opening a PR (never push directly to `master`).
 
 ## Boundaries & invariants to preserve
 

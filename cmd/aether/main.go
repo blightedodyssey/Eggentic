@@ -29,6 +29,8 @@ func main() {
 		runFocusDemo(os.Args[2:])
 	case "restore":
 		runRestore(os.Args[2:])
+	case "preview":
+		runPreview(os.Args[2:])
 	case "profile":
 		runProfile(os.Args[2:])
 	case "measure":
@@ -52,6 +54,8 @@ Usage:
                                                  Run fixture or opt-in live blocked -> Back -> stale-replay check
   aether restore [--plan FILE] [--live] [--apply] [--json | --markdown]
                                                  Run 10-case Stage 2 restore matrix or dry-run/apply a layout snapshot
+  aether preview [--file FILE] [--json | --markdown]
+                                                 Run 16-case permission acceptance matrix or validate a JSON proposal
   aether profile backup  --profile DIR --backup DIR
   aether profile verify  --profile DIR --backup DIR
   aether profile restore --profile DIR --backup DIR
