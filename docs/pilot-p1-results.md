@@ -5,9 +5,9 @@
 ## Status summary
 
 - **Branch:** `antigravity/pilot-p1` (branched from `master` at `3ffa64c`)
-- **Scope exercised:** Isolated **Scope A** (Quickshell plugin + preview-only palette), **Scope B** (Go review-queue coordinator + synthetic fixture P1 matrix + disposable profile recovery), read-only **Stage 0 live host baseline**, and independent **Scope C1 / P2 playback interruption pilot** (microphone OFF)
-- **Outside scope (not started):** C2 microphone capture / voice commands, live compositor focus switching, starting a live Herdr daemon, background service startup, package installation, applying preview themes, and Obsidian vault writes
-- **Fallback posture:** Keep the review queue **informational** until live Hyprland + disposable Herdr P1 focus verification passes; keep speech feedback **text-only** until external acoustic silence latency (<100 ms p95) is verified on target outputs
+- **Scope exercised:** Isolated **Scope A** (Quickshell plugin + preview-only palette), **Scope B** (Go review-queue coordinator + synthetic fixture P1 matrix + disposable profile recovery + opt-in `--live` Hyprland/Herdr `FocusAdapter` & disposable live P1 trial), read-only **Stage 0 live host baseline**, and independent **Scope C1 / P2 playback interruption pilot** (microphone OFF)
+- **Outside scope (not started):** C2 microphone capture / voice commands, connecting the Quickshell bar widget to live focus mutations, background service startup, package installation, applying preview themes, and Obsidian vault writes
+- **Fallback posture:** Live disposable P1 focus passed (`7/7`, `0` unintended side effects), while the Quickshell bar widget remains **informational** pending Stage 2 authorization; keep speech feedback **text-only** until external acoustic silence latency (<100 ms p95) is verified on target outputs
 
 | Gate | Status | Evidence |
 |---|---|---|
@@ -17,7 +17,8 @@
 | Plugin manifest & UI safety | **PASS** | `omarchy plugin validate shell/plugins/eggentic.aether` + `node --test tests/plugin-model.test.mjs` (6/6 pass: markup neutralization, length/count caps, non-approval label, stale blocking) |
 | Bar widget & panel QML checks | **PASS (live Wayland + offscreen)** | Live `omarchy agent look plugin` at `2x` scale rendered idle (`70x30`), pending (`129x30`, markup-shaped tooltip input), and stale (`137x30`) with zero QML errors; live layer-shell `KeyboardPanel` open/close check caught and fixed a `strings: strings` self-binding bug in `BarWidget.qml` and upgraded the popup to `KeyboardPanel` + `PanelKeyCatcher` (Escape + click-outside dismissal) with `0` plugin warnings |
 | Preview palette contrast | **PASS (colors) / NOTE (wallpaper)** | `omarchy agent look theme` passed all required key and contrast checks on `#151A2C`; reported the documented wallpaper resolution limitation (`1536x1024 < 1920x1080`) |
-| Live Stage 0 host baseline (read-only) | **PASS (compositor) / PENDING (live Herdr)** | Live host `aether doctor` reported `hyprland_compositor [ok]` (`1` HiDPI display at `2x` scale); all `5` candidate shortcuts (`Super+A`, `Super+L`, `Super+D`, `Right Alt`, `Super+Tab`) are already owned on the host; existing personal `aether` theme detected (must never overwrite); `omarchy-launch-tui` `--app-id` pass-through verified; `herdr api snapshot` returned `server_not_running` (read-only check did not start a daemon) |
+| Live Stage 0 host baseline (read-only) | **PASS** | Live host `aether doctor` reported `hyprland_compositor [ok]` (`1` HiDPI display at `2x` scale); all `5` candidate shortcuts (`Super+A`, `Super+L`, `Super+D`, `Right Alt`, `Super+Tab`) are already owned on the host; existing personal `aether` theme detected (must never overwrite); `omarchy-launch-tui` `--app-id` pass-through verified; default `herdr` session remained unstarted (`server_not_running`) |
+| P1 · Live disposable Hyprland + Herdr focus | **PASS (7/7)** | `internal/live` (`go test -race`: 6/6 pass) + live disposable trial (`aether focus --live --app-id eggentic.pilot.live` on isolated `XDG_CONFIG_HOME` Herdr `0.9.5` + Hyprland `0.57.2`): `LIVE-01`..`LIVE-07` all pass (`L:0 A:0 S:0`), prior window restored, detached session refused relaunch; caught and fixed Hyprland `0.57` Lua `hl.dsp.focus` dispatch compatibility (with legacy `focuswindow` fallback) |
 | P2 · Stop playback (C1, mic OFF) | **PASS (software) / UNVERIFIED (acoustic)** | `go test -race -v ./internal/playback/...` (5/5 pass) + live `aether measure --live --trials 20` on `output-1 (built-in-analog)` (`PipeWire`): software stop min `1.04` / p50 `1.16` / p95 `1.44` / max `1.53 ms`, `0` sentence-2 plays, `0` post-mute replays across disconnect/reconnect/lock, crash-to-text-only pass. External acoustic silence latency remains **UNVERIFIED**; Bluetooth/USB/HDMI outputs not connected during check |
 
 ## Capability check (`aether doctor`)
@@ -67,6 +68,27 @@ All 20 cases ran through the real Go reducer (`internal/queue`) and deterministi
 | `P1-19` Fresh reconnect snapshot restores focus | `detached_or_reconnected` | `focused` (c=cli-alpha-reconn w=win-alpha p=pane-a1) | `focused` (c=cli-alpha-reconn w=win-alpha p=pane-a1) | L:0 A:0 S:0 | PASS |
 | `P1-20` Focus verify mismatch restores prior | `detached_or_reconnected` | `verify_failed` (c=cli-alpha w=win-alpha p=pane-other) | `verify_failed` (c=cli-alpha w=win-alpha p=pane-other) | L:0 A:0 S:0 | PASS |
 
+## P1 · Live disposable Hyprland + Herdr focus trial
+
+Exercised against a disposable headless Herdr `0.9.5` session (isolated under a temporary `XDG_CONFIG_HOME`, leaving `~/.config/herdr`, `~/.config/omarchy`, and `~/.config/hypr` untouched) paired with a disposable terminal window launched via `omarchy-launch-tui --app-id=eggentic.pilot.live` on live Hyprland `0.57.2`.
+
+- **Rehearsed recovery pre-gate:** Fresh disposable `aether profile backup` -> `verify` (`parity=true`) -> simulated edit -> `verify` (`parity=false`, exit `1`) -> `restore` (`verified_parity=true`) -> `verify` (`parity=true`) passed and cleaned up before live focus execution.
+- **Live host defect caught & fixed:** Hyprland `0.57.2` evaluates `hyprctl dispatch` through Lua (`hl.dsp.focus({ window = "address:<addr>" })`) and rejects bare legacy `hyprctl dispatch focuswindow address:<addr>` with exit status `7`. `internal/live/adapter.go` now dispatches `hl.dsp.focus` first (after strict `^0x[0-9a-fA-F]+$` validation) with automatic fallback to legacy `focuswindow` for older Hyprland versions (`TestLegacyHyprlandFallback` verified).
+- **Live `aether doctor --session eggentic-pilot-live`:** All 5 checks reported `[ok]` (`omarchy_shell`, `herdr_schema`, `herdr_session`, `hyprland_compositor`, `omarchy_plugin_validator`).
+- **Live trial results (redacted; raw compositor addresses replaced with logical labels):**
+
+| Check | Expected | Observed | Side Effects | Result |
+|---|---|---|---|---|
+| `LIVE-01` Background event never steals focus | `rejected (focus-unchanged)` | `rejected (focus-unchanged)` | L:0 A:0 S:0 | PASS |
+| `LIVE-02` Deliberate focus on live blocked pane (not approval) | `focused (pane=w1:p1 verified=true approval=false)` | `focused (w=win-herdr p=w1:p1 approval=false)` | L:0 A:0 S:0 | PASS |
+| `LIVE-03` Back returns to recorded prior window | `returned (prior-window verified=true)` | `returned (w=win-prior verified=true)` | L:0 A:0 S:0 | PASS |
+| `LIVE-04` Disconnect blocks stale focus until refresh | `refresh (focus-unchanged)` | `refresh (focus-unchanged)` | L:0 A:0 S:0 | PASS |
+| `LIVE-05` Stale ProcessGen replay rejected after reconnect | `stale (focus-unchanged)` | `stale (focus-unchanged)` | L:0 A:0 S:0 | PASS |
+| `LIVE-06` Forged approve/submit/launch rejected | `rejected (focus-unchanged)` | `rejected (focus-unchanged)` | L:0 A:0 S:0 | PASS |
+| `LIVE-07` Detached session refuses relaunch | `detached (pane=w1:p1 focus-unchanged)` | `detached (focus-unchanged)` | L:0 A:0 S:0 | PASS |
+
+- **Cleanup & rollback:** Disposable terminal window closed, disposable Herdr server stopped, temporary `XDG_CONFIG_HOME` removed, and active focus verified restored to the prior window (`post_trial_active_window=prior_restored`).
+
 ## UI & theme checks
 
 - **Plugin manifest (`shell/plugins/eggentic.aether/manifest.json`):** Validated cleanly with `omarchy plugin validate` (`schemaVersion: 1`, non-reserved ID `eggentic.aether`, no symlinks, zero polling timers at idle, on-demand `Loader` for `PopupCard`).
@@ -102,6 +124,7 @@ Executed independently from P1 focus via `internal/playback` (`go test -race -co
 go test -race -count=1 ./...
 go run ./cmd/aether doctor
 go run ./cmd/aether focus
+go run ./cmd/aether focus --live --session <disposable-session> --app-id <deterministic-app-id> --markdown
 go run ./cmd/aether replay
 go run ./cmd/aether measure
 go run ./cmd/aether measure --live --trials 20
@@ -109,8 +132,8 @@ node --test tests/plugin-model.test.mjs
 omarchy plugin validate shell/plugins/eggentic.aether
 ```
 
-## Remaining prerequisites before enabling live focus or speech
+## Remaining prerequisites before enabling interactive shell actions or speech
 
-1. Rehearse `aether profile backup` / `verify` / `restore` on a fresh disposable test profile directory before connecting a live Hyprland + Herdr `FocusAdapter` (kept behind explicit `--live` opt-in).
-2. Run live P1 focus verification against a disposable Herdr session while keeping the bar widget informational until live P1 passes.
-3. Attach a permitted external acoustic measurement (and test additional Bluetooth/USB/HDMI outputs when available) before enabling speech feedback or claiming `<100 ms` acoustic stop latency.
+1. Keep the Quickshell bar widget informational until Stage 2 authorization and explicit user review of interactive IPC wiring.
+2. Attach a permitted external acoustic measurement (and test additional Bluetooth/USB/HDMI outputs when available) before enabling speech feedback or claiming `<100 ms` acoustic stop latency.
+3. Re-estimate Stage 2 workspace continuity using the verified live P1 results and Hyprland `0.57` Lua dispatcher constraints above.

@@ -26,14 +26,21 @@ type Report struct {
 
 // Run probes local capabilities without mutating state or reading secrets.
 func Run() Report {
+	return RunWithSession("")
+}
+
+// RunWithSession probes local capabilities and optionally checks the read-only
+// server status of a named Herdr session without starting any daemon.
+func RunWithSession(session string) Report {
 	rep := Report{
 		CoordinatorVersion: "0.1.0-pilot",
 		GoRuntime:          runtime.Version(),
-		PilotScope:         "A+B isolated + opt-in C1 playback check (C2 capture off)",
+		PilotScope:         "A+B isolated + opt-in live focus/C1 playback (C2 capture off)",
 	}
 	rep.Checks = append(rep.Checks,
 		checkOmarchy(),
 		checkHerdr(),
+		checkHerdrSession(session),
 		checkHyprland(),
 		checkPluginValidator(),
 	)
@@ -69,6 +76,39 @@ func checkHerdr() Check {
 		return Check{Name: "herdr_schema", Status: "unverified", Details: ver + "; missing tokens: " + strings.Join(missing, ", ")}
 	}
 	return Check{Name: "herdr_schema", Status: "ok", Details: ver + "; verified required contract symbols in bundled schema"}
+}
+
+func checkHerdrSession(session string) Check {
+	args := []string{}
+	label := "default"
+	if s := strings.TrimSpace(session); s != "" {
+		args = append(args, "--session", s)
+		label = s
+	}
+	args = append(args, "status", "--json")
+	out, err := exec.Command("herdr", args...).Output()
+	if err != nil {
+		return Check{Name: "herdr_session", Status: "unverified", Details: "herdr status unavailable for session " + label}
+	}
+	var st struct {
+		Server struct {
+			Status   string `json:"status"`
+			Running  bool   `json:"running"`
+			Version  string `json:"version"`
+			Protocol int    `json:"protocol"`
+		} `json:"server"`
+	}
+	if err := json.Unmarshal(out, &st); err != nil {
+		return Check{Name: "herdr_session", Status: "unverified", Details: "unparseable herdr status output"}
+	}
+	if !st.Server.Running {
+		return Check{Name: "herdr_session", Status: "unverified", Details: "session " + label + " server not running (read-only check; no daemon started)"}
+	}
+	return Check{
+		Name:    "herdr_session",
+		Status:  "ok",
+		Details: "session " + label + " server running (" + st.Server.Version + ")",
+	}
 }
 
 func checkHyprland() Check {

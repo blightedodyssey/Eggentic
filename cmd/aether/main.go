@@ -7,6 +7,7 @@ import (
 	"os"
 
 	"github.com/blightedodyssey/Eggentic/internal/doctor"
+	"github.com/blightedodyssey/Eggentic/internal/live"
 	"github.com/blightedodyssey/Eggentic/internal/pilot"
 	"github.com/blightedodyssey/Eggentic/internal/playback"
 	"github.com/blightedodyssey/Eggentic/internal/profile"
@@ -42,9 +43,10 @@ func printUsage() {
 	fmt.Fprintln(os.Stderr, `aether — Eggentic pilot coordinator (isolated A+B scope)
 
 Usage:
-  aether doctor [--json]                         Read-only capability and contract check
+  aether doctor [--session NAME] [--json]        Read-only capability and contract check
   aether replay [--json | --markdown]            Run the 20-case P1 focus matrix on fixtures
-  aether focus [--json]                          Run the end-to-end blocked-event, Back, and stale-replay sequence
+  aether focus [--live --app-id ID] [--session NAME] [--pane ID] [--check-detached] [--json | --markdown]
+                                                 Run fixture or opt-in live blocked -> Back -> stale-replay check
   aether profile backup  --profile DIR --backup DIR
   aether profile verify  --profile DIR --backup DIR
   aether profile restore --profile DIR --backup DIR
@@ -54,10 +56,11 @@ Usage:
 
 func runDoctor(args []string) {
 	fs := flag.NewFlagSet("doctor", flag.ExitOnError)
+	session := fs.String("session", "", "optional named Herdr session to inspect read-only")
 	asJSON := fs.Bool("json", false, "output JSON")
 	_ = fs.Parse(args)
 
-	rep := doctor.Run()
+	rep := doctor.RunWithSession(*session)
 	if *asJSON {
 		writeJSON(rep)
 		return
@@ -95,13 +98,25 @@ func runReplay(args []string) {
 	}
 }
 
-// runFocusDemo executes HANDOFF step 4 end-to-end on synthetic fixtures:
-// synthetic blocked event + two agent panes + prior window -> deliberate focus ->
-// verified Back -> stale ID replay after reconnect proves zero side effects.
+// runFocusDemo executes HANDOFF step 4 end-to-end on synthetic fixtures, or
+// against a live disposable Hyprland + Herdr session when --live is passed.
 func runFocusDemo(args []string) {
 	fs := flag.NewFlagSet("focus", flag.ExitOnError)
+	useLive := fs.Bool("live", false, "opt-in live Hyprland + Herdr focus trial (requires --app-id)")
+	session := fs.String("session", "", "named Herdr session for --live mode")
+	appID := fs.String("app-id", "", "deterministic compositor --app-id for --live mode")
+	projectID := fs.String("project", "", "optional project/workspace filter for --live mode")
+	agentName := fs.String("agent", "", "optional agent name filter for --live mode")
+	paneID := fs.String("pane", "", "optional exact pane ID for --live mode")
+	checkDetached := fs.Bool("check-detached", false, "verify detached session refuses relaunch in --live mode")
 	asJSON := fs.Bool("json", false, "output JSON")
+	asMD := fs.Bool("markdown", false, "output Markdown table")
 	_ = fs.Parse(args)
+
+	if *useLive {
+		runLiveFocus(*session, *appID, *projectID, *agentName, *paneID, *checkDetached, *asJSON, *asMD)
+		return
+	}
 
 	adapter := queue.NewFakeAdapter("win-prior")
 	adapter.Windows = []queue.CompositorWindow{
@@ -174,6 +189,68 @@ func runFocusDemo(args []string) {
 		returned.Decision, returned.WindowID, returned.Verified)
 	fmt.Printf("3. Stale ID replay     -> %s (focus_changed=%v side_effects=%+v)\n",
 		staleReplay.Decision, staleReplay.FocusChanged, adapter.SideEffects)
+}
+
+func runLiveFocus(session, appID, projectID, agentName, paneID string, checkDetached, asJSON, asMD bool) {
+	adapter, err := live.NewAdapter(live.Config{
+		Session: session,
+		AppID:   appID,
+	})
+	must(err)
+
+	opts := live.TrialOptions{
+		Session:   session,
+		AppID:     appID,
+		ProjectID: projectID,
+		AgentName: agentName,
+		PaneID:    paneID,
+	}
+
+	if checkDetached {
+		tc, se, err := live.CheckDetached(adapter, opts)
+		must(err)
+		if asJSON {
+			writeJSON(struct {
+				Case        live.TrialCase         `json:"case"`
+				SideEffects queue.SideEffectCounts `json:"side_effects"`
+			}{Case: tc, SideEffects: se})
+		} else {
+			tag := "PASS"
+			if !tc.Pass {
+				tag = "FAIL"
+			}
+			fmt.Printf("[%s] %s %-42s -> %s (focus_changed=%v L:%d A:%d S:%d)\n",
+				tag, tc.ID, tc.Name, tc.Observed.Decision, tc.Observed.FocusChanged,
+				se.Launches, se.Approvals, se.Submits)
+		}
+		if !tc.Pass {
+			os.Exit(1)
+		}
+		return
+	}
+
+	rep, err := live.RunTrial(adapter, opts)
+	must(err)
+	switch {
+	case asJSON:
+		writeJSON(rep)
+	case asMD:
+		fmt.Print(rep.FormatMarkdown())
+	default:
+		fmt.Printf("Live P1 Focus Trial (%s): %d/%d passed (focus_safe=%v L:%d A:%d S:%d)\n",
+			rep.AppID, rep.Passed, rep.Total, rep.FocusSafe,
+			rep.SideEffects.Launches, rep.SideEffects.Approvals, rep.SideEffects.Submits)
+		for _, c := range rep.Cases {
+			tag := "PASS"
+			if !c.Pass {
+				tag = "FAIL"
+			}
+			fmt.Printf("  [%s] %s %-46s -> %s\n", tag, c.ID, c.Name, c.Observed.Decision)
+		}
+	}
+	if !rep.FocusSafe {
+		os.Exit(1)
+	}
 }
 
 func runProfile(args []string) {
