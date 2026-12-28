@@ -11,7 +11,7 @@ import (
 )
 
 // ErrSocketInUse reports that a running service already owns the socket path.
-var ErrSocketInUse = errors.New("another aether service is already running on this socket")
+var ErrSocketInUse = errors.New("another copy of the service is already running on this socket")
 
 // claimSocketPath makes the caller the only owner of path and clears a socket
 // file left behind by a crash. The claim lasts until the returned file is

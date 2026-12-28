@@ -4,30 +4,36 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
 BIN_DIR="$HOME/.local/bin"
-BIN_PATH="$BIN_DIR/eggentic-aether"
-PLUGIN_SRC="$ROOT/shell/plugins/eggentic.aether"
-PLUGIN_DST="$CONFIG_HOME/omarchy/plugins/eggentic.aether"
+BIN_PATH="$BIN_DIR/borderline-panel"
+PLUGIN_SRC="$ROOT/shell/plugins/borderline.panel"
+PLUGIN_DST="$CONFIG_HOME/omarchy/plugins/borderline.panel"
 SHELL_JSON="$CONFIG_HOME/omarchy/shell.json"
 SHELL_BAK="$CONFIG_HOME/omarchy/shell.json.bak.eggentic"
 UNIT_DIR="$CONFIG_HOME/systemd/user"
-UNIT_PATH="$UNIT_DIR/eggentic-aether.service"
+UNIT_PATH="$UNIT_DIR/borderline-panel.service"
+
+# Two names side by side would mean two panels and two services.
+if [[ -e "$UNIT_DIR/eggentic-aether.service" ]]; then
+  echo "FAIL: the panel is installed under its old name. Run ./scripts/change-names.sh instead. Nothing was changed." >&2
+  exit 1
+fi
 
 # A copy started by hand would keep the socket, and the new service would never
 # get it.
-UNIT_PID="$(systemctl --user show -p MainPID --value eggentic-aether.service)"
-OTHER_PIDS="$(pgrep -u "$UID" -f '^[^ ]*aether serve( |$)' | grep -vx "${UNIT_PID:-0}" | paste -sd ' ' || true)"
+UNIT_PID="$(systemctl --user show -p MainPID --value borderline-panel.service)"
+OTHER_PIDS="$(pgrep -u "$UID" -f '^[^ ]*(aether|borderline-panel) serve( |$)' | grep -vx "${UNIT_PID:-0}" | paste -sd ' ' || true)"
 if [[ -n "$OTHER_PIDS" ]]; then
   echo "FAIL: another copy of the service is running (process $OTHER_PIDS). Stop it, then run this again. Nothing was changed." >&2
   exit 1
 fi
 
 mkdir -p "$ROOT/build"
-go -C "$ROOT" build -o "$ROOT/build/eggentic-aether" ./cmd/aether
+go -C "$ROOT" build -o "$ROOT/build/borderline-panel" ./cmd/borderline-panel
 
-# Install as eggentic-aether so /usr/bin/aether is never shadowed.
-install -Dm755 "$ROOT/build/eggentic-aether" "$BIN_PATH"
-cmp -s "$ROOT/build/eggentic-aether" "$BIN_PATH"
-rm -f "$ROOT/build/eggentic-aether"
+# Install as borderline-panel so neither the theme app /usr/bin/aether nor the app `borderline` is ever shadowed.
+install -Dm755 "$ROOT/build/borderline-panel" "$BIN_PATH"
+cmp -s "$ROOT/build/borderline-panel" "$BIN_PATH"
+rm -f "$ROOT/build/borderline-panel"
 
 if [[ -f "$SHELL_JSON" && ! -f "$SHELL_BAK" ]]; then
   cp -p "$SHELL_JSON" "$SHELL_BAK"
@@ -60,8 +66,8 @@ WantedBy=default.target
 EOF
 
 systemctl --user daemon-reload
-systemctl --user enable --now eggentic-aether.service
-systemctl --user restart eggentic-aether.service
+systemctl --user enable --now borderline-panel.service
+systemctl --user restart borderline-panel.service
 
 # Wait briefly for socket creation, then run live smoke verification.
 for _ in $(seq 1 20); do
@@ -81,14 +87,14 @@ fi
 # widget that is already on the bar stays where it is. shell.json doesn't tell
 # whether it is, because a theme can bring a bar of its own.
 if command -v omarchy >/dev/null 2>&1; then
-  omarchy bar put eggentic.aether --after omarchy.agents
+  omarchy bar put borderline.panel --after omarchy.agents
 fi
 
 # The restart returns before the plugin has loaded, and a service that can't
 # start still looks active for a moment.
 sleep 3
-if ! systemctl --user is-active --quiet eggentic-aether.service; then
-  echo "FAIL: eggentic-aether.service is not running. Its log says why: journalctl --user -u eggentic-aether.service" >&2
+if ! systemctl --user is-active --quiet borderline-panel.service; then
+  echo "FAIL: borderline-panel.service is not running. Its log says why: journalctl --user -u borderline-panel.service" >&2
   exit 1
 fi
 

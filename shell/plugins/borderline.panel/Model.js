@@ -1,4 +1,4 @@
-// Pure, Qt-free view-model and UI-safety helpers for the eggentic.aether
+// Pure, Qt-free view-model and UI-safety helpers for the borderline.panel
 // Quickshell plugin. Kept locale- and Qt-free so Node tests can verify markup
 // neutralization, length caps, and non-approval invariants directly.
 

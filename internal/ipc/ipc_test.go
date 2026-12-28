@@ -16,7 +16,7 @@ import (
 
 func TestServerHandshakeAndSanitizedSnapshot(t *testing.T) {
 	dir := t.TempDir()
-	sockPath := filepath.Join(dir, "runtime", "aether.sock")
+	sockPath := filepath.Join(dir, "runtime", "borderline.sock")
 
 	items := []queue.ReviewItem{
 		{
@@ -85,7 +85,7 @@ func TestServerHandshakeAndSanitizedSnapshot(t *testing.T) {
 
 func TestServerRejectsMismatchedPeerUID(t *testing.T) {
 	dir := t.TempDir()
-	sockPath := filepath.Join(dir, "runtime", "aether.sock")
+	sockPath := filepath.Join(dir, "runtime", "borderline.sock")
 
 	srv, err := NewServer(ServerConfig{
 		SocketPath: sockPath,
@@ -111,7 +111,7 @@ func TestServerRejectsMismatchedPeerUID(t *testing.T) {
 
 func TestServerRejectsConsentActionWrongProtocolAndOversizedFrame(t *testing.T) {
 	dir := t.TempDir()
-	sockPath := filepath.Join(dir, "runtime", "aether.sock")
+	sockPath := filepath.Join(dir, "runtime", "borderline.sock")
 
 	srv, err := NewServer(ServerConfig{
 		SocketPath: sockPath,

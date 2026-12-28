@@ -16,7 +16,7 @@ import "Model.js" as Model
 // - Dynamic text passed to shared tooltip sinks is neutralized through Model.js.
 BarWidget {
   id: root
-  moduleName: "eggentic.aether"
+  moduleName: "borderline.panel"
   implicitWidth: button.implicitWidth
   implicitHeight: button.implicitHeight
 
@@ -129,7 +129,7 @@ BarWidget {
         if (frame.ok && frame.kind === "hello_ack") ipcSocket.send("watch")
         else if (frame.ok && frame.kind === "queue_snapshot") root.show(frame)
         else {
-          console.warn("eggentic.aether: the service said " + frame.error)
+          console.warn("borderline.panel: the service said " + frame.error)
           ipcSocket.connected = false
         }
       }

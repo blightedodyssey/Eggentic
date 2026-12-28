@@ -64,7 +64,7 @@ func TestEventSyncInventorySubscribeReconcileAndDisconnect(t *testing.T) {
 	pane := queue.HerdrPane{
 		Target: queue.TargetIdentity{
 			MachineID: "node-test", ProjectID: "proj-forge", SessionID: "sess-1",
-			PaneID: "w1:p1", ProcessGen: 1, EventRev: 1, AgentName: "claude", AppID: "aether-forge",
+			PaneID: "w1:p1", ProcessGen: 1, EventRev: 1, AgentName: "claude", AppID: "borderline-forge",
 		},
 		State:   queue.StateWorking,
 		Summary: "Running tests",
@@ -95,7 +95,7 @@ func TestEventSyncInventorySubscribeReconcileAndDisconnect(t *testing.T) {
 	syncer := NewEventSync(reducer, src, openFn)
 
 	// Start IPC server backed by syncer to test concurrent read-only snapshots under -race.
-	sockPath := filepath.Join(t.TempDir(), "rt", "aether.sock")
+	sockPath := filepath.Join(t.TempDir(), "rt", "borderline.sock")
 	srv, err := ipc.NewServer(ipc.ServerConfig{
 		SocketPath: sockPath,
 		Provider:   syncer.SnapshotFrame,

@@ -179,8 +179,8 @@ func baseFixture() (*queue.FakeAdapter, *queue.Reducer, queue.HerdrPane, queue.H
 	adapter := queue.NewFakeAdapter("win-prior")
 	adapter.Windows = []queue.CompositorWindow{
 		{WindowID: "win-prior", AppID: "editor-notes", Title: "Notes"},
-		{WindowID: "win-alpha", AppID: "aether-alpha", Title: "Alpha Terminal", ClientID: "cli-alpha"},
-		{WindowID: "win-beta", AppID: "aether-beta", Title: "Beta Terminal", ClientID: "cli-beta"},
+		{WindowID: "win-alpha", AppID: "borderline-alpha", Title: "Alpha Terminal", ClientID: "cli-alpha"},
+		{WindowID: "win-beta", AppID: "borderline-beta", Title: "Beta Terminal", ClientID: "cli-beta"},
 	}
 	p1 := queue.HerdrPane{
 		Target: queue.TargetIdentity{
@@ -191,12 +191,12 @@ func baseFixture() (*queue.FakeAdapter, *queue.Reducer, queue.HerdrPane, queue.H
 			ProcessGen: 1,
 			EventRev:   1,
 			AgentName:  "claude",
-			AppID:      "aether-alpha",
+			AppID:      "borderline-alpha",
 		},
 		State:           queue.StateBlocked,
 		Summary:         "Waiting on clarification for fixture test",
 		Source:          "herdr.snapshot",
-		AttachedClients: []queue.HerdrClient{{ClientID: "cli-alpha", WindowID: "win-alpha", AppID: "aether-alpha"}},
+		AttachedClients: []queue.HerdrClient{{ClientID: "cli-alpha", WindowID: "win-alpha", AppID: "borderline-alpha"}},
 	}
 	p2 := queue.HerdrPane{
 		Target: queue.TargetIdentity{
@@ -207,12 +207,12 @@ func baseFixture() (*queue.FakeAdapter, *queue.Reducer, queue.HerdrPane, queue.H
 			ProcessGen: 1,
 			EventRev:   1,
 			AgentName:  "codex",
-			AppID:      "aether-alpha",
+			AppID:      "borderline-alpha",
 		},
 		State:           queue.StateWorking,
 		Summary:         "Running lint fixture",
 		Source:          "herdr.snapshot",
-		AttachedClients: []queue.HerdrClient{{ClientID: "cli-alpha", WindowID: "win-alpha", AppID: "aether-alpha"}},
+		AttachedClients: []queue.HerdrClient{{ClientID: "cli-alpha", WindowID: "win-alpha", AppID: "borderline-alpha"}},
 	}
 	adapter.Panes[p1.Target.PaneID] = p1
 	adapter.Panes[p2.Target.PaneID] = p2

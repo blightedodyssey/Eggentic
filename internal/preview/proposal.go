@@ -88,7 +88,7 @@ type EgressSummary struct {
 	DataCategories []string `json:"data_categories,omitempty"`
 }
 
-// Proposal is the untrusted typed input submitted to aether preview.
+// Proposal is the untrusted typed input submitted to borderline-panel preview.
 // Unknown JSON fields are strictly rejected during decoding.
 type Proposal struct {
 	Kind               ProposalKind   `json:"kind"`

@@ -47,23 +47,23 @@ func main() {
 }
 
 func printUsage() {
-	fmt.Fprintln(os.Stderr, `aether — Eggentic pilot coordinator (isolated A+B scope)
+	fmt.Fprintln(os.Stderr, `borderline-panel — Eggentic pilot coordinator (isolated A+B scope)
 
 Usage:
-  aether doctor [--session NAME] [--json]        Read-only capability and contract check
-  aether replay [--json | --markdown]            Run the 20-case P1 focus matrix on fixtures
-  aether focus [--live --app-id ID] [--session NAME] [--pane ID] [--check-detached] [--json | --markdown]
+  borderline-panel doctor [--session NAME] [--json]        Read-only capability and contract check
+  borderline-panel replay [--json | --markdown]            Run the 20-case P1 focus matrix on fixtures
+  borderline-panel focus [--live --app-id ID] [--session NAME] [--pane ID] [--check-detached] [--json | --markdown]
                                                  Run fixture or opt-in live blocked -> Back -> stale-replay check
-  aether restore [--plan FILE] [--live] [--apply] [--json | --markdown]
+  borderline-panel restore [--plan FILE] [--live] [--apply] [--json | --markdown]
                                                  Run 10-case Stage 2 restore matrix or dry-run/apply a layout snapshot
-  aether preview [--file FILE] [--json | --markdown]
+  borderline-panel preview [--file FILE] [--json | --markdown]
                                                  Run 16-case permission acceptance matrix or validate a JSON proposal
-  aether serve [--socket PATH] [--sources DIR | --herdr-socket PATH --app-id ID]
+  borderline-panel serve [--socket PATH] [--sources DIR | --herdr-socket PATH --app-id ID]
                                                  Manual-start read-only Unix-socket IPC server (borderline.ipc.v1)
-  aether profile backup  --profile DIR --backup DIR
-  aether profile verify  --profile DIR --backup DIR
-  aether profile restore --profile DIR --backup DIR
-  aether measure [--live] [--trials N] [--json | --markdown]
+  borderline-panel profile backup  --profile DIR --backup DIR
+  borderline-panel profile verify  --profile DIR --backup DIR
+  borderline-panel profile restore --profile DIR --backup DIR
+  borderline-panel measure [--live] [--trials N] [--json | --markdown]
                                                  Run independent C1/P2 playback interruption check (mic OFF)`)
 }
 
@@ -78,7 +78,7 @@ func runDoctor(args []string) {
 		writeJSON(rep)
 		return
 	}
-	fmt.Printf("Aether %s (%s)\nScope: %s\n", rep.CoordinatorVersion, rep.GoRuntime, rep.PilotScope)
+	fmt.Printf("Border-line %s (%s)\nScope: %s\n", rep.CoordinatorVersion, rep.GoRuntime, rep.PilotScope)
 	for _, c := range rep.Checks {
 		fmt.Printf("- %-24s [%s] %s\n", c.Name, c.Status, c.Details)
 	}
@@ -134,27 +134,27 @@ func runFocusDemo(args []string) {
 	adapter := queue.NewFakeAdapter("win-prior")
 	adapter.Windows = []queue.CompositorWindow{
 		{WindowID: "win-prior", AppID: "notes-app", Title: "Notes"},
-		{WindowID: "win-forge", AppID: "aether-forge", Title: "Forge Terminal", ClientID: "cli-forge"},
+		{WindowID: "win-forge", AppID: "borderline-forge", Title: "Forge Terminal", ClientID: "cli-forge"},
 	}
 	p1 := queue.HerdrPane{
 		Target: queue.TargetIdentity{
 			MachineID: "node-fixture", ProjectID: "proj-forge", SessionID: "sess-forge",
-			PaneID: "pane-1", ProcessGen: 1, EventRev: 1, AgentName: "claude", AppID: "aether-forge",
+			PaneID: "pane-1", ProcessGen: 1, EventRev: 1, AgentName: "claude", AppID: "borderline-forge",
 		},
 		State:           queue.StateBlocked,
 		Summary:         "Synthetic blocked question (not approval)",
 		Source:          "herdr.snapshot",
-		AttachedClients: []queue.HerdrClient{{ClientID: "cli-forge", WindowID: "win-forge", AppID: "aether-forge"}},
+		AttachedClients: []queue.HerdrClient{{ClientID: "cli-forge", WindowID: "win-forge", AppID: "borderline-forge"}},
 	}
 	p2 := queue.HerdrPane{
 		Target: queue.TargetIdentity{
 			MachineID: "node-fixture", ProjectID: "proj-forge", SessionID: "sess-forge",
-			PaneID: "pane-2", ProcessGen: 1, EventRev: 1, AgentName: "codex", AppID: "aether-forge",
+			PaneID: "pane-2", ProcessGen: 1, EventRev: 1, AgentName: "codex", AppID: "borderline-forge",
 		},
 		State:           queue.StateWorking,
 		Summary:         "Background build fixture",
 		Source:          "herdr.snapshot",
-		AttachedClients: []queue.HerdrClient{{ClientID: "cli-forge", WindowID: "win-forge", AppID: "aether-forge"}},
+		AttachedClients: []queue.HerdrClient{{ClientID: "cli-forge", WindowID: "win-forge", AppID: "borderline-forge"}},
 	}
 	adapter.Panes[p1.Target.PaneID] = p1
 	adapter.Panes[p2.Target.PaneID] = p2
@@ -272,7 +272,7 @@ func runRestore(args []string) {
 	useLive := fs.Bool("live", false, "connect to live Hyprland + Omarchy workspace adapter (requires --plan or --undo)")
 	apply := fs.Bool("apply", false, "apply approved layout changes instead of dry-run plan")
 	undo := fs.Bool("undo", false, "revert the single last applied layout change")
-	undoFile := fs.String("undo-file", "", "override persisted undo state path (defaults to $XDG_STATE_HOME/aether/last-undo.json)")
+	undoFile := fs.String("undo-file", "", "override persisted undo state path (defaults to $XDG_STATE_HOME/borderline-panel/last-undo.json)")
 	asJSON := fs.Bool("json", false, "output JSON")
 	asMD := fs.Bool("markdown", false, "output Markdown table")
 	_ = fs.Parse(args)
@@ -345,7 +345,7 @@ func runRestore(args []string) {
 		return
 	}
 
-	tmpDir, err := os.MkdirTemp("", "aether-restore-matrix-*")
+	tmpDir, err := os.MkdirTemp("", "borderline-restore-matrix-*")
 	must(err)
 	defer os.RemoveAll(tmpDir)
 

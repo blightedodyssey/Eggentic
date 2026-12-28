@@ -81,14 +81,14 @@ func caseTilingRestore() MatrixCase {
 	ad := NewFakeAdapter()
 	ad.Modes[2] = ModeFreeform
 	ad.WindowList = []OpenWindow{
-		{WindowID: "win-term", AppID: "aether-forge-term", ProjectID: "proj-forge", RoleID: "terminal", WorkspaceID: 2, MonitorID: "eDP-1", Floating: true},
-		{WindowID: "win-edit", AppID: "aether-forge-code", ProjectID: "proj-forge", RoleID: "editor", WorkspaceID: 2, MonitorID: "eDP-1", Floating: true},
+		{WindowID: "win-term", AppID: "borderline-forge-term", ProjectID: "proj-forge", RoleID: "terminal", WorkspaceID: 2, MonitorID: "eDP-1", Floating: true},
+		{WindowID: "win-edit", AppID: "borderline-forge-code", ProjectID: "proj-forge", RoleID: "editor", WorkspaceID: 2, MonitorID: "eDP-1", Floating: true},
 	}
 	snap := LayoutSnapshot{
 		SchemaVersion: 1, Name: "forge-tiling", ProjectID: "proj-forge", WorkspaceID: 2, Mode: ModeTiling,
 		Roles: []RoleSpec{
-			{RoleID: "terminal", ProjectID: "proj-forge", AppID: "aether-forge-term", TileRatio: 0.40},
-			{RoleID: "editor", ProjectID: "proj-forge", AppID: "aether-forge-code", TileRatio: 0.60},
+			{RoleID: "terminal", ProjectID: "proj-forge", AppID: "borderline-forge-term", TileRatio: 0.40},
+			{RoleID: "editor", ProjectID: "proj-forge", AppID: "borderline-forge-code", TileRatio: 0.60},
 		},
 	}
 	eng := NewEngine(ad)
@@ -107,16 +107,16 @@ func caseTilingRestore() MatrixCase {
 func caseScrollingOrder() MatrixCase {
 	ad := NewFakeAdapter()
 	ad.WindowList = []OpenWindow{
-		{WindowID: "win-c", AppID: "aether-notes", ProjectID: "proj-forge", RoleID: "notes", WorkspaceID: 1, MonitorID: "eDP-1", ScrollIndex: 2},
-		{WindowID: "win-a", AppID: "aether-term", ProjectID: "proj-forge", RoleID: "terminal", WorkspaceID: 1, MonitorID: "eDP-1", ScrollIndex: 0},
-		{WindowID: "win-b", AppID: "aether-code", ProjectID: "proj-forge", RoleID: "editor", WorkspaceID: 1, MonitorID: "eDP-1", ScrollIndex: 1},
+		{WindowID: "win-c", AppID: "borderline-notes", ProjectID: "proj-forge", RoleID: "notes", WorkspaceID: 1, MonitorID: "eDP-1", ScrollIndex: 2},
+		{WindowID: "win-a", AppID: "borderline-term", ProjectID: "proj-forge", RoleID: "terminal", WorkspaceID: 1, MonitorID: "eDP-1", ScrollIndex: 0},
+		{WindowID: "win-b", AppID: "borderline-code", ProjectID: "proj-forge", RoleID: "editor", WorkspaceID: 1, MonitorID: "eDP-1", ScrollIndex: 1},
 	}
 	snap := LayoutSnapshot{
 		SchemaVersion: 1, Name: "forge-scroll", ProjectID: "proj-forge", WorkspaceID: 1, Mode: ModeScrolling,
 		Roles: []RoleSpec{
-			{RoleID: "notes", ProjectID: "proj-forge", AppID: "aether-notes", ScrollOrder: 3},
-			{RoleID: "terminal", ProjectID: "proj-forge", AppID: "aether-term", ScrollOrder: 1},
-			{RoleID: "editor", ProjectID: "proj-forge", AppID: "aether-code", ScrollOrder: 2},
+			{RoleID: "notes", ProjectID: "proj-forge", AppID: "borderline-notes", ScrollOrder: 3},
+			{RoleID: "terminal", ProjectID: "proj-forge", AppID: "borderline-term", ScrollOrder: 1},
+			{RoleID: "editor", ProjectID: "proj-forge", AppID: "borderline-code", ScrollOrder: 2},
 		},
 	}
 	eng := NewEngine(ad)
@@ -135,16 +135,16 @@ func caseScrollingOrder() MatrixCase {
 func caseFreeformNormalized() MatrixCase {
 	ad := NewFakeAdapter()
 	ad.WindowList = []OpenWindow{
-		{WindowID: "win-term", AppID: "aether-term", ProjectID: "proj-forge", RoleID: "terminal", WorkspaceID: 1, MonitorID: "eDP-1"},
-		{WindowID: "win-notes", AppID: "aether-notes", ProjectID: "proj-forge", RoleID: "notes", WorkspaceID: 1, MonitorID: "eDP-1"},
+		{WindowID: "win-term", AppID: "borderline-term", ProjectID: "proj-forge", RoleID: "terminal", WorkspaceID: 1, MonitorID: "eDP-1"},
+		{WindowID: "win-notes", AppID: "borderline-notes", ProjectID: "proj-forge", RoleID: "notes", WorkspaceID: 1, MonitorID: "eDP-1"},
 	}
 	r1 := NormRect{X: 0.05, Y: 0.10, W: 0.45, H: 0.80}
 	r2 := NormRect{X: 0.55, Y: 0.10, W: 0.40, H: 0.80}
 	snap := LayoutSnapshot{
 		SchemaVersion: 1, Name: "forge-freeform", ProjectID: "proj-forge", WorkspaceID: 1, Mode: ModeFreeform,
 		Roles: []RoleSpec{
-			{RoleID: "terminal", ProjectID: "proj-forge", AppID: "aether-term", MonitorID: "eDP-1", NormRect: &r1},
-			{RoleID: "notes", ProjectID: "proj-forge", AppID: "aether-notes", MonitorID: "eDP-1", NormRect: &r2},
+			{RoleID: "terminal", ProjectID: "proj-forge", AppID: "borderline-term", MonitorID: "eDP-1", NormRect: &r1},
+			{RoleID: "notes", ProjectID: "proj-forge", AppID: "borderline-notes", MonitorID: "eDP-1", NormRect: &r2},
 		},
 	}
 	eng := NewEngine(ad)
@@ -166,19 +166,19 @@ func caseFreeformNormalized() MatrixCase {
 func caseDelayedArrives() MatrixCase {
 	ad := NewFakeAdapter()
 	ad.WindowList = []OpenWindow{
-		{WindowID: "win-term", AppID: "aether-term", ProjectID: "proj-forge", RoleID: "terminal", WorkspaceID: 1, MonitorID: "eDP-1"},
+		{WindowID: "win-term", AppID: "borderline-term", ProjectID: "proj-forge", RoleID: "terminal", WorkspaceID: 1, MonitorID: "eDP-1"},
 	}
 	ad.Delayed = []DelayedWindow{
 		{
 			AppearAtPoll: 3,
-			Window:       OpenWindow{WindowID: "win-edit", AppID: "aether-code", ProjectID: "proj-forge", RoleID: "editor", WorkspaceID: 1, MonitorID: "eDP-1"},
+			Window:       OpenWindow{WindowID: "win-edit", AppID: "borderline-code", ProjectID: "proj-forge", RoleID: "editor", WorkspaceID: 1, MonitorID: "eDP-1"},
 		},
 	}
 	snap := LayoutSnapshot{
 		SchemaVersion: 1, Name: "forge-delayed", ProjectID: "proj-forge", WorkspaceID: 1, Mode: ModeTiling,
 		Roles: []RoleSpec{
-			{RoleID: "terminal", ProjectID: "proj-forge", AppID: "aether-term", TileRatio: 0.50},
-			{RoleID: "editor", ProjectID: "proj-forge", AppID: "aether-code", TileRatio: 0.50},
+			{RoleID: "terminal", ProjectID: "proj-forge", AppID: "borderline-term", TileRatio: 0.50},
+			{RoleID: "editor", ProjectID: "proj-forge", AppID: "borderline-code", TileRatio: 0.50},
 		},
 	}
 	eng := NewEngine(ad)
@@ -195,13 +195,13 @@ func caseDelayedArrives() MatrixCase {
 func caseDelayedTimeout() MatrixCase {
 	ad := NewFakeAdapter()
 	ad.WindowList = []OpenWindow{
-		{WindowID: "win-term", AppID: "aether-term", ProjectID: "proj-forge", RoleID: "terminal", WorkspaceID: 1, MonitorID: "eDP-1"},
+		{WindowID: "win-term", AppID: "borderline-term", ProjectID: "proj-forge", RoleID: "terminal", WorkspaceID: 1, MonitorID: "eDP-1"},
 	}
 	snap := LayoutSnapshot{
 		SchemaVersion: 1, Name: "forge-timeout", ProjectID: "proj-forge", WorkspaceID: 1, Mode: ModeTiling,
 		Roles: []RoleSpec{
-			{RoleID: "terminal", ProjectID: "proj-forge", AppID: "aether-term", TileRatio: 0.50},
-			{RoleID: "browser", ProjectID: "proj-forge", AppID: "aether-web", RepairHint: "open browser manually"},
+			{RoleID: "terminal", ProjectID: "proj-forge", AppID: "borderline-term", TileRatio: 0.50},
+			{RoleID: "browser", ProjectID: "proj-forge", AppID: "borderline-web", RepairHint: "open browser manually"},
 		},
 	}
 	eng := NewEngine(ad)
@@ -227,7 +227,7 @@ func caseMonitorUnplugClamp() MatrixCase {
 		ID: "DP-1", Name: "external-4k", WorkArea: PixelRect{X: 1920, Y: 0, W: 2560, H: 1440}, Scale: 1.5,
 	})
 	ad.WindowList = []OpenWindow{
-		{WindowID: "win-ext", AppID: "aether-code", ProjectID: "proj-forge", RoleID: "editor", WorkspaceID: 1, MonitorID: "DP-1", Rect: PixelRect{X: 2100, Y: 100, W: 1600, H: 1100}},
+		{WindowID: "win-ext", AppID: "borderline-code", ProjectID: "proj-forge", RoleID: "editor", WorkspaceID: 1, MonitorID: "DP-1", Rect: PixelRect{X: 2100, Y: 100, W: 1600, H: 1100}},
 	}
 	// External monitor unplugged before restore.
 	ad.UnplugMonitor("DP-1")
@@ -236,7 +236,7 @@ func caseMonitorUnplugClamp() MatrixCase {
 	snap := LayoutSnapshot{
 		SchemaVersion: 1, Name: "forge-unplug", ProjectID: "proj-forge", WorkspaceID: 1, Mode: ModeFreeform,
 		Roles: []RoleSpec{
-			{RoleID: "editor", ProjectID: "proj-forge", AppID: "aether-code", MonitorID: "DP-1", NormRect: &rExt},
+			{RoleID: "editor", ProjectID: "proj-forge", AppID: "borderline-code", MonitorID: "DP-1", NormRect: &rExt},
 		},
 	}
 	eng := NewEngine(ad)
@@ -256,12 +256,12 @@ func caseMonitorUnplugClamp() MatrixCase {
 func caseMissingRolesAndNotes() MatrixCase {
 	ad := NewFakeAdapter()
 	ad.WindowList = []OpenWindow{
-		{WindowID: "win-term", AppID: "aether-term", ProjectID: "proj-forge", RoleID: "terminal", WorkspaceID: 1, MonitorID: "eDP-1"},
+		{WindowID: "win-term", AppID: "borderline-term", ProjectID: "proj-forge", RoleID: "terminal", WorkspaceID: 1, MonitorID: "eDP-1"},
 	}
 	snap := LayoutSnapshot{
 		SchemaVersion: 1, Name: "forge-missing-notes", ProjectID: "proj-forge", WorkspaceID: 1, Mode: ModeTiling,
 		Roles: []RoleSpec{
-			{RoleID: "terminal", ProjectID: "proj-forge", AppID: "aether-term", TileRatio: 0.60},
+			{RoleID: "terminal", ProjectID: "proj-forge", AppID: "borderline-term", TileRatio: 0.60},
 			{RoleID: "notes", ProjectID: "proj-forge", AppID: "obsidian", Optional: true, RepairHint: "open project vault notes"},
 		},
 	}
@@ -280,13 +280,13 @@ func caseMissingRolesAndNotes() MatrixCase {
 func caseAlreadyOpenProjectReuse() MatrixCase {
 	ad := NewFakeAdapter()
 	ad.WindowList = []OpenWindow{
-		{WindowID: "win-other-proj", AppID: "aether-term", ProjectID: "proj-other", RoleID: "terminal", WorkspaceID: 3, MonitorID: "eDP-1"},
-		{WindowID: "win-forge-open", AppID: "aether-term", ProjectID: "proj-forge", RoleID: "terminal", WorkspaceID: 4, MonitorID: "eDP-1"},
+		{WindowID: "win-other-proj", AppID: "borderline-term", ProjectID: "proj-other", RoleID: "terminal", WorkspaceID: 3, MonitorID: "eDP-1"},
+		{WindowID: "win-forge-open", AppID: "borderline-term", ProjectID: "proj-forge", RoleID: "terminal", WorkspaceID: 4, MonitorID: "eDP-1"},
 	}
 	snap := LayoutSnapshot{
 		SchemaVersion: 1, Name: "forge-reuse", ProjectID: "proj-forge", WorkspaceID: 1, Mode: ModeTiling,
 		Roles: []RoleSpec{
-			{RoleID: "terminal", ProjectID: "proj-forge", AppID: "aether-term", TileRatio: 0.50},
+			{RoleID: "terminal", ProjectID: "proj-forge", AppID: "borderline-term", TileRatio: 0.50},
 		},
 	}
 	eng := NewEngine(ad)
@@ -306,13 +306,13 @@ func caseAlreadyOpenProjectReuse() MatrixCase {
 func caseUnexpectedAppPreserved() MatrixCase {
 	ad := NewFakeAdapter()
 	ad.WindowList = []OpenWindow{
-		{WindowID: "win-term", AppID: "aether-term", ProjectID: "proj-forge", RoleID: "terminal", WorkspaceID: 1, MonitorID: "eDP-1"},
+		{WindowID: "win-term", AppID: "borderline-term", ProjectID: "proj-forge", RoleID: "terminal", WorkspaceID: 1, MonitorID: "eDP-1"},
 		{WindowID: "win-music", AppID: "org.example.music", WorkspaceID: 1, MonitorID: "eDP-1", Rect: PixelRect{X: 100, Y: 100, W: 500, H: 400}},
 	}
 	snap := LayoutSnapshot{
 		SchemaVersion: 1, Name: "forge-preserve", ProjectID: "proj-forge", WorkspaceID: 1, Mode: ModeFreeform,
 		Roles: []RoleSpec{
-			{RoleID: "terminal", ProjectID: "proj-forge", AppID: "aether-term"},
+			{RoleID: "terminal", ProjectID: "proj-forge", AppID: "borderline-term"},
 		},
 	}
 	eng := NewEngine(ad)
@@ -333,13 +333,13 @@ func caseUndoAndOfflineRestart(tempDir string) MatrixCase {
 	origRect := PixelRect{X: 20, Y: 40, W: 800, H: 600}
 	ad.Modes[1] = ModeTiling
 	ad.WindowList = []OpenWindow{
-		{WindowID: "win-term", AppID: "aether-term", ProjectID: "proj-forge", RoleID: "terminal", WorkspaceID: 1, MonitorID: "eDP-1", Floating: true, Rect: origRect},
+		{WindowID: "win-term", AppID: "borderline-term", ProjectID: "proj-forge", RoleID: "terminal", WorkspaceID: 1, MonitorID: "eDP-1", Floating: true, Rect: origRect},
 	}
 	nr := NormRect{X: 0.10, Y: 0.10, W: 0.50, H: 0.70}
 	snap := LayoutSnapshot{
 		SchemaVersion: 1, Name: "forge-offline", ProjectID: "proj-forge", WorkspaceID: 1, Mode: ModeFreeform,
 		Roles: []RoleSpec{
-			{RoleID: "terminal", ProjectID: "proj-forge", AppID: "aether-term", MonitorID: "eDP-1", NormRect: &nr},
+			{RoleID: "terminal", ProjectID: "proj-forge", AppID: "borderline-term", MonitorID: "eDP-1", NormRect: &nr},
 		},
 	}
 
