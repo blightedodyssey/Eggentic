@@ -2,6 +2,8 @@
 
 [Project home](../README.md) · [Session handoff](../HANDOFF.md) · [Engineering plan](build-plan.md) · [Rollback instructions](pilot-rollback.md)
 
+The commands and paths here have the names of today. When most of these checks ran, the command was called `aether` and the plugin `eggentic.aether`.
+
 ## Status summary
 
 - **Branch:** `antigravity/pilot-p1` (branched from `master` at `3ffa64c`)
@@ -152,7 +154,7 @@ Exercised via `internal/workspace` (`go test -race -v ./internal/workspace/...`)
 
 ## UI & theme checks
 
-- **Plugin manifest (`shell/plugins/borderline.panel/manifest.json`):** Validated cleanly with `omarchy plugin validate` (`schemaVersion: 1`, non-reserved ID `eggentic.aether`, no symlinks, zero polling timers at idle, on-demand `Loader` for `PopupCard`).
+- **Plugin manifest (`shell/plugins/borderline.panel/manifest.json`):** Validated cleanly with `omarchy plugin validate` (`schemaVersion: 1`, non-reserved ID, no symlinks, zero polling timers at idle, on-demand `Loader` for `PopupCard`).
 - **UI safety (`shell/plugins/borderline.panel/Model.js`, `PlainText.qml`):** All plugin-owned text binds to `Text.PlainText`; shared tooltip text neutralizes `<`, `>`, `&`, and control bytes and enforces length/collection caps (`node --test tests/plugin-model.test.mjs`, 6/6 pass).
 - **Bar widget states (`omarchy agent look plugin`):**
   - Idle (`pendingCount=0`): `60x26`, muted `AETHER` mark, zero QML errors

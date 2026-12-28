@@ -87,7 +87,13 @@ fi
 # widget that is already on the bar stays where it is. shell.json doesn't tell
 # whether it is, because a theme can bring a bar of its own.
 if command -v omarchy >/dev/null 2>&1; then
-  omarchy bar put borderline.panel --after omarchy.agents
+  put="$(omarchy bar put borderline.panel --after omarchy.agents 2>&1)" || true
+  echo "$put"
+  # It can give up without an error.
+  if [[ "$put" != *"is on the bar"* ]]; then
+    echo "FAIL: everything is installed, but Omarchy did not put the panel on the bar (reason above). Run this again." >&2
+    exit 1
+  fi
 fi
 
 # The restart returns before the plugin has loaded, and a service that can't

@@ -32,59 +32,79 @@ fail() {
   exit 1
 }
 
+on_bar() { [[ "$(omarchy-shell shell listShellConfig 2>/dev/null)" == *"\"$1\""* ]]; }
+
 # Puts one widget in the place of the other. The shell only knows a new folder
-# after it has looked again, and it answers before it has looked.
+# after it has looked again, and it answers before it has looked. A theme can
+# bring a bar of its own, so the person's own bar has its turn first.
 swap_widget() {
-  local from="$1" to="$2"
-  omarchy-shell shell rescanPlugins >/dev/null
+  local from="$1" to="$2" aside focus
+  omarchy-shell shell rescanPlugins >/dev/null || return
   for _ in $(seq 1 50); do
-    omarchy-shell shell listPlugins | grep -qF "\"$to\"" && break
+    [[ "$(omarchy-shell shell listPlugins)" != *"\"$to\""* ]] || break
     sleep 0.1
   done
-  omarchy bar put "$to" --before "$from"
-  omarchy plugin disable "$from"
+  for aside in true false; do
+    omarchy-shell -q shell setThemeAside "$aside" >/dev/null 2>&1 || true
+    on_bar "$from" || continue
+    focus="$(omarchy bar get "$from" focusEnabled 2>/dev/null)" || focus=""
+    omarchy bar put "$to" --before "$from" || return
+    on_bar "$to" || return
+    if [[ -n "$focus" ]]; then
+      omarchy bar set "$to" focusEnabled "$focus" --json || return
+    fi
+    omarchy plugin disable "$from" || return
+  done
 }
 
+# Nothing stops this halfway, and no step that fails keeps the next one from its
+# turn. What counts is how it looks at the end. It can run again at any time.
 put_back() {
-  local old
-  systemctl --user disable --now "$NEW_NAME.service" >/dev/null 2>&1 || true
-  if [[ -d "$KEEP/$OLD_ID" && ! -e "$PLUGIN_DIR/$OLD_ID" ]]; then
-    mv "$KEEP/$OLD_ID" "$PLUGIN_DIR/$OLD_ID"
-  fi
-  if [[ -f "$KEEP/$OLD_NAME" ]]; then
-    mv "$KEEP/$OLD_NAME" "$BIN_DIR/$OLD_NAME"
-  fi
-  if [[ -f "$KEEP/$OLD_NAME.service" ]]; then
-    mv "$KEEP/$OLD_NAME.service" "$UNIT_DIR/$OLD_NAME.service"
-  fi
+  trap '' INT TERM HUP PIPE
+  set +e
+  echo "Going back to the old names. This takes some seconds." >&2 || exec >/dev/null 2>&1 # The terminal can be gone.
+  systemctl --user disable --now "$NEW_NAME.service" >/dev/null 2>&1
+  [[ ! -d "$KEEP/$OLD_ID" || -e "$PLUGIN_DIR/$OLD_ID" ]] || mv "$KEEP/$OLD_ID" "$PLUGIN_DIR/$OLD_ID"
+  [[ ! -f "$KEEP/$OLD_NAME" ]] || mv "$KEEP/$OLD_NAME" "$BIN_DIR/$OLD_NAME"
+  [[ ! -f "$KEEP/$OLD_NAME.service" ]] || mv "$KEEP/$OLD_NAME.service" "$UNIT_DIR/$OLD_NAME.service"
   if [[ -f "$NEW_UNDO" ]]; then
     mkdir -p "$(dirname "$OLD_UNDO")"
     mv "$NEW_UNDO" "$OLD_UNDO"
   fi
+  rm -f "${UNIT_DIR:?}/$NEW_NAME.service" "${BIN_DIR:?}/$NEW_NAME"
+  systemctl --user daemon-reload
+  systemctl --user reset-failed "$OLD_NAME.service" 2>/dev/null
+  systemctl --user enable "$OLD_NAME.service"
+  systemctl --user restart "$OLD_NAME.service"
 
-  swap_widget "$NEW_ID" "$OLD_ID" || true
+  omarchy restart shell
+  swap_widget "$NEW_ID" "$OLD_ID"
+  if ! on_bar "$OLD_ID" || on_bar "$NEW_ID"; then
+    fail "the files and the service have their old names again, but the bar does not show $OLD_ID. Bring the bar back (omarchy restart shell), then run this again with --back."
+  fi
   if [[ -d "$PLUGIN_DIR/$NEW_ID" ]]; then
     rm -r "${PLUGIN_DIR:?}/${NEW_ID:?}"
+    omarchy-shell shell rescanPlugins >/dev/null
   fi
-  rm -f "${UNIT_DIR:?}/$NEW_NAME.service" "${BIN_DIR:?}/$NEW_NAME"
-  rmdir "$KEEP" "$STATE_DIR" 2>/dev/null || true
+  rmdir "$KEEP" "$STATE_DIR" 2>/dev/null
 
-  systemctl --user daemon-reload
-  systemctl --user enable --now "$OLD_NAME.service"
-  systemctl --user restart "$OLD_NAME.service"
-  omarchy restart shell || true
-
+  local old
   for old in "$BIN_DIR/$OLD_NAME" "$UNIT_DIR/$OLD_NAME.service" "$PLUGIN_DIR/$OLD_ID/manifest.json"; do
     [[ -f "$old" ]] || fail "$old is missing"
   done
+  sleep 3 # A service that can't start still looks active for a moment.
   systemctl --user is-active --quiet "$OLD_NAME.service" ||
     fail "$OLD_NAME.service is not running. Its log says why: journalctl --user -u $OLD_NAME.service"
+  set -e
 }
 
 case "${1:-}" in
   "") ;;
   --back)
-    [[ -f "$KEEP/$OLD_NAME" && -f "$KEEP/$OLD_NAME.service" && -d "$KEEP/$OLD_ID" ]] ||
+    # A run that was cut short can have left some of them where they were.
+    [[ (-f "$KEEP/$OLD_NAME" || -f "$BIN_DIR/$OLD_NAME") &&
+      (-f "$KEEP/$OLD_NAME.service" || -f "$UNIT_DIR/$OLD_NAME.service") &&
+      (-d "$KEEP/$OLD_ID" || -d "$PLUGIN_DIR/$OLD_ID") ]] ||
       fail "the files with the old names are not in $KEEP. Nothing was changed."
     put_back
     echo "OLD_NAMES_OK"
@@ -94,17 +114,19 @@ case "${1:-}" in
 esac
 
 # Everything that can be known beforehand is checked before anything changes.
+for new in "$BIN_DIR/$NEW_NAME" "$UNIT_DIR/$NEW_NAME.service" "$PLUGIN_DIR/$NEW_ID" "$KEEP"; do
+  [[ ! -e "$new" ]] || fail "$new is already there, so this has run before. If it was cut short, run it with --back first. Nothing was changed."
+done
 [[ -f "$BIN_DIR/$OLD_NAME" && -f "$UNIT_DIR/$OLD_NAME.service" && -d "$PLUGIN_DIR/$OLD_ID" ]] ||
   fail "the panel is not installed under its old names. Nothing was changed."
-for new in "$BIN_DIR/$NEW_NAME" "$UNIT_DIR/$NEW_NAME.service" "$PLUGIN_DIR/$NEW_ID" "$KEEP"; do
-  [[ ! -e "$new" ]] || fail "$new is already there. Nothing was changed."
-done
 
 # A shortcut or a service of somebody else would lose what it starts.
-OTHERS="$(grep -rIlE "$OLD_NAME|${OLD_ID/./\\.}" \
+OTHERS="$(grep -RIlE "$OLD_NAME|${OLD_ID/./\\.}" \
   "$CONFIG_HOME/hypr" "$CONFIG_HOME/autostart" "$UNIT_DIR" 2>/dev/null |
   grep -vE "/$OLD_NAME\.service$" || true)"
 [[ -z "$OTHERS" ]] || fail "these files use the old name, so they would stop working: $OTHERS. Nothing was changed."
+
+[[ ! -e "$UNIT_DIR/$OLD_NAME.service.d" ]] || fail "$UNIT_DIR/$OLD_NAME.service.d has changes to the service that would get lost. Nothing was changed."
 
 omarchy-shell shell ping >/dev/null || fail "the Omarchy shell doesn't answer. Nothing was changed."
 omarchy plugin validate "$ROOT/shell/plugins/$NEW_ID"
@@ -114,9 +136,8 @@ undo_all() {
   local code=$?
   trap - EXIT
   if ((code != 0)); then
-    echo "A step failed (reason above). The old names come back now." >&2
     put_back
-    echo "OLD_NAMES_OK, but the change of the names failed." >&2
+    echo "OLD_NAMES_OK, but the change of the names failed (reason above)." >&2 || true
   fi
   exit "$code"
 }
