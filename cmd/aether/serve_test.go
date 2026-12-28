@@ -1,15 +1,15 @@
 package main
 
 import (
-	"context"
 	"encoding/json"
+	"path/filepath"
 	"testing"
 
 	"github.com/blightedodyssey/Eggentic/internal/live"
 )
 
 func TestServeWithoutAgentSourceListsNothing(t *testing.T) {
-	provider, err := snapshotProvider(context.Background(), "", live.Config{})
+	provider, _, err := agentSource(t.Context(), filepath.Join(t.TempDir(), "sources"), "", live.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}

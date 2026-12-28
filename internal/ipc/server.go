@@ -24,6 +24,10 @@ const (
 // SnapshotProvider supplies the current read-only sanitized queue snapshot.
 type SnapshotProvider func() QueueSnapshotFrame
 
+// ChangeNotifier returns a channel that is closed at the next change of the
+// queue. It has to be called before the snapshot it belongs to is taken.
+type ChangeNotifier func() <-chan struct{}
+
 // PeerCredentialCheck returns the peer UID for a Unix domain socket connection.
 // Nil defaults to Linux SO_PEERCRED verification.
 type PeerCredentialCheck func(*net.UnixConn) (uint32, error)
@@ -32,6 +36,7 @@ type PeerCredentialCheck func(*net.UnixConn) (uint32, error)
 type ServerConfig struct {
 	SocketPath   string
 	Provider     SnapshotProvider
+	Changed      ChangeNotifier // Optional. Without it a watch gets the first snapshot only.
 	ExpectedUID  *uint32
 	PeerUIDCheck PeerCredentialCheck
 	ReadTimeout  time.Duration
@@ -47,6 +52,7 @@ type Server struct {
 	claim         *os.File
 	mu            sync.Mutex
 	closed        bool
+	done          chan struct{} // Closed by Close.
 	wg            sync.WaitGroup
 	rejectedPeers atomic.Int64
 }
@@ -90,7 +96,7 @@ func NewServer(cfg ServerConfig) (*Server, error) {
 	}
 
 	dir := filepath.Dir(cfg.SocketPath)
-	if err := ensurePrivateDir(dir); err != nil {
+	if err := EnsurePrivateDir(dir); err != nil {
 		return nil, err
 	}
 	claim, err := claimSocketPath(cfg.SocketPath)
@@ -115,6 +121,7 @@ func NewServer(cfg ServerConfig) (*Server, error) {
 		expectedUID: expectedUID,
 		listener:    ln,
 		claim:       claim,
+		done:        make(chan struct{}),
 	}, nil
 }
 
@@ -170,6 +177,7 @@ func (s *Server) Close() error {
 		return nil
 	}
 	s.closed = true
+	close(s.done)
 	ln := s.listener
 	s.mu.Unlock()
 
@@ -257,6 +265,9 @@ func (s *Server) handleConn(conn *net.UnixConn) {
 			if err := WriteBoundedFrame(conn, snap); err != nil {
 				return
 			}
+		case KindWatch:
+			s.watch(conn, reader)
+			return
 		}
 	}
 }
@@ -307,7 +318,8 @@ func QuerySnapshot(ctx context.Context, sockPath string) (QueueSnapshotFrame, er
 	return snap, nil
 }
 
-func ensurePrivateDir(dir string) error {
+// EnsurePrivateDir makes dir and lets nobody but its owner use it.
+func EnsurePrivateDir(dir string) error {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return fmt.Errorf("create runtime dir %s: %w", dir, err)
 	}

@@ -1,0 +1,229 @@
+package sources
+
+import (
+	"bufio"
+	"fmt"
+	"net"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+)
+
+// window plays an app with agents.
+type window struct {
+	*testing.T
+	path string
+	ln   *net.UnixListener
+	mu   sync.Mutex
+	conn []net.Conn
+}
+
+func card(id, agent, state string, approval bool) string {
+	return fmt.Sprintf(`{"id":%q,"project_id":"site","agent_name":%q,"state":%q,"summary":"","trusted_structured_approval":%v}`, id, agent, state, approval)
+}
+
+func frame(cards ...string) string {
+	return fmt.Sprintf(`{"protocol":"aether.ipc.v1","kind":"queue_snapshot","epoch":1,"stale":false,"items":[%s]}`, strings.Join(cards, ","))
+}
+
+const ack = `{"protocol":"aether.ipc.v1","kind":"hello_ack","read_only":true}`
+
+// open puts the socket of a window in its place once it answers.
+func open(t *testing.T, dir, name string, answers ...string) *window {
+	t.Helper()
+	early := filepath.Join(dir, "."+name)
+	ln, err := net.ListenUnix("unix", &net.UnixAddr{Name: early, Net: "unix"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ln.SetUnlinkOnClose(false)
+	w := &window{T: t, path: filepath.Join(dir, name+".sock"), ln: ln}
+	go func() {
+		for {
+			conn, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			go func() {
+				r := bufio.NewReader(conn)
+				if _, err := r.ReadString('\n'); err != nil {
+					conn.Close()
+					return // It only looked whether anybody is here.
+				}
+				_, _ = r.ReadString('\n')
+				w.mu.Lock()
+				defer w.mu.Unlock()
+				w.conn = append(w.conn, conn)
+				fmt.Fprintln(conn, strings.Join(answers, "\n"))
+			}()
+		}
+	}()
+	if err := os.Rename(early, w.path); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(w.kill)
+	return w
+}
+
+func (w *window) say(line string) {
+	w.Helper()
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if len(w.conn) == 0 {
+		w.Fatal("nobody listens")
+	}
+	fmt.Fprintln(w.conn[len(w.conn)-1], line)
+}
+
+// hangUp ends all connections, but the window stays open.
+func (w *window) hangUp() {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	for _, c := range w.conn {
+		c.Close()
+	}
+	w.conn = nil
+}
+
+// kill leaves the socket behind, as after a crash.
+func (w *window) kill() { w.ln.Close(); w.hangUp() }
+
+func (w *window) close() { _ = os.Remove(w.path); w.kill() }
+
+type viewer struct {
+	*testing.T
+	*Set
+}
+
+func start(t *testing.T) (*viewer, string) {
+	t.Helper()
+	// The path to a socket has to be short.
+	top, err := os.MkdirTemp("", "src")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(top) })
+	dir := filepath.Join(top, "aether", "sources")
+	s, err := Follow(t.Context(), dir, t.Logf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &viewer{t, s}, dir
+}
+
+// shows waits until the list is this one.
+func (v *viewer) shows(want ...string) {
+	v.Helper()
+	timeout := time.After(20 * time.Second)
+	for {
+		changed := v.Changed()
+		f := v.Snapshot()
+		var got []string
+		for _, it := range f.Items {
+			s := it.ID + " " + it.AgentName + " " + it.State
+			if it.TrustedStructuredApproval {
+				s += " approval"
+			}
+			got = append(got, s)
+		}
+		if f.Stale {
+			got = append(got, "stale")
+		}
+		if strings.Join(got, "\n") == strings.Join(want, "\n") {
+			return
+		}
+		select {
+		case <-changed:
+		case <-timeout:
+			v.Fatalf("the list is\n%s\nand not\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+		}
+	}
+}
+
+func TestWindowsComeAndGo(t *testing.T) {
+	v, dir := start(t)
+	v.shows()
+	a := open(t, dir, "a", ack, frame(card("1", "Claude", "idle", false), card("2", "Codex", "working", false)))
+	v.shows("a/2 Codex working", "a/1 Claude idle")
+	b := open(t, dir, "b", ack, frame(card("1", "Claude", "blocked", true)))
+	v.shows("b/1 Claude blocked approval", "a/2 Codex working", "a/1 Claude idle")
+	a.say(frame(card("1", "Claude", "blocked", false), card("2", "Codex", "done", false)))
+	v.shows("a/1 Claude blocked", "b/1 Claude blocked approval", "a/2 Codex done")
+	a.close()
+	v.shows("b/1 Claude blocked approval")
+	b.kill() // Its socket is still there.
+	v.shows()
+	open(t, dir, "b", ack, frame(card("1", "Claude", "working", false)))
+	v.shows("b/1 Claude working")
+}
+
+func TestWindowsFromBeforeTheService(t *testing.T) {
+	v, dir := start(t)
+	open(t, dir, "a", ack, frame(card("1", "Claude", "idle", false)))
+	v.shows("a/1 Claude idle")
+	later, err := Follow(t.Context(), dir, t.Logf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	(&viewer{t, later}).shows("a/1 Claude idle")
+}
+
+func TestConnectionBreaks(t *testing.T) {
+	v, dir := start(t)
+	a := open(t, dir, "a", ack, frame(card("1", "Claude", "working", false)))
+	v.shows("a/1 Claude working")
+	a.hangUp()
+	v.shows("a/1 Claude working", "stale")
+	v.shows("a/1 Claude working")
+	// What makes no sense is not shown, and the last known state is stale.
+	a.say(`{"protocol":"aether.ipc.v1","kind":"approve"}`)
+	v.shows("a/1 Claude working", "stale")
+}
+
+func TestStatesAreChecked(t *testing.T) {
+	v, dir := start(t)
+	open(t, dir, "a", ack, frame(card("1", "<b>A</b>", "working", true), card("2", "B", "approved", true)))
+	v.shows("a/1 A working", "a/2 B unknown")
+}
+
+func TestOtherFilesAreLeftAlone(t *testing.T) {
+	v, dir := start(t)
+	for _, name := range []string{"notes.sock", "readme.txt"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink("/dev/null", filepath.Join(dir, "link.sock")); err != nil {
+		t.Fatal(err)
+	}
+	open(t, dir, "a", ack, frame(card("1", "Claude", "idle", false)))
+	v.shows("a/1 Claude idle")
+	if left, _ := os.ReadDir(dir); len(left) != 4 {
+		t.Fatal("something was removed:", left)
+	}
+}
+
+func TestFolderIsPrivateAndComesBack(t *testing.T) {
+	v, dir := start(t)
+	for _, d := range []string{dir, filepath.Dir(dir)} {
+		if fi, err := os.Stat(d); err != nil || fi.Mode().Perm() != 0o700 {
+			t.Fatal(d, fi, err)
+		}
+	}
+	if err := os.RemoveAll(filepath.Dir(dir)); err != nil {
+		t.Fatal(err)
+	}
+	for limit := time.Now().Add(20 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+		if _, err := os.Stat(dir); err == nil {
+			break
+		}
+		if time.Now().After(limit) {
+			t.Fatal("the folder did not come back")
+		}
+	}
+	open(t, dir, "a", ack, frame(card("1", "Claude", "idle", false)))
+	v.shows("a/1 Claude idle")
+}
