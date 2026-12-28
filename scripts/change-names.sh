@@ -35,6 +35,15 @@ fail() {
 
 on_bar() { [[ "$(omarchy-shell shell listShellConfig 2>/dev/null)" == *"\"$1\""* ]]; }
 
+# A theme that brings a bar of its own needs to have neither of them.
+on_own_bar() {
+  local there=0
+  omarchy-shell -q shell setThemeAside true >/dev/null 2>&1 || true
+  on_bar "$1" || there=1
+  omarchy-shell -q shell setThemeAside false >/dev/null 2>&1 || true
+  return "$there"
+}
+
 # Puts one widget in the place of the other. The shell only knows a new folder
 # after it has looked again, and it answers before it has looked. A theme can
 # bring a bar of its own, so the person's own bar has its turn first.
@@ -80,7 +89,7 @@ put_back() {
 
   omarchy restart shell
   swap_widget "$NEW_ID" "$OLD_ID"
-  if ! on_bar "$OLD_ID" || on_bar "$NEW_ID"; then
+  if ! on_own_bar "$OLD_ID" || on_own_bar "$NEW_ID" || on_bar "$NEW_ID"; then
     fail "the files and the service have their old names again, but the bar does not show $OLD_ID. Bring the bar back (omarchy restart shell), then run this again with --back."
   fi
   if [[ -d "$PLUGIN_DIR/$NEW_ID" ]]; then
