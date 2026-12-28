@@ -60,8 +60,14 @@ c.on("data", (d) => {
     }
   }
 });
+c.on("close", () => {
+  if (frames.length < 2) {
+    console.error("FAIL: the service hung up on the plugin:", frames[0]?.error ?? "no answer");
+    process.exit(1);
+  }
+});
 c.on("error", (err) => {
-  console.error("FAIL:", err.message);
+  console.error("FAIL:", err.message, "(do the service and the plugin come from the same version?)");
   process.exit(1);
 });
 ' "$MODEL_JS" "$SOCK_PATH"

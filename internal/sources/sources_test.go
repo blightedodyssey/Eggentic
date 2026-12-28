@@ -2,12 +2,15 @@ package sources
 
 import (
 	"bufio"
+	"encoding/binary"
 	"fmt"
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -105,6 +108,21 @@ func (w *window) kill() { w.ln.Close(); w.hangUp() }
 
 func (w *window) close() { _ = os.Remove(w.path); w.kill() }
 
+// logTo writes to the test's log until the test ends. The service goes on for
+// a moment after that.
+func logTo(t *testing.T) func(string, ...any) {
+	var mu sync.Mutex
+	over := false
+	t.Cleanup(func() { mu.Lock(); defer mu.Unlock(); over = true })
+	return func(format string, args ...any) {
+		mu.Lock()
+		defer mu.Unlock()
+		if !over {
+			t.Logf(format, args...)
+		}
+	}
+}
+
 type viewer struct {
 	*testing.T
 	*Set
@@ -119,7 +137,7 @@ func start(t *testing.T) (*viewer, string) {
 	}
 	t.Cleanup(func() { _ = os.RemoveAll(top) })
 	dir := filepath.Join(top, "aether", "sources")
-	s, err := Follow(t.Context(), dir, t.Logf)
+	s, err := Follow(t.Context(), dir, logTo(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -176,7 +194,7 @@ func TestWindowsFromBeforeTheService(t *testing.T) {
 	v, dir := start(t)
 	open(t, dir, "a", ack, frame(card("1", "Claude", "idle", false)))
 	v.shows("a/1 Claude idle")
-	later, err := Follow(t.Context(), dir, t.Logf)
+	later, err := Follow(t.Context(), dir, logTo(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -242,16 +260,28 @@ func TestFolderIsPrivateAndComesBack(t *testing.T) {
 
 // Somebody can put a new folder in its place at once, before the service looks.
 func TestFolderIsReplaced(t *testing.T) {
-	for name, remove := range map[string]func(dir string) error{
-		"removed": os.RemoveAll,
-		"moved":   func(dir string) error { return os.Rename(dir, dir+".old") },
+	for name, remove := range map[string]func(t *testing.T, dir string) error{
+		"removed": func(_ *testing.T, dir string) error { return os.RemoveAll(dir) },
+		"moved":   func(_ *testing.T, dir string) error { return os.Rename(dir, dir+".old") },
+		"removed while a program has it open": func(t *testing.T, dir string) error {
+			f, err := os.Open(dir)
+			if err != nil {
+				return err
+			}
+			t.Cleanup(func() { _ = f.Close() })
+			return os.RemoveAll(dir)
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			v, dir := start(t)
-			if err := remove(dir); err != nil {
+			if err := os.Mkdir(dir+".new", 0o755); err != nil {
 				t.Fatal(err)
 			}
-			if err := os.Mkdir(dir, 0o755); err != nil {
+			if err := remove(t, dir); err != nil {
+				t.Fatal(err)
+			}
+			// The service may have made one by itself already.
+			if err := os.Rename(dir+".new", dir); err != nil {
 				t.Fatal(err)
 			}
 			open(t, dir, "a", ack, frame(card("1", "Claude", "idle", false)))
@@ -265,13 +295,45 @@ func TestFolderIsReplaced(t *testing.T) {
 	}
 }
 
+func TestAbout(t *testing.T) {
+	const above, here = 1, 2
+	event := func(id, mask uint32, name string) []byte {
+		b := binary.NativeEndian.AppendUint32(nil, id)
+		b = binary.NativeEndian.AppendUint32(b, mask)
+		b = binary.NativeEndian.AppendUint32(b, 0)
+		b = binary.NativeEndian.AppendUint32(b, uint32(len(name)))
+		return append(b, name...)
+	}
+	file := event(here, syscall.IN_DELETE, "a.sock\x00\x00")
+	other := event(above, syscall.IN_DELETE, "borderline.sock\x00")
+	for name, x := range map[string]struct {
+		events        []byte
+		changed, gone bool
+	}{
+		"nothing":            {nil, false, false},
+		"a file":             {file, true, false},
+		"a file above":       {other, false, false},
+		"both":               {slices.Concat(file, other), true, false},
+		"same name in it":    {event(here, syscall.IN_DELETE, "sources\x00"), true, false},
+		"removed from above": {slices.Concat(other, event(above, syscall.IN_DELETE|syscall.IN_ISDIR, "sources\x00")), false, true},
+		"removed":            {event(here, syscall.IN_DELETE_SELF, ""), false, true},
+		"moved":              {slices.Concat(file, file, event(here, syscall.IN_MOVE_SELF, "")), false, true},
+		"ignored":            {slices.Concat(file, event(here, syscall.IN_IGNORED, ""), file), false, true},
+	} {
+		w := &watch{above: above, name: "sources"}
+		if changed, gone := w.about(x.events); changed != x.changed || gone != x.gone {
+			t.Errorf("%s: changed %t, gone %t", name, changed, gone)
+		}
+	}
+}
+
 // The folder above the sockets can be one that others use too.
 func TestFolderAboveIsLeftAlone(t *testing.T) {
 	above := t.TempDir()
 	if err := os.Chmod(above, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Follow(t.Context(), filepath.Join(above, "sources"), t.Logf); err != nil {
+	if _, err := Follow(t.Context(), filepath.Join(above, "sources"), logTo(t)); err != nil {
 		t.Fatal(err)
 	}
 	if fi, err := os.Stat(above); err != nil || fi.Mode().Perm() != 0o755 {
@@ -296,6 +358,34 @@ func TestSickWindowComesBack(t *testing.T) {
 	b.sick = false
 	b.mu.Unlock()
 	v.shows("b/1 Codex working", "a/1 Claude idle")
+}
+
+// What happens to other apps has an app tried again at once, but it costs it
+// none of its short pauses.
+func TestNeighboursCostNoPause(t *testing.T) {
+	defer func(was []time.Duration) { pauses = was }(pauses)
+	pauses = []time.Duration{3 * time.Second, time.Hour}
+	v, dir := start(t)
+	b := open(t, dir, "b", "", ack, frame(card("1", "Codex", "working", false)))
+	again := func() {
+		select {
+		case <-b.tried:
+		case <-time.After(20 * time.Second):
+			t.Fatal("it was not tried again")
+		}
+	}
+	again()
+	for i := range 5 {
+		if err := os.WriteFile(filepath.Join(dir, fmt.Sprint(i)), nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		again()
+	}
+	v.shows("stale")
+	b.mu.Lock()
+	b.sick = false
+	b.mu.Unlock()
+	v.shows("b/1 Codex working")
 }
 
 // The same state again is no news.

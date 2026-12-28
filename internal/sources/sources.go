@@ -54,17 +54,24 @@ type app struct {
 // Follow collects the agents of the apps in dir until ctx ends.
 func Follow(ctx context.Context, dir string, logf func(format string, args ...any)) (*Set, error) {
 	s := &Set{dir: dir, logf: logf, apps: map[string]*app{}, changed: make(chan struct{})}
-	events, err := s.look()
+	w, err := s.look()
 	if err != nil {
 		return nil, err
 	}
 	s.scan(ctx)
-	go s.run(ctx, events)
+	go s.run(ctx, w)
 	return s, nil
 }
 
+// watch is what the kernel reports about the folder.
+type watch struct {
+	*os.File
+	above int32  // the watch on the folder above it
+	name  string // the folder's name in that one
+}
+
 // look makes the folder and asks the kernel to report what happens in it.
-func (s *Set) look() (*os.File, error) {
+func (s *Set) look() (*watch, error) {
 	// Only this one. The folder above it can be anybody's.
 	if err := ipc.EnsurePrivateDir(s.dir); err != nil {
 		return nil, err
@@ -73,29 +80,39 @@ func (s *Set) look() (*os.File, error) {
 	if err != nil {
 		return nil, os.NewSyscallError("inotify_init1", err)
 	}
-	const mask = syscall.IN_CREATE | syscall.IN_MOVED_TO | syscall.IN_DELETE | syscall.IN_MOVED_FROM | syscall.IN_ONLYDIR | syscall.IN_DELETE_SELF | syscall.IN_MOVE_SELF
-	if _, err := syscall.InotifyAddWatch(fd, s.dir, mask); err != nil {
+	// The one above first, so that no change to this one is missed.
+	above, err := syscall.InotifyAddWatch(fd, filepath.Dir(s.dir), syscall.IN_DELETE|syscall.IN_MOVED_FROM|syscall.IN_ONLYDIR|syscall.IN_DELETE_SELF|syscall.IN_MOVE_SELF)
+	if err == nil {
+		_, err = syscall.InotifyAddWatch(fd, s.dir, syscall.IN_CREATE|syscall.IN_MOVED_TO|syscall.IN_DELETE|syscall.IN_MOVED_FROM|syscall.IN_ONLYDIR|syscall.IN_DELETE_SELF|syscall.IN_MOVE_SELF)
+	}
+	if err != nil {
 		_ = syscall.Close(fd)
 		return nil, os.NewSyscallError("inotify_add_watch", err)
 	}
-	return os.NewFile(uintptr(fd), "inotify"), nil
+	return &watch{os.NewFile(uintptr(fd), "inotify"), int32(above), filepath.Base(s.dir)}, nil
 }
 
-func (s *Set) run(ctx context.Context, events *os.File) {
+func (s *Set) run(ctx context.Context, w *watch) {
 	buf := make([]byte, 64<<10)
 	for {
-		stop := context.AfterFunc(ctx, func() { _ = events.Close() })
+		stop := context.AfterFunc(ctx, func() { _ = w.Close() })
 		for {
-			n, err := events.Read(buf)
-			if err != nil || gone(buf[:n]) {
+			n, err := w.Read(buf)
+			if err != nil {
 				break
 			}
-			// What else happened does not matter: the folder says how things
-			// are now.
-			s.scan(ctx)
+			changed, gone := w.about(buf[:n])
+			if gone {
+				break
+			}
+			if changed {
+				// What it was does not matter: the folder says how things
+				// are now.
+				s.scan(ctx)
+			}
 		}
 		stop()
-		_ = events.Close()
+		_ = w.Close()
 		for {
 			select {
 			case <-ctx.Done():
@@ -103,7 +120,7 @@ func (s *Set) run(ctx context.Context, events *os.File) {
 			case <-time.After(time.Second):
 			}
 			var err error
-			if events, err = s.look(); err == nil {
+			if w, err = s.look(); err == nil {
 				break
 			}
 			s.logf("can't look for agent apps in %s: %v", s.dir, err)
@@ -112,17 +129,25 @@ func (s *Set) run(ctx context.Context, events *os.File) {
 	}
 }
 
-// gone reports whether the folder itself was removed or moved, and the watch
-// with it. There can be a new one with the same name already.
-func gone(events []byte) bool {
+// about reports whether something changed in the folder, and whether the folder
+// itself was removed or moved. There can be a new one with the same name by
+// then. The folder's own watch tells of a removal only once no program has it
+// open any more, so the one above it counts too.
+func (w *watch) about(events []byte) (changed, gone bool) {
 	for len(events) >= syscall.SizeofInotifyEvent {
-		// An event is wd, mask, cookie and the length of the name after it.
-		if binary.NativeEndian.Uint32(events[4:])&(syscall.IN_DELETE_SELF|syscall.IN_MOVE_SELF|syscall.IN_IGNORED) != 0 {
-			return true
+		// An event is wd, mask, cookie, and the length of the name after it.
+		id, mask := int32(binary.NativeEndian.Uint32(events)), binary.NativeEndian.Uint32(events[4:])
+		end := syscall.SizeofInotifyEvent + int(binary.NativeEndian.Uint32(events[12:]))
+		name := strings.TrimRight(string(events[syscall.SizeofInotifyEvent:end]), "\x00")
+		switch {
+		case mask&(syscall.IN_DELETE_SELF|syscall.IN_MOVE_SELF|syscall.IN_IGNORED) != 0, id == w.above && name == w.name:
+			return false, true
+		case id != w.above:
+			changed = true
 		}
-		events = events[syscall.SizeofInotifyEvent+int(binary.NativeEndian.Uint32(events[12:])):]
+		events = events[end:]
 	}
-	return false
+	return changed, false
 }
 
 // scan starts to follow the sockets that are new, and wakes those that follow
@@ -154,7 +179,7 @@ func (s *Set) scan(ctx context.Context) {
 // follow reads one app until its socket is gone or nobody listens on it.
 func (s *Set) follow(ctx context.Context, name string, a *app) {
 	path := filepath.Join(s.dir, name)
-	for try := 0; ; {
+	for try, told := 0, -1; ; {
 		began := time.Now()
 		err := ipc.Watch(ctx, path, func(f ipc.QueueSnapshotFrame) { s.set(a, f.Items, f.Stale) })
 		if ctx.Err() != nil {
@@ -167,21 +192,22 @@ func (s *Set) follow(ctx context.Context, name string, a *app) {
 			continue
 		}
 		if time.Since(began) > steady {
-			try = 0
+			try, told = 0, -1
 		}
 		if !a.stale { // Only this goroutine changes it.
 			s.set(a, a.items, true)
 		}
 		pause := pauses[min(try, len(pauses)-1)]
-		if try < len(pauses) { // After that it is no news any more.
-			try++
+		if try != told && try < len(pauses) { // After that it is no news any more.
+			told = try
 			s.logf("%s can't be read, next try in %v: %v", name, pause, err)
 		}
 		select {
 		case <-ctx.Done():
 			return
 		case <-time.After(pause):
-		case <-a.wake:
+			try++
+		case <-a.wake: // Often about another app, so this one keeps its pause.
 		}
 	}
 }
