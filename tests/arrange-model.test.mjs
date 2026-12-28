@@ -117,6 +117,14 @@ test('a name with a hole in it stays whole', () => {
 })
 
 // A key that has no text would show up as itself.
+test('the panel asks for the keyboard after windows were moved for it, and only then', () => {
+  assert.equal(Arrange.movedWindows({ change: 'restore', outcome: 'done' }), true)
+  assert.equal(Arrange.movedWindows({ change: 'swap', outcome: 'failed' }), true)
+  assert.equal(Arrange.movedWindows({ change: 'swap', outcome: 'refused' }), false)
+  assert.equal(Arrange.movedWindows({ change: 'save', outcome: 'done' }), false)
+  assert.equal(Arrange.movedWindows({ change: 'restore', outcome: 'late' }), false)
+})
+
 test('everything that can be said has a text', () => {
   const used = new Set(Arrange.REASONS.map((r) => 'arrange.reason.' + r))
   const add = ([key, args]) => {

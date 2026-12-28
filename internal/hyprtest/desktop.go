@@ -48,6 +48,7 @@ type Window struct {
 type Layer struct {
 	Namespace string
 	PID       int
+	Unseen    bool // Fully transparent.
 }
 
 // Desktop is the stand-in. Its fields may be changed inside Edit.
@@ -57,8 +58,11 @@ type Desktop struct {
 	Windows  []*Window
 	Modes    map[int]string // Omarchy layout names. Without one: dwindle.
 	Locked   bool
+	LockMark bool // Only the screens still say that they are locked.
+	LockMute bool // The answer about the lock says nothing.
 	Layers   []Layer
 	Focused  string
+	NoMode   bool   // Refuses to change a layout.
 	NoFocus  string // The window that refuses the focus, in silence.
 	Special  string // The scratchpad that is open.
 	Down     bool   // Nothing answers any more.
@@ -298,6 +302,9 @@ func (d *Desktop) hyprctl(args []string) ([]byte, error) {
 		if _, err := fmt.Sscanf(args[1], `o.workspace_mode({ workspace = %q, mode = %q })`, &mode, new(string)); err != nil {
 			return nil, fmt.Errorf("hyprctl eval: exit status 7 (error: %s)", args[1])
 		}
+		if d.NoMode {
+			return nil, fmt.Errorf("hyprctl eval: exit status 7")
+		}
 		_, _ = fmt.Sscan(mode, &id)
 		_, mode, _ = strings.Cut(args[1], `mode = "`)
 		d.setMode(id, strings.TrimSuffix(mode, `" })`))
@@ -310,6 +317,9 @@ func (d *Desktop) hyprctl(args []string) ([]byte, error) {
 		answer = []any{map[string]any{"instance": "standin_1_1", "time": 1, "pid": 1, "wl_socket": "wayland-1"}}
 	case "locked":
 		answer = map[string]any{"locked": d.Locked}
+		if d.LockMute {
+			answer = map[string]any{}
+		}
 	case "monitors":
 		answer = d.monitorsJSON()
 	case "clients":
@@ -331,7 +341,7 @@ func (d *Desktop) monitorsJSON() []any {
 		if m.Turned {
 			turned = 1
 		}
-		if d.Locked {
+		if d.Locked || d.LockMark {
 			blocked = append(blocked, "LOCK")
 		}
 		out = append(out, map[string]any{
@@ -394,7 +404,11 @@ func (d *Desktop) workspacesJSON() []any {
 func (d *Desktop) layersJSON() any {
 	list := []any{}
 	for _, l := range d.Layers {
-		list = append(list, map[string]any{"namespace": l.Namespace, "pid": l.PID, "alpha": 1.0})
+		alpha := 1.0
+		if l.Unseen {
+			alpha = 0
+		}
+		list = append(list, map[string]any{"namespace": l.Namespace, "pid": l.PID, "alpha": alpha})
 	}
 	return map[string]any{"eDP-1": map[string]any{"levels": map[string]any{"0": []any{}, "3": list}}}
 }

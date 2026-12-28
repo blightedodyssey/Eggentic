@@ -91,7 +91,12 @@ Column {
     return false
   }
 
-  ArrangeLink { id: link }
+  signal keyboardNeeded()
+
+  ArrangeLink {
+    id: link
+    onMoved: root.keyboardNeeded()
+  }
 
   // The space that is shown, and the others.
   Flow {

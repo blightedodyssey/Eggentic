@@ -25,6 +25,7 @@ Column {
   signal focusRequested(string itemId)
   signal backRequested()
   signal refreshRequested()
+  signal keyboardNeeded()
 
   readonly property bool canGoBack: focusEnabled && hasPriorWindow
   readonly property string currentVerb: Model.normalizeVerb(activeVerb)
@@ -351,6 +352,7 @@ Column {
       ArrangePane {
         width: arrange.width
         strings: root.strings
+        onKeyboardNeeded: root.keyboardNeeded()
       }
     }
   }

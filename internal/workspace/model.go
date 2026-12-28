@@ -158,6 +158,9 @@ type LayoutSnapshot struct {
 	WorkspaceID   int        `json:"workspace_id"`
 	Mode          Mode       `json:"mode"`
 	Roles         []RoleSpec `json:"roles"`
+	// OnlyNamed lets no other window stand in for the one that a role names. It
+	// belongs to one restore and is never saved.
+	OnlyNamed bool `json:"-"`
 }
 
 // Validate enforces structural safety invariants before planning or restoring.

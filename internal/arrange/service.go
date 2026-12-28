@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
+	"os"
 	"slices"
 	"sync"
 	"time"
@@ -31,6 +32,10 @@ type Service struct {
 	cfg  Config
 	mu   sync.Mutex
 	stop context.CancelFunc // Of the wait for windows that open late.
+	late sync.WaitGroup     // That wait.
+
+	uid      int           // Whose programs may connect.
+	patience time.Duration // With one that is silent, or doesn't read.
 }
 
 // NewService returns a service over a running desktop.
@@ -45,7 +50,7 @@ func NewService(cfg Config) *Service {
 	if cfg.SessionID == nil {
 		cfg.SessionID = func() string { return "desktop" }
 	}
-	return &Service{cfg: cfg, stop: func() {}}
+	return &Service{cfg: cfg, stop: func() {}, uid: os.Getuid(), patience: peerTimeout}
 }
 
 // engine works on the one saved Undo, which `aether restore --undo` shares, so
@@ -205,10 +210,22 @@ func (s *Service) apply(p proposal, pid int, late func(window string)) (resultFr
 			known[w.Ref()] = true
 		}
 		_, err = eng.Apply(now.exact(), workspace.ApplyOptions{})
+		if d, readErr := readDesktop(s.cfg.Session); readErr == nil {
+			for _, w := range now.meant { // One can have closed on the way.
+				if left, open := d.find(w.WindowID); !open || left.Ref() != w.Ref() {
+					res.Missing = append(res.Missing, appName(w.AppID))
+				}
+			}
+		}
 		if err == nil && len(now.frame.Missing) > 0 {
 			ctx, cancel := context.WithTimeout(context.Background(), lateWait)
 			s.stop = cancel
-			go s.waitForLate(ctx, cancel, eng, guard, now, known, late)
+			guard.KeepFocus() // By then the person may be typing elsewhere.
+			s.late.Add(1)
+			go func() {
+				defer s.late.Done()
+				s.waitForLate(ctx, cancel, eng, guard, now, known, late)
+			}()
 		}
 	case changeUndo:
 		_, err = eng.Undo()
@@ -242,6 +259,15 @@ func reasonFor(r preview.RejectReason) string {
 		return reasonUsed
 	}
 	return reasonChanged
+}
+
+// finish ends the wait for late windows. A step that is running still gets to
+// its end, because halfway tiles can be floating.
+func (s *Service) finish() {
+	s.mu.Lock()
+	s.stop()
+	s.mu.Unlock()
+	s.late.Wait()
 }
 
 // waitForLate gives windows that open shortly after a restore their place too.
@@ -322,6 +348,7 @@ func (s *Service) waitForLate(ctx context.Context, cancel context.CancelFunc, en
 				_, isNew := came[r.RoleID]
 				return missing(r) || !isNew && (hand[p.roles[r.RoleID]] || r.Floating || r.Pinned || layout.Mode == workspace.ModeFreeform)
 			})
+			layout.OnlyNamed = true
 			_, err = eng.Apply(layout, workspace.ApplyOptions{Continue: true})
 			if err != nil {
 				s.cfg.Log("arrange: a window that opened late: %v", err)

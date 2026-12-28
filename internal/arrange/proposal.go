@@ -334,7 +334,7 @@ func (p proposal) typed() preview.Proposal {
 // exact is the layout with the windows that the preview named, and no others.
 func (p proposal) exact() workspace.LayoutSnapshot {
 	l := p.layout
-	l.Roles = nil
+	l.OnlyNamed, l.Roles = true, nil
 	for _, r := range p.layout.Roles {
 		if ref := p.roles[r.RoleID]; ref != "" {
 			r.WindowRef = ref

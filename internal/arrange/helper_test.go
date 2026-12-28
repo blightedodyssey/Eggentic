@@ -26,6 +26,7 @@ type bench struct {
 	later atomic.Int64 // Nanoseconds that the service's clock is ahead.
 	stop  context.CancelFunc
 	done  chan error
+	tune  func(*Service) // Before it starts.
 }
 
 func newBench(t *testing.T) *bench {
@@ -34,7 +35,7 @@ func newBench(t *testing.T) *bench {
 	if err := os.Chmod(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	b := &bench{t: t, d: hyprtest.New(), dir: dir, path: filepath.Join(dir, "s.sock"), done: make(chan error, 1)}
+	b := &bench{t: t, d: hyprtest.New(), dir: dir, path: filepath.Join(dir, "s.sock"), done: make(chan error, 1), tune: func(*Service) {}}
 	b.d.Layers = []hyprtest.Layer{{Namespace: "omarchy-bar", PID: os.Getpid()}, {Namespace: "omarchy-keyboard-panel", PID: os.Getpid()}}
 	b.start()
 	t.Cleanup(func() {
@@ -72,6 +73,7 @@ func (b *bench) start() {
 		Log: b.t.Logf,
 		Now: func() time.Time { return time.Now().Add(time.Duration(b.later.Load())) },
 	})
+	b.tune(s)
 	b.done = make(chan error, 1)
 	go func() { b.done <- s.Serve(ctx, b.path) }()
 	for range 200 {

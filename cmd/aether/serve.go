@@ -8,6 +8,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"syscall"
+	"time"
 
 	"github.com/blightedodyssey/Eggentic/internal/arrange"
 	"github.com/blightedodyssey/Eggentic/internal/ipc"
@@ -17,7 +18,18 @@ import (
 	"github.com/blightedodyssey/Eggentic/internal/workspace"
 )
 
+// arrangeEnd is how long the end of the service waits for a change that is
+// still being made.
+const arrangeEnd = 10 * time.Second
+
 func runServe(args []string) {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	must(serve(ctx, args))
+}
+
+// serve answers until ctx ends.
+func serve(ctx context.Context, args []string) error {
 	fs := flag.NewFlagSet("serve", flag.ExitOnError)
 	socketPath := fs.String("socket", "", "Unix socket path (default $XDG_RUNTIME_DIR/borderline/borderline.sock)")
 	sourcesDir := fs.String("sources", "", "folder where agent apps put their read-only sockets; it is made private to you (default: sources, beside the socket)")
@@ -26,26 +38,31 @@ func runServe(args []string) {
 	appID := fs.String("app-id", "", "deterministic compositor --app-id for live mode")
 	_ = fs.Parse(args)
 
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	ctx, stop := context.WithCancel(ctx)
 	defer stop()
-
 	if *socketPath == "" {
 		path, err := ipc.DefaultSocketPath()
-		must(err)
+		if err != nil {
+			return err
+		}
 		*socketPath = path
 	}
 	if *sourcesDir == "" {
 		*sourcesDir = filepath.Join(filepath.Dir(*socketPath), "sources")
 	}
 	provider, changed, err := agentSource(ctx, *sourcesDir, *herdrSocket, live.Config{Session: *session, AppID: *appID})
-	must(err)
+	if err != nil {
+		return err
+	}
 
 	srv, err := ipc.NewServer(ipc.ServerConfig{
 		SocketPath: *socketPath,
 		Provider:   provider,
 		Changed:    changed,
 	})
-	must(err)
+	if err != nil {
+		return err
+	}
 
 	fmt.Fprintf(os.Stderr, "aether read-only IPC listening on %s (protocol=%s)\n", srv.SocketPath(), ipc.ProtocolVersion)
 	arranged := make(chan struct{})
@@ -58,8 +75,12 @@ func runServe(args []string) {
 	}()
 	err = srv.Serve(ctx)
 	stop()
-	<-arranged
-	must(err)
+	select {
+	case <-arranged:
+	case <-time.After(arrangeEnd):
+		fmt.Fprintln(os.Stderr, "arranging windows did not end in time")
+	}
+	return err
 }
 
 // serveArrange lets the panel move, pin and restore windows, over a socket of

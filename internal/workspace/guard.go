@@ -11,6 +11,20 @@ type Guard struct {
 	allowed func() error
 	refs    map[string]string // Window ID to OpenWindow.Ref.
 	passed  int
+	quiet   bool
+}
+
+// KeepFocus leaves the keyboard where it is from now on, for steps that come
+// while the person may be typing elsewhere. Tiles then can't be cut anew, and a
+// scrolling workspace gets no order.
+func (g *Guard) KeepFocus() { g.quiet = true }
+
+// CanSplit is false without the focus, because Preselect goes by it.
+func (g *Guard) CanSplit(workspaceID int) (bool, error) {
+	if g.quiet {
+		return false, nil
+	}
+	return g.Desk.CanSplit(workspaceID)
 }
 
 // Mean adds a window that was chosen later. It can have the address of one
@@ -80,6 +94,9 @@ func (g *Guard) SetTileRatio(windowID string, ratio float64) error {
 }
 
 func (g *Guard) SetScrollOrder(workspaceID int, orderedWindowIDs []string) error {
+	if g.quiet {
+		return nil
+	}
 	return focusInOrder(g, workspaceID, orderedWindowIDs)
 }
 
@@ -133,6 +150,9 @@ func (g *Guard) Preselect(down bool) error {
 }
 
 func (g *Guard) Focus(windowID string) error {
+	if g.quiet {
+		return errNoFocus
+	}
 	if err := g.sure(windowID); err != nil {
 		return err
 	}

@@ -28,6 +28,9 @@ Item {
   property int space: 0
   property int retriesLeft: 3
 
+  // Windows were moved, which can take the keyboard away from the panel.
+  signal moved()
+
   readonly property bool ready: serviceState === "ready" && scene !== null
   readonly property string socketPath: {
     var rt = Quickshell.env("XDG_RUNTIME_DIR") || ""
@@ -120,6 +123,7 @@ Item {
       }
       note = Arrange.resultLine(frame)
       noteBad = frame.outcome === "refused" || frame.outcome === "failed"
+      if (Arrange.movedWindows(frame)) moved()
     }
   }
 
