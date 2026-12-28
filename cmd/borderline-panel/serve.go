@@ -45,7 +45,7 @@ func runServe(args []string) {
 	})
 	must(err)
 
-	fmt.Fprintf(os.Stderr, "aether read-only IPC listening on %s (protocol=%s)\n", srv.SocketPath(), ipc.ProtocolVersion)
+	fmt.Fprintf(os.Stderr, "borderline-panel: read-only IPC listening on %s (protocol=%s)\n", srv.SocketPath(), ipc.ProtocolVersion)
 	must(srv.Serve(ctx))
 }
 

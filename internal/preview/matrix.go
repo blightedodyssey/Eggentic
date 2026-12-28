@@ -81,7 +81,7 @@ func baseProposal() Proposal {
 		Kind: KindSkill,
 		Source: ProposalSource{
 			Kind:          SourceLocalProcess,
-			Origin:        "aether-builder",
+			Origin:        "borderline-builder",
 			ContentDigest: "sha256:source-v1",
 		},
 		ProjectID: "proj-forge",

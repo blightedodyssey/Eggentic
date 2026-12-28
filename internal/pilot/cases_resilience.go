@@ -142,11 +142,11 @@ func case16DetachedSessionNoRelaunch() CaseResult {
 func case17MultiClientTerminalChooser() CaseResult {
 	adapter, r, p1, _ := baseFixture()
 	adapter.Windows = append(adapter.Windows, queue.CompositorWindow{
-		WindowID: "win-alpha-2", AppID: "aether-alpha", ClientID: "cli-alpha-2",
+		WindowID: "win-alpha-2", AppID: "borderline-alpha", ClientID: "cli-alpha-2",
 	})
 	p1.AttachedClients = []queue.HerdrClient{
-		{ClientID: "cli-alpha", WindowID: "win-alpha", AppID: "aether-alpha"},
-		{ClientID: "cli-alpha-2", WindowID: "win-alpha-2", AppID: "aether-alpha"},
+		{ClientID: "cli-alpha", WindowID: "win-alpha", AppID: "borderline-alpha"},
+		{ClientID: "cli-alpha-2", WindowID: "win-alpha-2", AppID: "borderline-alpha"},
 	}
 	adapter.Panes[p1.Target.PaneID] = p1
 	out := r.Select(queue.SelectRequest{Deliberate: true, ProjectID: "proj-alpha", AgentName: "claude"})
@@ -165,11 +165,11 @@ func case17MultiClientTerminalChooser() CaseResult {
 func case18MultiClientExplicitClientChoice() CaseResult {
 	adapter, r, p1, _ := baseFixture()
 	adapter.Windows = append(adapter.Windows, queue.CompositorWindow{
-		WindowID: "win-alpha-2", AppID: "aether-alpha", ClientID: "cli-alpha-2",
+		WindowID: "win-alpha-2", AppID: "borderline-alpha", ClientID: "cli-alpha-2",
 	})
 	p1.AttachedClients = []queue.HerdrClient{
-		{ClientID: "cli-alpha", WindowID: "win-alpha", AppID: "aether-alpha"},
-		{ClientID: "cli-alpha-2", WindowID: "win-alpha-2", AppID: "aether-alpha"},
+		{ClientID: "cli-alpha", WindowID: "win-alpha", AppID: "borderline-alpha"},
+		{ClientID: "cli-alpha-2", WindowID: "win-alpha-2", AppID: "borderline-alpha"},
 	}
 	adapter.Panes[p1.Target.PaneID] = p1
 	out := r.Select(queue.SelectRequest{
@@ -195,7 +195,7 @@ func case19ReconnectSnapshotClearsStale() CaseResult {
 	rejectedWhileStale, _ := r.ApplyEvent(queue.Event{Kind: queue.EventStatusChanged, Epoch: 1, PaneID: p1.Target.PaneID, EventRev: 2, Thin: true})
 
 	p1.Target.EventRev = 2
-	p1.AttachedClients = []queue.HerdrClient{{ClientID: "cli-alpha-reconn", WindowID: "win-alpha", AppID: "aether-alpha"}}
+	p1.AttachedClients = []queue.HerdrClient{{ClientID: "cli-alpha-reconn", WindowID: "win-alpha", AppID: "borderline-alpha"}}
 	adapter.Panes[p1.Target.PaneID] = p1
 	_ = r.ApplySnapshot(queue.Snapshot{Epoch: 2, Panes: []queue.HerdrPane{p1}})
 

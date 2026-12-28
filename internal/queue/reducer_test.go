@@ -6,7 +6,7 @@ func TestBlockedEventDoesNotImplyApprovalAndNeverStealsFocus(t *testing.T) {
 	adapter := NewFakeAdapter("win-notes")
 	adapter.Windows = []CompositorWindow{
 		{WindowID: "win-notes", AppID: "notes-app", Title: "Notes"},
-		{WindowID: "win-forge", AppID: "aether-forge", Title: "Forge Terminal", ClientID: "cli-1"},
+		{WindowID: "win-forge", AppID: "borderline-forge", Title: "Forge Terminal", ClientID: "cli-1"},
 	}
 	pane := HerdrPane{
 		Target: TargetIdentity{
@@ -17,12 +17,12 @@ func TestBlockedEventDoesNotImplyApprovalAndNeverStealsFocus(t *testing.T) {
 			ProcessGen: 1,
 			EventRev:   1,
 			AgentName:  "claude",
-			AppID:      "aether-forge",
+			AppID:      "borderline-forge",
 		},
 		State:           StateWorking,
 		Summary:         "Running unit checks",
 		Source:          "herdr.snapshot",
-		AttachedClients: []HerdrClient{{ClientID: "cli-1", WindowID: "win-forge", AppID: "aether-forge"}},
+		AttachedClients: []HerdrClient{{ClientID: "cli-1", WindowID: "win-forge", AppID: "borderline-forge"}},
 	}
 	adapter.Panes["pane-1"] = pane
 

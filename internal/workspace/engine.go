@@ -52,7 +52,7 @@ func NewEngine(adapter Adapter) *Engine {
 }
 
 // SetUndoPath enables atomic persistence of the single Undo record at path
-// so `aether restore --undo` works across separate CLI invocations.
+// so `borderline-panel restore --undo` works across separate CLI invocations.
 func (e *Engine) SetUndoPath(path string) {
 	e.undoPath = path
 }

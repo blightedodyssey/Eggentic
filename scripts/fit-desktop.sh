@@ -113,7 +113,7 @@ omarchy-shell shell ping >/dev/null || fail "the Omarchy shell doesn't answer. N
 grep -Eqs '^[[:space:]]*require\("default\.hypr\.toggles"\)' "$CONFIG_HOME/hypr/hyprland.lua" ||
   fail "$CONFIG_HOME/hypr/hyprland.lua doesn't load Omarchy's folder for such files (default.hypr.toggles). Nothing was changed."
 command -v borderline >/dev/null || fail "the app is not installed: there is no command borderline. Nothing was changed."
-PANEL=eggentic.aether
+PANEL=borderline.panel
 on_bar "$PANEL" || fail "the panel is not on the bar. Install it first (./scripts/deploy-local.sh). Nothing was changed."
 OLD_ERRORS="$(reload)"
 [[ -z "$OLD_ERRORS" ]] || fail "Hyprland already has errors in its settings: $OLD_ERRORS. Nothing was changed."
