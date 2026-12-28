@@ -45,6 +45,7 @@ type hyprClient struct {
 		ID   int    `json:"id"`
 		Name string `json:"name"`
 	} `json:"workspace"`
+	StableID json.RawMessage `json:"stableId"` // text or a number, and older versions have none
 }
 
 func (h *Hyprland) ListWindows() ([]queue.CompositorWindow, error) {
@@ -75,6 +76,7 @@ func (h *Hyprland) ListWindows() ([]queue.CompositorWindow, error) {
 			AppID:     appID,
 			Title:     c.Title,
 			Workspace: ws,
+			StableID:  strings.Trim(string(c.StableID), `"`),
 		})
 	}
 	sort.Slice(windows, func(i, j int) bool {

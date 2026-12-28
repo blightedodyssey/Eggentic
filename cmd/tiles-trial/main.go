@@ -31,7 +31,7 @@ func main() {
 		_ = relay(os.Args[2], os.Args[3:])
 		return
 	}
-	app := flag.String("app", "borderline", "the agent app, by name or path")
+	app := flag.String("app", "", "the agent app, by name or path (default borderline, or potluck, its name before)")
 	elsewhere := flag.Int("workspace", 9, "an empty workspace for the case with a window elsewhere")
 	only := flag.String("only", "", "run just these cases, such as T-01,T-16")
 	keep := flag.Bool("keep", false, "keep the folder with the logs")
@@ -40,7 +40,8 @@ func main() {
 		fmt.Fprintln(os.Stderr, `tiles-trial goes to agents in disposable windows and back, in 20 cases. It
 opens and closes its own windows for a few minutes. Leave the keyboard and the
 mouse alone meanwhile. The agents are stand-ins: no account and no model takes
-part, and your own windows, settings and sessions are not touched.`)
+part, and your own windows, settings and sessions are not touched. Don't start
+it from a fullscreen window: the first window that opens ends that.`)
 		flag.PrintDefaults()
 	}
 	flag.Parse()
@@ -64,24 +65,45 @@ func exitOn(err error) {
 	}
 }
 
-func trial(app string, elsewhere int, keep bool, only []string) (rep pilot.MatrixReport, err error) {
-	if app, err = exec.LookPath(app); err != nil {
-		return rep, err
+// find returns the app's path, and the name that its folders have.
+func find(app string) (path, name string, err error) {
+	if app != "" {
+		path, err = exec.LookPath(app)
+	} else if path, err = exec.LookPath("borderline"); err != nil {
+		path, err = exec.LookPath("potluck")
 	}
-	if app, err = filepath.Abs(app); err != nil {
+	if err != nil {
+		return "", "", fmt.Errorf("the agent app is not installed (say where it is with -app): %w", err)
+	}
+	if path, err = filepath.Abs(path); err != nil {
+		return "", "", err
+	}
+	said, err := exec.Command(path, "version").Output()
+	name, _, _ = strings.Cut(string(said), " ")
+	if err != nil || name == "" || strings.ContainsFunc(name, func(r rune) bool { return r < 'a' || r > 'z' }) {
+		return "", "", fmt.Errorf("%s is not the agent app: its version is %.60q (%v)", path, said, err)
+	}
+	return path, name, nil
+}
+
+func trial(app string, elsewhere int, keep bool, only []string) (rep pilot.MatrixReport, err error) {
+	app, name, err := find(app)
+	if err != nil {
 		return rep, err
 	}
 	self, err := os.Executable()
 	if err != nil {
 		return rep, err
 	}
+	stop := make(chan os.Signal, 1)
+	signal.Notify(stop, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 	// Not in the runtime folder: the path to Hyprland's socket would get too
 	// long there.
 	top, err := os.MkdirTemp("/tmp", "tt")
 	if err != nil {
 		return rep, err
 	}
-	d := &desktop{Hyprland: live.NewHyprland(nil, 0), place: workspace.NewLiveAdapter(nil), app: app, self: self, top: top, elsewhere: elsewhere}
+	d := &desktop{Hyprland: live.NewHyprland(nil, 0), place: workspace.NewLiveAdapter(nil), app: app, name: name, self: self, top: top, elsewhere: elsewhere}
 	if keep {
 		fmt.Fprintln(os.Stderr, "the logs are in", top)
 	} else {
@@ -97,8 +119,8 @@ func trial(app string, elsewhere int, keep bool, only []string) (rep pilot.Matri
 			return rep, err
 		}
 	}
-	// The app asks Hyprland which window it is in. Nothing else of the person's
-	// own is in its PATH.
+	// The app asks Hyprland which window it is in. What it starts for its tiles
+	// are the stand-ins, because their folder comes first in its PATH.
 	hyprctl, err := exec.LookPath("hyprctl")
 	if err != nil {
 		return rep, err
@@ -111,8 +133,6 @@ func trial(app string, elsewhere int, keep bool, only []string) (rep pilot.Matri
 	if err != nil {
 		return rep, err
 	}
-	stop := make(chan os.Signal, 1)
-	signal.Notify(stop, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 	go func() {
 		<-stop
 		d.stopped.Store(true) // What is open closes, and nothing opens any more.

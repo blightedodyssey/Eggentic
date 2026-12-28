@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"os"
 	"os/exec"
@@ -29,6 +30,7 @@ type desktop struct {
 	*live.Hyprland
 	place     *workspace.LiveAdapter
 	app, self string
+	name      string // what the app calls itself, and its folders
 	top       string // the folder with everything
 	elsewhere int    // the other workspace
 	count     int
@@ -39,8 +41,9 @@ type desktop struct {
 // window is a terminal window that the trial opened, or a relay without one.
 type window struct {
 	*desktop
-	id      string // the compositor's name
-	keys    string // the relay's socket
+	id      string        // the compositor's name
+	line    *net.UnixConn // to the relay: what goes in is typed, and the program ends with it
+	log     string        // what the program drew
 	home    string
 	session string
 	project string
@@ -49,7 +52,7 @@ type window struct {
 	cards   [2]queue.HerdrPane // what its tiles were at the start
 }
 
-const patience = 15 * time.Second
+var patience = 15 * time.Second
 
 var errStopped = errors.New("stopped")
 
@@ -92,13 +95,15 @@ func (d *desktop) launch(beside *window, hidden bool, argv ...string) (*window, 
 	}
 	d.count++
 	w := &window{desktop: d, home: filepath.Join(d.top, "home"+strconv.Itoa(d.count))}
-	w.keys, w.term = filepath.Join(w.home, "keys.sock"), filepath.Join(w.home, "term.sock")
+	keys := filepath.Join(w.home, "keys.sock")
+	w.log, w.term = keys+".log", filepath.Join(w.home, "term.sock")
 	if err := os.MkdirAll(w.home, 0o700); err != nil {
 		return nil, err
 	}
 	d.open = append(d.open, w)
-	class := fmt.Sprintf("tiles-trial-%d", d.count)
-	inside := append([]string{d.self, "relay", w.keys}, argv...)
+	// Another trial may have left a window behind.
+	class := fmt.Sprintf("tiles-trial-%s-%d", filepath.Base(d.top), d.count)
+	inside := append([]string{d.self, "relay", keys}, argv...)
 	var cmd *exec.Cmd
 	switch {
 	case hidden: // setsid lets go of it, so no window is among its parents.
@@ -122,10 +127,14 @@ func (d *desktop) launch(beside *window, hidden bool, argv ...string) (*window, 
 		w.process = cmd.Process
 		go func() { _ = cmd.Wait() }()
 	}
-	if hidden {
-		return w, d.until("the program without a window starts", func() (bool, error) { _, err := os.Stat(w.keys); return err == nil, nil })
+	if err := d.until("a program starts in "+class, func() (bool, error) {
+		c, err := net.DialUnix("unix", nil, &net.UnixAddr{Name: keys, Net: "unix"})
+		w.line = c
+		return err == nil, err
+	}); err != nil || hidden {
+		return w, err
 	}
-	if err := d.until("a terminal window opens", func() (bool, error) {
+	if err := d.until("the window "+class+" opens", func() (bool, error) {
 		all, err := d.ListWindows()
 		for _, x := range all {
 			if x.AppID == class {
@@ -136,9 +145,34 @@ func (d *desktop) launch(beside *window, hidden bool, argv ...string) (*window, 
 	}); err != nil {
 		return nil, err
 	}
-	// Beside the person's own windows there may be little room for a tile.
-	step := 40 * (len(d.open) - 1)
-	return w, d.place.PlaceFloating(w.id, "", workspace.PixelRect{X: 60 + step, Y: 60 + step, W: 960, H: 640})
+	at, err := d.room(len(d.open) - 1)
+	if err != nil {
+		return nil, err
+	}
+	return w, d.place.PlaceFloating(w.id, "", at)
+}
+
+// room is the place of the nth window: a small one in the lower left corner to
+// come from, and two big ones from the upper left to the lower right. Beside the
+// person's own windows there may be little room for a tile, so they float. The
+// middle of each stays free, because Hyprland takes the mouse there and lifts no
+// window that floats.
+func (d *desktop) room(n int) (workspace.PixelRect, error) {
+	screens, err := d.place.Monitors()
+	if err != nil || len(screens) == 0 {
+		return workspace.PixelRect{}, errors.Join(errors.New("can't find a screen"), err)
+	}
+	const gap, small = 20, 150
+	s := screens[max(0, slices.IndexFunc(screens, func(m workspace.Monitor) bool { return m.Primary }))].WorkArea
+	if n == 0 {
+		return workspace.PixelRect{X: s.X + gap, Y: s.Y + s.H - gap - small, W: 2 * small, H: small}, nil
+	}
+	w, h := min(960, (s.W-3*gap)*2/3), min(640, (s.H-3*gap)*2/3)
+	r := workspace.PixelRect{X: s.X + gap, Y: s.Y + gap, W: w, H: h}
+	if n > 1 {
+		r.X, r.Y = r.X+w/2+gap, r.Y+h/2+gap
+	}
+	return r, nil
 }
 
 // go to a window, as a person does.
@@ -182,25 +216,27 @@ func (w *window) Close() error {
 	if !slices.Contains(w.open, w) {
 		return nil
 	}
-	if b, err := os.ReadFile(w.keys + ".pid"); err == nil {
-		if pid, err := strconv.Atoi(string(b)); err == nil && pid > 1 {
-			_ = syscall.Kill(pid, syscall.SIGTERM) // the relay, which ends the program
+	w.desktop.open = slices.DeleteFunc(w.open, func(x *window) bool { return x == w })
+	if w.line != nil {
+		defer w.line.Close()
+		_ = w.line.CloseWrite()
+		_ = w.line.SetReadDeadline(time.Now().Add(patience))
+		if _, err := io.Copy(io.Discard, w.line); err != nil { // The relay hangs up when the program has ended.
+			return fmt.Errorf("the program of window %q (%s) does not end: %w", w.id, w.project, err)
 		}
 	} else if w.process != nil {
 		_ = w.process.Signal(syscall.SIGTERM) // The relay never started.
 	}
-	w.desktop.open = slices.DeleteFunc(w.open, func(x *window) bool { return x == w })
-	return until("a window closes", func() (bool, error) {
-		if w.id == "" {
-			_, err := os.Stat(w.keys)
-			return err != nil, nil
-		}
+	if w.id == "" {
+		return nil
+	}
+	return until("window "+w.id+" closes", func() (bool, error) {
 		all, err := w.ListWindows()
 		return !slices.ContainsFunc(all, func(x queue.CompositorWindow) bool { return x.WindowID == w.id }), err
 	})
 }
 
-// say sends something to a socket of the trial's own programs.
+// say sends something to a stand-in.
 func (*window) say(path, text string) error {
 	c, err := net.DialTimeout("unix", path, patience)
 	if err != nil {
@@ -229,7 +265,7 @@ func (d *desktop) Open(o pilot.TileWindow) (pilot.TileApp, error) {
 	}
 	home := filepath.Join(d.top, "home"+strconv.Itoa(d.count+1)) // the one that launch makes
 	project := filepath.Join(home, o.Project)
-	config := filepath.Join(home, ".config", filepath.Base(d.app))
+	config := filepath.Join(home, ".config", d.name)
 	for _, dir := range []string{project, config} {
 		if err := os.MkdirAll(dir, 0o700); err != nil {
 			return nil, err
@@ -249,13 +285,23 @@ func (d *desktop) Open(o pilot.TileWindow) (pilot.TileApp, error) {
 	}
 	w.project = o.Project
 	if o.Elsewhere {
+		here, err := d.workspace(w.id)
+		if err != nil {
+			return nil, err
+		}
 		if err := d.place.MoveWindowToWorkspace(w.id, d.elsewhere); err != nil {
+			return nil, err
+		}
+		if err := d.until(fmt.Sprintf("the window goes to workspace %d", d.elsewhere), func() (bool, error) {
+			now, err := d.workspace(w.id)
+			return now != here, err
+		}); err != nil {
 			return nil, err
 		}
 	}
 	// The app asks whether the folder can be trusted. The first answer is no.
 	if err := d.until("the app asks about the folder", func() (bool, error) {
-		b, err := os.ReadFile(w.keys + ".log")
+		b, err := os.ReadFile(w.log)
 		return strings.Contains(string(b), "trust"), err
 	}); err != nil {
 		return nil, err
@@ -283,6 +329,16 @@ func (d *desktop) Open(o pilot.TileWindow) (pilot.TileApp, error) {
 	return w, d.to(was)
 }
 
+func (d *desktop) workspace(id string) (string, error) {
+	all, err := d.ListWindows()
+	for _, x := range all {
+		if x.WindowID == id {
+			return x.Workspace, err
+		}
+	}
+	return "", errors.Join(errors.New("window "+id+" is gone"), err)
+}
+
 func (d *desktop) sessions() ([]string, error) {
 	all, err := filepath.Glob(filepath.Join(d.Dir(), "sources", "*.sock"))
 	for i := range all {
@@ -291,10 +347,18 @@ func (d *desktop) sessions() ([]string, error) {
 	return all, err
 }
 
-// press goes to the window and presses these keys, one after the other, until
-// ok says that they did what they should. Then it goes back, as somebody who
-// has long done something else.
+// press does that and goes back, as somebody who has long done something else.
 func (w *window) press(ok func() (bool, error), keys ...string) error {
+	if err := w.hit(ok, keys...); err != nil {
+		return err
+	}
+	time.Sleep(time.Second) // For so long the app takes nobody away from a tile they typed in.
+	return nil
+}
+
+// hit goes to the window, presses these keys one after the other until ok says
+// that they did what they should, and goes back.
+func (w *window) hit(ok func() (bool, error), keys ...string) error {
 	was, err := w.ActiveWindow()
 	if err != nil {
 		return err
@@ -304,15 +368,11 @@ func (w *window) press(ok func() (bool, error), keys ...string) error {
 	}
 	for _, k := range keys {
 		time.Sleep(700 * time.Millisecond) // A box takes no answer in its first moment.
-		if err := w.say(w.keys, k); err != nil {
+		if _, err := w.line.Write([]byte(k)); err != nil {
 			return err
 		}
 	}
-	if err := errors.Join(w.until(fmt.Sprintf("%q does something", keys), ok), w.to(was)); err != nil {
-		return err
-	}
-	time.Sleep(time.Second) // For so long the app takes nobody away from a tile they typed in.
-	return nil
+	return errors.Join(w.until(fmt.Sprintf("%q does something", keys), ok), w.to(was))
 }
 
 const leader = "\x1d" // Ctrl+], the app's key before all others
@@ -362,6 +422,24 @@ func (w *window) Box(open bool) error {
 		p, err := w.tiles().ReadPane(w.Pane(0))
 		return p.Busy == open, err
 	})
+}
+
+// Key presses a letter. The stand-ins write down what they get.
+func (w *window) Key() (int, error) {
+	tile := -1
+	err := w.hit(func() (bool, error) {
+		for i := range toolNames {
+			b, err := os.ReadFile(toolLog(w.home, i))
+			if err != nil {
+				return false, err
+			}
+			if len(b) > 0 {
+				tile = i
+			}
+		}
+		return tile >= 0, nil
+	}, "x")
+	return tile, err
 }
 
 func (w *window) Typed() (string, error) {

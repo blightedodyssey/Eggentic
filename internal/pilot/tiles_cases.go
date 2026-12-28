@@ -184,6 +184,7 @@ func tileCases() []tileCase {
 			if err != nil {
 				return t.none(), err
 			}
+			t.closed = a
 			if err := a.Close(); err != nil {
 				return t.none(), err
 			}
@@ -275,6 +276,9 @@ func tileCases() []tileCase {
 		}, func(t *tileRun) (queue.FocusOutcome, error) {
 			a, err := t.site(TileWindow{Elsewhere: true})
 			if err != nil {
+				return t.none(), err
+			}
+			if err := t.elsewhere(a); err != nil {
 				return t.none(), err
 			}
 			if out := t.click(a, 1); !out.Verified {
