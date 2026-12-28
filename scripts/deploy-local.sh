@@ -47,7 +47,7 @@ fi
 mkdir -p "$UNIT_DIR"
 cat > "$UNIT_PATH" <<EOF
 [Unit]
-Description=Border-line: tells the bar what the agents do (read-only)
+Description=Border-line: tells the bar what the agents do, and arranges windows when its panel asks
 After=graphical-session.target
 
 [Service]

@@ -9,10 +9,12 @@ import (
 	"path/filepath"
 	"syscall"
 
+	"github.com/blightedodyssey/Eggentic/internal/arrange"
 	"github.com/blightedodyssey/Eggentic/internal/ipc"
 	"github.com/blightedodyssey/Eggentic/internal/live"
 	"github.com/blightedodyssey/Eggentic/internal/queue"
 	"github.com/blightedodyssey/Eggentic/internal/sources"
+	"github.com/blightedodyssey/Eggentic/internal/workspace"
 )
 
 func runServe(args []string) {
@@ -46,7 +48,42 @@ func runServe(args []string) {
 	must(err)
 
 	fmt.Fprintf(os.Stderr, "aether read-only IPC listening on %s (protocol=%s)\n", srv.SocketPath(), ipc.ProtocolVersion)
-	must(srv.Serve(ctx))
+	arranged := make(chan struct{})
+	go func() {
+		defer close(arranged)
+		// The agents on the bar don't depend on this, so they stay.
+		if err := serveArrange(ctx, arrange.SocketPath(*socketPath)); err != nil {
+			fmt.Fprintf(os.Stderr, "arranging windows is off: %v\n", err)
+		}
+	}()
+	err = srv.Serve(ctx)
+	stop()
+	<-arranged
+	must(err)
+}
+
+// serveArrange lets the panel move, pin and restore windows, over a socket of
+// its own beside the read-only one.
+func serveArrange(ctx context.Context, socketPath string) error {
+	undoPath, err := workspace.DefaultUndoPath()
+	if err != nil {
+		return err
+	}
+	layouts, err := arrange.DefaultLayoutsDir()
+	if err != nil {
+		return err
+	}
+	hypr := &arrange.Hyprland{}
+	return arrange.NewService(arrange.Config{
+		Session:   workspace.NewLiveDesk(hypr, workspace.DefaultOmarchyState()),
+		Layouts:   arrange.Layouts{Dir: layouts},
+		UndoPath:  undoPath,
+		Changed:   hypr.Changed,
+		SessionID: hypr.Signature,
+		Log: func(format string, args ...any) {
+			fmt.Fprintf(os.Stderr, format+"\n", args...)
+		},
+	}).Serve(ctx, socketPath)
 }
 
 // agentSource returns what the service offers: the agents of every app that has

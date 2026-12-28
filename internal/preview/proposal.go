@@ -27,6 +27,7 @@ const (
 	KindVaultWrite      ProposalKind = "vault_write"
 	KindAgentDispatch   ProposalKind = "agent_dispatch"
 	KindConnectionGrant ProposalKind = "connection_grant"
+	KindWindowLayout    ProposalKind = "window_layout"
 )
 
 // SourceKind identifies where an untrusted proposal originated.
@@ -285,7 +286,7 @@ func canonicalDigest(p Proposal) (string, error) {
 func isValidKind(k ProposalKind) bool {
 	switch k {
 	case KindSkill, KindSettingsChange, KindAPIRequest, KindDownload,
-		KindInstall, KindVaultWrite, KindAgentDispatch, KindConnectionGrant:
+		KindInstall, KindVaultWrite, KindAgentDispatch, KindConnectionGrant, KindWindowLayout:
 		return true
 	default:
 		return false
