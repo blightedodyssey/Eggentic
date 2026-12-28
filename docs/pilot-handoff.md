@@ -6,7 +6,8 @@
 
 ## Current state
 
-- **Branch:** `antigravity/pilot-p1` (branched from `master` at `3ffa64c`)
+- **Branch:** `antigravity/pilot-p1` (branched from `master` at `3ffa64c`, pushed to `origin/antigravity/pilot-p1`)
+- **Latest pushed implementation commit:** `f6a385c` (*Complete live Stage 0 baseline and C1/P2 playback interruption pilot*)
 - **Completed & verified:**
   - Disposable profile backup, SHA-256 parity verification, and user-drift diff refusal (`internal/profile`, 2/2 tests + stock `shell.json` CLI rehearsal)
   - Single stdlib-only Go coordinator (`cmd/aether`, `internal/queue`, `internal/doctor`, `internal/playback`)
@@ -48,15 +49,23 @@ Both authorized stages are recorded (redacted) in [docs/pilot-p1-results.md](pil
 
 Only after explicit user authorization for live disposable-session focus trials:
 
-1. Rehearse `aether profile backup` / `verify` / `restore` on a fresh disposable test profile directory and verify hash parity (`docs/pilot-rollback.md`).
-2. Add a live Hyprland + Herdr `FocusAdapter` behind an explicit opt-in flag (`--live`) while keeping the bar widget informational until live P1 focus verification passes against a disposable Herdr session.
-3. Re-estimate Stage 2 (workspace continuity) before expanding scope.
+1. **Rehearse disposable profile recovery:** Run `aether profile backup`, `verify`, and `restore` on a fresh disposable test profile directory and confirm SHA-256 parity and drift refusal (`docs/pilot-rollback.md`). Never touch `~/.config/omarchy` or `~/.config/hypr` directly.
+2. **Build opt-in live `FocusAdapter` (`--live`):** Add a live Hyprland (`hyprctl`) + Herdr (`herdr api`) implementation of `queue.FocusAdapter` behind an explicit `--live` opt-in flag (`aether focus --live` / `aether doctor`), verifying:
+   - Deliberate focus only (background events never steal focus).
+   - `Back` returns to the recorded prior window and never reopens a closed window.
+   - Stale `(PaneID, ProcessGen, EventRev)` replay after disconnect/reconnect is rejected with `Launches: 0, Approvals: 0, Submits: 0`.
+   - Terminal pairing uses deterministic `--app-id` (never window title alone).
+3. **Run live disposable P1 check:** Exercise against a disposable Herdr session while keeping the Quickshell bar widget strictly informational until live P1 focus verification passes and is recorded (redacted) in [docs/pilot-p1-results.md](pilot-p1-results.md).
+4. **Optional P2 acoustic / multi-output follow-up:** If an external acoustic measurement path or Bluetooth/USB/HDMI output is attached, re-run `aether measure --live --trials 20` and record per-output acoustic silence latency before lifting the text-only speech fallback.
+5. **Re-estimate Stage 2:** Re-estimate workspace continuity only after live P1 results are recorded.
 
 ## Boundaries & invariants to preserve
 
-- **Out of scope until separately authorized:** C2 microphone capture / voice commands, live Obsidian vault writes, applying `themes/eggentic-aether-preview` to personal apps, overwriting any existing theme, background systemd services, package installation, or pushing directly to `master`.
+- **Out of scope until separately authorized:** C2 microphone capture / voice commands, live Obsidian vault writes, applying `themes/eggentic-aether-preview` to personal apps, overwriting any existing theme (personal `aether` theme exists on host), background systemd services, package installation, or pushing directly to `master`.
 - **Commit identity:** Repo-local git identity is pinned to `blightedodyssey <132093976+blightedodyssey@users.noreply.github.com>`.
-- **Code & UI invariants:**
+- **Code, shortcut & audio invariants:**
   - `blocked` never implies approval (`TrustedStructuredApproval == true` required).
-  - All QML text sinks use `Text.PlainText`; shared tooltips/notifications sanitize via `Model.js`.
-  - Keep single logic files at or under 500 lines, zero external Go/Node dependencies unless justified, and run the SEMD gate before every commit or push.
+  - Never bind `Super+A`, `Super+L`, `Super+D`, `Right Alt`, or `Super+Tab` by default (all 5 are owned on the live host).
+  - Never report software stop timing as acoustic silence latency; keep feedback text-only until external acoustic verification (`<100 ms` p95) passes on every supported output.
+  - All QML text sinks use `Text.PlainText`; shared tooltips/notifications sanitize via `Model.js`; keep `BarWidget.qml` on-demand `KeyboardPanel` + `PanelKeyCatcher` with `0` plugin warnings.
+  - Keep single logic files at or under 500 lines, zero external Go/Node dependencies unless justified, keep public docs redacted, and run the SEMD gate before every commit or push.
