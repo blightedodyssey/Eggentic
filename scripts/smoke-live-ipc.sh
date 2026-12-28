@@ -8,8 +8,8 @@ if [[ -z "$RUNTIME_DIR" ]]; then
   exit 1
 fi
 
-SOCK_DIR="$RUNTIME_DIR/aether"
-SOCK_PATH="$SOCK_DIR/aether.sock"
+SOCK_DIR="$RUNTIME_DIR/borderline"
+SOCK_PATH="$SOCK_DIR/borderline.sock"
 
 DIR_MODE=$(stat -c '%a' "$SOCK_DIR")
 SOCK_MODE=$(stat -c '%a' "$SOCK_PATH")

@@ -3,7 +3,7 @@ import qs.Commons
 import qs.Commons as Commons
 import "Model.js" as Model
 
-// Single AETHER pilot panel surface: three verbs (Do / Make / Arrange) and an
+// Single Border-line pilot panel surface: three verbs (Do / Make / Arrange) and an
 // explicit, non-approval-assuming review queue.
 Column {
   id: root
@@ -49,7 +49,7 @@ Column {
 
   spacing: Style.space(12)
 
-  // Header row: AETHER title + pilot scope badge.
+  // Header row: Border-line title + pilot scope badge.
   Row {
     width: parent.width
     spacing: Style.space(8)

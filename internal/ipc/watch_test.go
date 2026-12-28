@@ -196,7 +196,7 @@ func TestWatchAnswersAndStaysReadOnly(t *testing.T) {
 	defer conn.Close()
 	_ = conn.SetDeadline(time.Now().Add(20 * time.Second))
 	r := bufio.NewScanner(conn)
-	ask := func(kind string) { fmt.Fprintf(conn, `{"protocol":"aether.ipc.v1","kind":%q}`+"\n", kind) }
+	ask := func(kind string) { fmt.Fprintf(conn, `{"protocol":"borderline.ipc.v1","kind":%q}`+"\n", kind) }
 	says := func(want string) {
 		t.Helper()
 		if !r.Scan() || !strings.Contains(r.Text(), want) {
@@ -218,12 +218,12 @@ func TestWatchAnswersAndStaysReadOnly(t *testing.T) {
 }
 
 func TestWatchRefusesWhatItDoesNotKnow(t *testing.T) {
-	const ack = `{"protocol":"aether.ipc.v1","kind":"hello_ack","read_only":true}` + "\n"
+	const ack = `{"protocol":"borderline.ipc.v1","kind":"hello_ack","read_only":true}` + "\n"
 	for name, x := range map[string]struct{ answer, want string }{
-		"an old service":    {ack + `{"protocol":"aether.ipc.v1","kind":"error","error":"rejected kind"}`, `refused: "rejected kind"`},
+		"an old service":    {ack + `{"protocol":"borderline.ipc.v1","kind":"error","error":"rejected kind"}`, `refused: "rejected kind"`},
 		"not read-only":     {strings.Replace(ack, "true", "false", 1), "read_only=false"},
-		"another version":   {strings.Replace(ack, "v1", "v2", 1), `protocol="aether.ipc.v2"`},
-		"an unknown field":  {ack + `{"protocol":"aether.ipc.v1","kind":"queue_snapshot","approve":true}`, "unknown field"},
+		"another version":   {strings.Replace(ack, "v1", "v2", 1), `protocol="borderline.ipc.v2"`},
+		"an unknown field":  {ack + `{"protocol":"borderline.ipc.v1","kind":"queue_snapshot","approve":true}`, "unknown field"},
 		"no snapshot":       {ack + ack, "unknown field"},
 		"it hangs up early": {ack, "EOF"},
 	} {

@@ -6,7 +6,7 @@ var MAX_ITEMS = 64
 var MAX_TITLE_LEN = 48
 var MAX_SUMMARY_LEN = 120
 var MAX_TOOLTIP_LEN = 140
-var IPC_PROTOCOL = "aether.ipc.v1"
+var IPC_PROTOCOL = "borderline.ipc.v1"
 var IPC_MAX_FRAME_BYTES = 64 * 1024
 var IPC_MAX_SNAPSHOT_ITEMS = 64
 var VERBS = ["do", "make", "arrange"]
@@ -118,7 +118,8 @@ function firstActionableText(items) {
 // in front of an id, such as "app-session/pane".
 function sourceOf(id) {
   var app = /^([A-Za-z0-9]+)-[^\/]*\/[^\/]*$/.exec(String(id))
-  return app ? app[1] : "ipc.snapshot"
+  if (!app) return "ipc.snapshot"
+  return app[1] === "borderline" ? "Border-line" : app[1]
 }
 
 // The panel's banner above the cards, as a string key; "" for no banner.
@@ -178,14 +179,14 @@ var SNAPSHOT_ITEM_KEYS = {
   trusted_structured_approval: true
 }
 
-// Build a read-only newline-delimited aether.ipc.v1 client request frame.
+// Build a read-only newline-delimited borderline.ipc.v1 client request frame.
 // Returns null for any disallowed or action/consent kind.
 function buildClientFrame(kind) {
   if (kind !== "hello" && kind !== "get_snapshot" && kind !== "watch") return null
   return JSON.stringify({ protocol: IPC_PROTOCOL, kind: kind }) + "\n"
 }
 
-// Strictly parse one bounded newline-delimited aether.ipc.v1 server frame.
+// Strictly parse one bounded newline-delimited borderline.ipc.v1 server frame.
 // Rejects oversized frames, unknown fields, protocol mismatches, and any
 // forged action/consent kinds.
 function parseIpcFrame(rawLine) {

@@ -18,7 +18,7 @@ func TestServeWithoutAgentSourceListsNothing(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The plugin's strict parser rejects "items":null, so it must be [].
-	want := `{"protocol":"aether.ipc.v1","kind":"queue_snapshot","epoch":0,"stale":false,"items":[]}`
+	want := `{"protocol":"borderline.ipc.v1","kind":"queue_snapshot","epoch":0,"stale":false,"items":[]}`
 	if string(got) != want {
 		t.Fatalf("got  %s\nwant %s", got, want)
 	}

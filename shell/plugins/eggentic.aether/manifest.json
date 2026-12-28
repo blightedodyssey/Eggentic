@@ -1,17 +1,17 @@
 {
   "schemaVersion": 1,
   "id": "eggentic.aether",
-  "name": "AETHER Pilot",
+  "name": "Border-line",
   "version": "0.1.0",
   "author": "eggentic",
-  "description": "Isolated AETHER pilot bar indicator and Do / Make / Arrange review queue preview.",
+  "description": "Bar indicator and Do / Make / Arrange panel that show what the agents do.",
   "kinds": ["bar-widget"],
   "activation": "on-demand",
   "entryPoints": {
     "barWidget": "BarWidget.qml"
   },
   "barWidget": {
-    "displayName": "AETHER Pilot",
+    "displayName": "Border-line",
     "description": "Shows pending agent decisions and opens the isolated Do / Make / Arrange preview panel on demand.",
     "category": "AI",
     "allowMultiple": false,

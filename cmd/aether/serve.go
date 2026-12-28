@@ -17,7 +17,7 @@ import (
 
 func runServe(args []string) {
 	fs := flag.NewFlagSet("serve", flag.ExitOnError)
-	socketPath := fs.String("socket", "", "Unix socket path (default $XDG_RUNTIME_DIR/aether/aether.sock)")
+	socketPath := fs.String("socket", "", "Unix socket path (default $XDG_RUNTIME_DIR/borderline/borderline.sock)")
 	sourcesDir := fs.String("sources", "", "folder where agent apps put their read-only sockets; it is made private to you (default: sources, beside the socket)")
 	herdrSocket := fs.String("herdr-socket", "", "optional live Herdr Unix socket path for events.subscribe; the bar then gets changes only when its panel opens")
 	session := fs.String("session", "", "optional Herdr session name for live mode")

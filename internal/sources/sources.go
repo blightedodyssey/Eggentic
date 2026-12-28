@@ -1,5 +1,5 @@
 // Package sources collects the agents of every app that offers them. Such an
-// app puts a read-only socket that speaks aether.ipc.v1 into one private
+// app puts a read-only socket that speaks borderline.ipc.v1 into one private
 // folder, and takes it away when it closes. The service only listens: it finds
 // the sockets by itself, reads them, and never sends anything but the request
 // to be told of changes.

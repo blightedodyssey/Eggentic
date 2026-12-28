@@ -32,10 +32,10 @@ func card(id, agent, state string, approval bool) string {
 }
 
 func frame(cards ...string) string {
-	return fmt.Sprintf(`{"protocol":"aether.ipc.v1","kind":"queue_snapshot","epoch":1,"stale":false,"items":[%s]}`, strings.Join(cards, ","))
+	return fmt.Sprintf(`{"protocol":"borderline.ipc.v1","kind":"queue_snapshot","epoch":1,"stale":false,"items":[%s]}`, strings.Join(cards, ","))
 }
 
-const ack = `{"protocol":"aether.ipc.v1","kind":"hello_ack","read_only":true}`
+const ack = `{"protocol":"borderline.ipc.v1","kind":"hello_ack","read_only":true}`
 
 // open puts the socket of a window in its place once it answers. With an empty
 // first answer it is sick.
@@ -191,7 +191,7 @@ func TestConnectionBreaks(t *testing.T) {
 	v.shows("a/1 Claude working", "stale")
 	v.shows("a/1 Claude working")
 	// What makes no sense is not shown, and the last known state is stale.
-	a.say(`{"protocol":"aether.ipc.v1","kind":"approve"}`)
+	a.say(`{"protocol":"borderline.ipc.v1","kind":"approve"}`)
 	v.shows("a/1 Claude working", "stale")
 }
 

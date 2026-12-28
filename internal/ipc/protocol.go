@@ -16,7 +16,7 @@ import (
 const (
 	// ProtocolVersion is the pinned local IPC protocol version shared with the
 	// Quickshell plugin (shell/plugins/eggentic.aether/Model.js).
-	ProtocolVersion = "aether.ipc.v1"
+	ProtocolVersion = "borderline.ipc.v1"
 
 	// MaxFrameBytes bounds every inbound and outbound newline-delimited JSON frame.
 	MaxFrameBytes = 64 * 1024

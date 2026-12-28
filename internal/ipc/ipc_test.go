@@ -145,19 +145,19 @@ func TestServerRejectsConsentActionWrongProtocolAndOversizedFrame(t *testing.T) 
 	}
 
 	// 1. Forged consent/approve message over local socket is rejected.
-	ef1 := sendRaw(`{"protocol":"aether.ipc.v1","kind":"approve"}`)
+	ef1 := sendRaw(`{"protocol":"borderline.ipc.v1","kind":"approve"}`)
 	if ef1.Kind != KindError || !strings.Contains(ef1.Error, "read-only") {
 		t.Fatalf("expected read-only rejection for approve, got %+v", ef1)
 	}
 
 	// 2. Wrong protocol version rejected.
-	ef2 := sendRaw(`{"protocol":"aether.ipc.v999","kind":"hello"}`)
+	ef2 := sendRaw(`{"protocol":"borderline.ipc.v999","kind":"hello"}`)
 	if ef2.Kind != KindError || !strings.Contains(ef2.Error, "protocol") {
 		t.Fatalf("expected protocol mismatch error, got %+v", ef2)
 	}
 
 	// 3. Oversized frame (> 64 KiB) rejected.
-	oversized := `{"protocol":"aether.ipc.v1","kind":"` + strings.Repeat("a", MaxFrameBytes+10) + `"}`
+	oversized := `{"protocol":"borderline.ipc.v1","kind":"` + strings.Repeat("a", MaxFrameBytes+10) + `"}`
 	ef3 := sendRaw(oversized)
 	if ef3.Kind != KindError || !strings.Contains(ef3.Error, "64 KiB") {
 		t.Fatalf("expected oversized frame error, got %+v", ef3)

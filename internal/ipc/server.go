@@ -57,14 +57,14 @@ type Server struct {
 	rejectedPeers atomic.Int64
 }
 
-// DefaultSocketPath returns $XDG_RUNTIME_DIR/aether/aether.sock.
+// DefaultSocketPath returns $XDG_RUNTIME_DIR/borderline/borderline.sock.
 // It refuses to fall back to a shared directory like /tmp.
 func DefaultSocketPath() (string, error) {
 	rt := os.Getenv("XDG_RUNTIME_DIR")
 	if rt == "" {
 		return "", errors.New("XDG_RUNTIME_DIR is unset; refusing to place private socket in shared temp dir")
 	}
-	return filepath.Join(rt, "aether", "aether.sock"), nil
+	return filepath.Join(rt, "borderline", "borderline.sock"), nil
 }
 
 // NewServer prepares the private 0700 runtime directory, binds the 0600 Unix
@@ -277,7 +277,7 @@ func (s *Server) handleConn(conn *net.UnixConn) {
 	}
 }
 
-// QuerySnapshot connects to sockPath, completes the aether.ipc.v1 handshake,
+// QuerySnapshot connects to sockPath, completes the borderline.ipc.v1 handshake,
 // and fetches one bounded read-only QueueSnapshotFrame.
 func QuerySnapshot(ctx context.Context, sockPath string) (QueueSnapshotFrame, error) {
 	var d net.Dialer

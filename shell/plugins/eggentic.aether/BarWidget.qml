@@ -6,9 +6,9 @@ import qs.Commons as Commons
 import qs.Ui
 import "Model.js" as Model
 
-// Isolated AETHER pilot bar widget.
+// Isolated Border-line pilot bar widget.
 // - No polling loop, timer, or background process at idle. While the bar lives,
-//   one read-only aether.ipc.v1 Unix socket stays open, and the service sends
+//   one read-only borderline.ipc.v1 Unix socket stays open, and the service sends
 //   every change through it (never outside a live bar).
 // - A lost connection is tried again three times, then the widget waits for the
 //   person. Opening the panel and Refresh ask whether the service still answers.
@@ -42,7 +42,7 @@ BarWidget {
   readonly property bool opened: popupOpen
   readonly property string ipcSocketPath: {
     var rt = Quickshell.env("XDG_RUNTIME_DIR") || ""
-    return rt !== "" ? (rt + "/aether/aether.sock") : ""
+    return rt !== "" ? (rt + "/borderline/borderline.sock") : ""
   }
 
   function requestSnapshot() {
@@ -100,7 +100,7 @@ BarWidget {
   // until the bar lists this widget too, so a new monitor updates the others.
   onBarChanged: Qt.callLater(root.requestSnapshotEverywhere)
 
-  // Read-only aether.ipc.v1 client: hello -> hello_ack -> watch, and then a
+  // Read-only borderline.ipc.v1 client: hello -> hello_ack -> watch, and then a
   // queue_snapshot now and after every change.
   Socket {
     id: ipcSocket

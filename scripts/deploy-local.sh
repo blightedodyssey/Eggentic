@@ -47,7 +47,7 @@ fi
 mkdir -p "$UNIT_DIR"
 cat > "$UNIT_PATH" <<EOF
 [Unit]
-Description=Eggentic AETHER read-only local IPC coordinator
+Description=Border-line: tells the bar what the agents do (read-only)
 After=graphical-session.target
 
 [Service]
@@ -68,7 +68,7 @@ systemctl --user restart eggentic-aether.service
 
 # Wait briefly for socket creation, then run live smoke verification.
 for _ in $(seq 1 20); do
-  [[ -S "${XDG_RUNTIME_DIR:-}/aether/aether.sock" ]] && break
+  [[ -S "${XDG_RUNTIME_DIR:-}/borderline/borderline.sock" ]] && break
   sleep 0.1
 done
 
