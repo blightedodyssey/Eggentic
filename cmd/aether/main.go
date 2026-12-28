@@ -31,6 +31,8 @@ func main() {
 		runRestore(os.Args[2:])
 	case "preview":
 		runPreview(os.Args[2:])
+	case "serve":
+		runServe(os.Args[2:])
 	case "profile":
 		runProfile(os.Args[2:])
 	case "measure":
@@ -56,6 +58,8 @@ Usage:
                                                  Run 10-case Stage 2 restore matrix or dry-run/apply a layout snapshot
   aether preview [--file FILE] [--json | --markdown]
                                                  Run 16-case permission acceptance matrix or validate a JSON proposal
+  aether serve [--socket PATH] [--herdr-socket PATH --app-id ID]
+                                                 Manual-start read-only Unix-socket IPC server (aether.ipc.v1)
   aether profile backup  --profile DIR --backup DIR
   aether profile verify  --profile DIR --backup DIR
   aether profile restore --profile DIR --backup DIR
