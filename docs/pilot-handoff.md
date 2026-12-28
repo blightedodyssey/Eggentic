@@ -7,7 +7,7 @@
 ## Current state
 
 - **Branch:** `antigravity/pilot-p1` (branched from `master` at `3ffa64c`; synced to `origin/antigravity/pilot-p1`)
-- **Latest implementation commit:** Real state on the bar (branch `claude/honest-panel`), after guardrails, repo `AGENTS.md`, and local deploy/smoke scripts (`379baa7`, following `a6607cc` live QML IPC bridge and `0a62648` `Model.js` parser)
+- **Latest implementation commit:** Real cards from the agent app's windows (branch `claude/real-cards`), after real state on the bar (`9b693fd`), guardrails, repo `AGENTS.md`, and local deploy/smoke scripts (`379baa7`, following `a6607cc` live QML IPC bridge and `0a62648` `Model.js` parser)
 - **Completed & verified:**
   - Disposable profile backup, SHA-256 parity verification, and user-drift diff refusal (`internal/profile`, 2/2 tests + fresh Step 3 CLI rehearsal)
   - Single stdlib-only Go coordinator (`cmd/aether`, `internal/cmdexec`, `internal/queue`, `internal/live`, `internal/ipc`, `internal/workspace`, `internal/preview`, `internal/doctor`, `internal/playback`)
@@ -29,10 +29,16 @@
     - Authorized local host deployment completed & verified: `~/.local/bin/eggentic-aether` (leaves `/usr/bin/aether` untouched), `~/.config/omarchy/plugins/eggentic.aether` on the Omarchy bar (`shell.json.bak.eggentic` backed up with SHA-256 parity), and `eggentic-aether.service` user unit serving read-only `aether.ipc.v1` on `$XDG_RUNTIME_DIR/aether/aether.sock` (`700`/`600`, `SMOKE_LIVE_IPC_PASS`).
     - Branch `antigravity/pilot-p1` pushed to `origin/antigravity/pilot-p1` (`master` and root `HANDOFF.md` untouched).
   - Real state on the bar: no sample cards in the plugin or in `aether serve`, whose empty snapshot reads "No agents connected". Until an agent source is connected that is all it can say, whatever runs in other terminals. **Not deployed on the host yet:** the bar shows it only after `scripts/deploy-local.sh` has run there.
-    - The widget fetches when the bar starts, when the panel opens, and on Refresh, on all monitors at once. A failed fetch shows `AETHER · Offline` plus a panel banner and is tried again three times, and so is a stale answer. In between, the bar shows the last fetch.
+    - A service that can't be reached shows `AETHER · Offline` plus a panel banner. The widget tries three times to reach it again, then waits for the panel to open or for Refresh.
     - A second `aether serve` on the same socket exits instead of taking it over. The claim is an empty lock file, `aether.sock.lock`, next to the socket.
     - `scripts/deploy-local.sh` restarts `omarchy-shell`, which can otherwise keep running the plugin code it loaded first.
     - In `BarWidget.qml`, never disconnect the `Socket` inside `onError`: Quickshell `0.3.2` crashes the whole shell.
+  - Real cards (`internal/sources`, `internal/ipc/watch.go`): the bar shows the agents of every open window of the agent app that is built in `Hack.s-new`. **Not deployed on the host yet.** It needs that app's own side too, its package `internal/feed`.
+    - Each window puts a read-only `aether.ipc.v1` socket into `$XDG_RUNTIME_DIR/aether/sources/` once it answers, and takes it away before it hangs up. Any other app can do the same. The service finds the sockets with inotify, so there is no polling and nothing to configure. With `--herdr-socket` it reads Herdr instead.
+    - New request `watch`: a snapshot now and after every change, at most ten a second. `get_snapshot` still works. Everything else is refused as before.
+    - A window that closed or crashed takes its cards with it. One that is still there but can't be read makes the list stale.
+    - `trusted_structured_approval` counts only together with `blocked`. The card shows it. Nothing in the panel can answer it.
+    - The widget keeps one connection open while the bar lives. The panel scrolls, shows all cards, and names its `focusTarget`: without that, no key reached it on Omarchy `4.0`.
 - **Next scope:**
   1. **PR / merge when ready:** Open a PR from `antigravity/pilot-p1` -> `master` (never push directly to `master`).
   2. **Optional live Herdr event feed:** Point `eggentic-aether.service` at `--herdr-socket <path>` when running a live Herdr daemon instead of the default empty snapshot ("No agents connected"). First close three gaps. In `internal/live/events.go`, a status change is dropped when its pane can't be re-read, so the old state still counts as fresh, and an error reply to `events.subscribe` is ignored. In `cmd/aether/serve.go`, the service connects to Herdr once, so if Herdr starts later or its stream ends, the queue stays stale until the service restarts.
