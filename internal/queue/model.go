@@ -71,6 +71,7 @@ type CompositorWindow struct {
 	Title    string `json:"title"`
 	ClientID string `json:"client_id,omitempty"`
 	Workspace string `json:"workspace,omitempty"`
+	StableID string `json:"stable_id,omitempty"` // unlike WindowID never given to a later window; not every compositor has one
 }
 
 // HerdrClient represents one client attached to a Herdr session.
@@ -88,6 +89,9 @@ type HerdrPane struct {
 	Source                    string         `json:"source"`
 	TrustedStructuredApproval bool           `json:"trusted_structured_approval"`
 	Detached                  bool           `json:"detached"`
+	// Busy means that its window would refuse to go there now, because the
+	// person is typing in it or it has a question of its own open.
+	Busy                      bool           `json:"busy,omitempty"`
 	AttachedClients           []HerdrClient  `json:"attached_clients"`
 }
 
@@ -164,5 +168,6 @@ type FocusOutcome struct {
 type PriorFocus struct {
 	WindowID string `json:"window_id"`
 	AppID    string `json:"app_id,omitempty"`
+	StableID string `json:"stable_id,omitempty"`
 	Valid    bool   `json:"valid"`
 }

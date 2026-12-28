@@ -1,6 +1,7 @@
 package queue
 
 import (
+	"errors"
 	"fmt"
 	"sort"
 )
@@ -77,6 +78,12 @@ func (r *Reducer) Select(req SelectRequest) FocusOutcome {
 
 	// Re-read live pane from Herdr before mutating focus.
 	livePane, err := r.adapter.ReadPane(item.Target.PaneID)
+	if err != nil && !errors.Is(err, ErrNotFound) {
+		return FocusOutcome{
+			Decision: DecisionUnavailable,
+			Reason:   "the pane can't be read: " + err.Error(),
+		}
+	}
 	if err != nil {
 		r.rejectedStaleCount++
 		return FocusOutcome{
@@ -95,6 +102,17 @@ func (r *Reducer) Select(req SelectRequest) FocusOutcome {
 		return FocusOutcome{
 			Decision:      DecisionDetached,
 			Reason:        "session is detached: offer chooser or manual attach without relaunching",
+			PaneID:        livePane.Target.PaneID,
+			ProcessGen:    livePane.Target.ProcessGen,
+			ObservedState: item.State,
+			IsApproval:    item.TrustedStructuredApproval,
+		}
+	}
+
+	if livePane.Busy {
+		return FocusOutcome{
+			Decision:      DecisionUnavailable,
+			Reason:        "its window is busy: somebody types there, or it has a question open",
 			PaneID:        livePane.Target.PaneID,
 			ProcessGen:    livePane.Target.ProcessGen,
 			ObservedState: item.State,
@@ -145,7 +163,7 @@ func (r *Reducer) Select(req SelectRequest) FocusOutcome {
 
 	chosen := pairs[0]
 	prevWinID, _ := r.adapter.ActiveWindow()
-	prevAppID := windowAppID(windows, prevWinID)
+	prev, _ := findWindow(windows, prevWinID)
 
 	if err := r.adapter.FocusWindow(chosen.window.WindowID); err != nil {
 		return FocusOutcome{
@@ -154,10 +172,10 @@ func (r *Reducer) Select(req SelectRequest) FocusOutcome {
 		}
 	}
 	if err := r.adapter.FocusPane(chosen.client.ClientID, livePane.Target.PaneID); err != nil {
-		r.restorePreviousBestEffort(prevWinID)
+		r.restorePreviousBestEffort(prevWinID, chosen.window.WindowID)
 		return FocusOutcome{
 			Decision:      DecisionVerifyFailed,
-			Reason:        "herdr agent.focus failed: restored prior focus",
+			Reason:        "the agent in that window could not be shown",
 			PriorWindowID: prevWinID,
 		}
 	}
@@ -165,7 +183,7 @@ func (r *Reducer) Select(req SelectRequest) FocusOutcome {
 	gotWin, _ := r.adapter.ActiveWindow()
 	gotPane, _ := r.adapter.ActivePane()
 	if gotWin != chosen.window.WindowID || gotPane != livePane.Target.PaneID {
-		r.restorePreviousBestEffort(prevWinID)
+		r.restorePreviousBestEffort(prevWinID, chosen.window.WindowID)
 		return FocusOutcome{
 			Decision:      DecisionVerifyFailed,
 			Reason:        fmt.Sprintf("focus verification mismatch (got window=%q pane=%q)", gotWin, gotPane),
@@ -176,10 +194,13 @@ func (r *Reducer) Select(req SelectRequest) FocusOutcome {
 		}
 	}
 
-	if prevWinID != "" && prevWinID != chosen.window.WindowID {
+	if prevWinID == "" {
+		r.prior = PriorFocus{} // From an empty workspace. An older window is not the one that was left.
+	} else if prevWinID != chosen.window.WindowID {
 		r.prior = PriorFocus{
 			WindowID: prevWinID,
-			AppID:    prevAppID,
+			AppID:    prev.AppID,
+			StableID: prev.StableID,
 			Valid:    true,
 		}
 	}
@@ -215,7 +236,7 @@ func (r *Reducer) Back() FocusOutcome {
 			Reason:   "compositor window inventory unavailable",
 		}
 	}
-	if !hasWindow(windows, r.prior.WindowID) {
+	if w, ok := findWindow(windows, r.prior.WindowID); !ok || !r.prior.is(w) {
 		closedID := r.prior.WindowID
 		r.prior = PriorFocus{}
 		return FocusOutcome{
@@ -317,14 +338,22 @@ func (r *Reducer) findMatches(req SelectRequest) []ReviewItem {
 	return out
 }
 
-func (r *Reducer) restorePreviousBestEffort(prevWinID string) {
-	if prevWinID == "" {
+// restorePreviousBestEffort undoes a click that went wrong on the way. Whoever
+// has gone to a third window meanwhile stays there.
+func (r *Reducer) restorePreviousBestEffort(prevWinID, targetWinID string) {
+	if at, err := r.adapter.ActiveWindow(); prevWinID == "" || err != nil || at != targetWinID {
 		return
 	}
 	windows, err := r.adapter.ListWindows()
-	if err == nil && hasWindow(windows, prevWinID) {
+	if _, ok := findWindow(windows, prevWinID); err == nil && ok {
 		_ = r.adapter.FocusWindow(prevWinID)
 	}
+}
+
+// is reports whether this is still the window from before. The compositor may
+// give a new window the number of a closed one.
+func (p PriorFocus) is(w CompositorWindow) bool {
+	return p.AppID == w.AppID && p.StableID == w.StableID
 }
 
 func targetsMatch(expected, actual TargetIdentity) bool {
@@ -349,20 +378,11 @@ func targetsMatch(expected, actual TargetIdentity) bool {
 	return true
 }
 
-func hasWindow(windows []CompositorWindow, id string) bool {
+func findWindow(windows []CompositorWindow, id string) (CompositorWindow, bool) {
 	for _, w := range windows {
 		if w.WindowID == id {
-			return true
+			return w, true
 		}
 	}
-	return false
-}
-
-func windowAppID(windows []CompositorWindow, id string) string {
-	for _, w := range windows {
-		if w.WindowID == id {
-			return w.AppID
-		}
-	}
-	return ""
+	return CompositorWindow{}, false
 }
