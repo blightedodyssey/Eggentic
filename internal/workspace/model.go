@@ -265,6 +265,7 @@ type RestoreResult struct {
 	Applied       bool             `json:"applied"`
 	UndoAvailable bool             `json:"undo_available"`
 	Plan          RestorePlan      `json:"plan"`
+	Warnings      []string         `json:"warnings,omitempty"`
 	SideEffects   SideEffectCounts `json:"side_effects"`
 }
 

@@ -1,46 +1,22 @@
 package workspace
 
 import (
-	"bytes"
-	"context"
 	"encoding/json"
 	"fmt"
 	"math"
-	"os/exec"
-	"regexp"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/blightedodyssey/Eggentic/internal/cmdexec"
 )
 
-var hyprHexPattern = regexp.MustCompile(`^0x[0-9a-fA-F]+$`)
-
 // Runner abstracts external command execution for deterministic unit tests.
-type Runner interface {
-	Run(ctx context.Context, name string, args ...string) ([]byte, error)
-}
+type Runner = cmdexec.Runner
 
 // ExecRunner invokes local binaries directly without shell interpolation.
-type ExecRunner struct{}
-
-func (ExecRunner) Run(ctx context.Context, name string, args ...string) ([]byte, error) {
-	cmd := exec.CommandContext(ctx, name, args...)
-	var stdout, stderr bytes.Buffer
-	cmd.Stdout = &stdout
-	cmd.Stderr = &stderr
-	if err := cmd.Run(); err != nil {
-		msg := strings.TrimSpace(stderr.String())
-		if msg == "" {
-			msg = strings.TrimSpace(stdout.String())
-		}
-		if msg != "" {
-			return stdout.Bytes(), fmt.Errorf("%s %s: %w (%s)", name, strings.Join(args, " "), err, msg)
-		}
-		return stdout.Bytes(), fmt.Errorf("%s %s: %w", name, strings.Join(args, " "), err)
-	}
-	return stdout.Bytes(), nil
-}
+type ExecRunner = cmdexec.ExecRunner
 
 // LiveAdapter implements workspace.Adapter against Hyprland 0.57+ and Omarchy's
 // workspace mode helpers. It exposes zero methods to close windows or run apps.
@@ -85,7 +61,7 @@ type hyprClientWire struct {
 	} `json:"workspace"`
 }
 
-func (l *LiveAdapter) Monitors() ([]Monitor, error) {
+func (l *LiveAdapter) rawMonitors() ([]hyprMonitorWire, error) {
 	out, err := l.run("hyprctl", "monitors", "-j")
 	if err != nil {
 		return nil, err
@@ -93,6 +69,14 @@ func (l *LiveAdapter) Monitors() ([]Monitor, error) {
 	var raw []hyprMonitorWire
 	if err := json.Unmarshal(out, &raw); err != nil {
 		return nil, fmt.Errorf("parse hyprctl monitors: %w", err)
+	}
+	return raw, nil
+}
+
+func (l *LiveAdapter) Monitors() ([]Monitor, error) {
+	raw, err := l.rawMonitors()
+	if err != nil {
+		return nil, err
 	}
 	monitors := make([]Monitor, 0, len(raw))
 	for i, m := range raw {
@@ -128,10 +112,10 @@ func (l *LiveAdapter) Monitors() ([]Monitor, error) {
 }
 
 func (l *LiveAdapter) Windows() ([]OpenWindow, error) {
-	monitors, _ := l.Monitors()
-	monNameByIdx := make(map[int]string, len(monitors))
-	for i, m := range monitors {
-		monNameByIdx[i] = m.ID
+	rawMons, _ := l.rawMonitors()
+	monNameByID := make(map[int]string, len(rawMons))
+	for _, m := range rawMons {
+		monNameByID[m.ID] = m.Name
 	}
 
 	out, err := l.run("hyprctl", "clients", "-j")
@@ -152,7 +136,7 @@ func (l *LiveAdapter) Windows() ([]OpenWindow, error) {
 		if appID == "" {
 			appID = strings.TrimSpace(c.InitialClass)
 		}
-		monID := monNameByIdx[c.Monitor]
+		monID := monNameByID[c.Monitor]
 		if monID == "" {
 			monID = strconv.Itoa(c.Monitor)
 		}
@@ -198,18 +182,24 @@ func (l *LiveAdapter) SetWorkspaceMode(workspaceID int, mode Mode) error {
 	// Version-matched Omarchy 4.0 Lua workspace helper (identical to
 	// omarchy-hyprland-workspace-layout-toggle).
 	expr := fmt.Sprintf(`o.workspace_mode({ workspace = "%d", mode = "%s" })`, workspaceID, layout)
-	_, err := l.run("hyprctl", "eval", expr)
-	return err
+	if _, err := l.run("hyprctl", "eval", expr); err != nil {
+		return err
+	}
+	// Best-effort Omarchy shell bar/dock refresh (matches omarchy-hyprland-workspace-layout-toggle).
+	_, _ = l.run("omarchy-shell", "-q", "omarchy.workspaces", "refresh")
+	_, _ = l.run("omarchy-shell", "-q", "omarchy.dock", "refresh")
+	return nil
 }
 
 func (l *LiveAdapter) MoveWindowToWorkspace(windowID string, workspaceID int) error {
-	if !hyprHexPattern.MatchString(windowID) {
+	if !cmdexec.IsHyprAddress(windowID) {
 		return fmt.Errorf("invalid compositor window address %q", windowID)
 	}
 	if workspaceID < 1 {
 		return fmt.Errorf("invalid workspace id %d", workspaceID)
 	}
-	lua := fmt.Sprintf(`hl.dsp.window.move_to_workspace_silent({ workspace = "%d", window = "address:%s" })`, workspaceID, windowID)
+	// Verified Hyprland 0.57+ Lua dispatcher (used by Omarchy dock/monitor-workspaces).
+	lua := fmt.Sprintf(`hl.dsp.window.move({ workspace = "%d", follow = false, window = "address:%s" })`, workspaceID, windowID)
 	if _, err := l.run("hyprctl", "dispatch", lua); err == nil {
 		return nil
 	}
@@ -218,7 +208,7 @@ func (l *LiveAdapter) MoveWindowToWorkspace(windowID string, workspaceID int) er
 }
 
 func (l *LiveAdapter) PlaceFloating(windowID string, _ string, rect PixelRect) error {
-	if !hyprHexPattern.MatchString(windowID) {
+	if !cmdexec.IsHyprAddress(windowID) {
 		return fmt.Errorf("invalid compositor window address %q", windowID)
 	}
 	if rect.W < 1 || rect.H < 1 {
@@ -246,18 +236,29 @@ func (l *LiveAdapter) PlaceFloating(windowID string, _ string, rect PixelRect) e
 }
 
 func (l *LiveAdapter) SetTileRatio(windowID string, ratio float64) error {
-	if !hyprHexPattern.MatchString(windowID) {
+	if !cmdexec.IsHyprAddress(windowID) {
 		return fmt.Errorf("invalid compositor window address %q", windowID)
 	}
 	clamped := clampFloat(ratio, 0.15, 0.85)
-	// Best-effort split ratio; never fails the whole restore if compositor ignores it.
+	// Focus target window first so splitratio applies to windowID rather than an arbitrary active window.
+	focusLua := fmt.Sprintf(`hl.dsp.focus({ window = "address:%s" })`, windowID)
+	if _, err := l.run("hyprctl", "dispatch", focusLua); err != nil {
+		if _, legErr := l.run("hyprctl", "dispatch", "focuswindow", "address:"+windowID); legErr != nil {
+			return fmt.Errorf("focus window for tile ratio: %w", err)
+		}
+	}
+	// Hyprland 0.57+ Lua layout dispatcher with legacy splitratio fallback.
+	ratioLua := fmt.Sprintf(`hl.dsp.layout("splitratio exact %.2f")`, clamped)
+	if _, err := l.run("hyprctl", "dispatch", ratioLua); err == nil {
+		return nil
+	}
 	_, err := l.run("hyprctl", "dispatch", "splitratio", fmt.Sprintf("exact %.2f", clamped))
 	return err
 }
 
 func (l *LiveAdapter) SetScrollOrder(_ int, orderedWindowIDs []string) error {
 	for _, id := range orderedWindowIDs {
-		if !hyprHexPattern.MatchString(id) {
+		if !cmdexec.IsHyprAddress(id) {
 			return fmt.Errorf("invalid compositor window address %q", id)
 		}
 	}
@@ -273,7 +274,5 @@ func (l *LiveAdapter) SetScrollOrder(_ int, orderedWindowIDs []string) error {
 }
 
 func (l *LiveAdapter) run(name string, args ...string) ([]byte, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), l.timeout)
-	defer cancel()
-	return l.runner.Run(ctx, name, args...)
+	return cmdexec.RunWithTimeout(l.runner, l.timeout, name, args...)
 }

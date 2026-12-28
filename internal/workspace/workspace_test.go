@@ -69,6 +69,8 @@ func TestUndoSkipsClosedWindowWithoutReopening(t *testing.T) {
 type fakeWorkspaceRunner struct {
 	invocations []string
 	legacyHypr  bool
+	monitors    []hyprMonitorWire
+	clients     []hyprClientWire
 }
 
 func (f *fakeWorkspaceRunner) Run(_ context.Context, name string, args ...string) ([]byte, error) {
@@ -77,14 +79,22 @@ func (f *fakeWorkspaceRunner) Run(_ context.Context, name string, args ...string
 	switch name {
 	case "hyprctl":
 		if len(args) >= 2 && args[0] == "monitors" && args[1] == "-j" {
-			return json.Marshal([]hyprMonitorWire{
-				{ID: 0, Name: "eDP-1", X: 0, Y: 0, Width: 3840, Height: 2160, Scale: 2.0, Focused: true, Reserved: [4]int{0, 30, 0, 0}},
-			})
+			mons := f.monitors
+			if len(mons) == 0 {
+				mons = []hyprMonitorWire{
+					{ID: 0, Name: "eDP-1", X: 0, Y: 0, Width: 3840, Height: 2160, Scale: 2.0, Focused: true, Reserved: [4]int{0, 30, 0, 0}},
+				}
+			}
+			return json.Marshal(mons)
 		}
 		if len(args) >= 2 && args[0] == "clients" && args[1] == "-j" {
-			return json.Marshal([]hyprClientWire{
-				{Address: "0x55a001", Class: "aether-term", Floating: false, Monitor: 0, At: [2]int{0, 30}, Size: [2]int{960, 1050}, Workspace: struct{ ID int `json:"id"` }{ID: 1}},
-			})
+			clients := f.clients
+			if len(clients) == 0 {
+				clients = []hyprClientWire{
+					{Address: "0x55a001", Class: "aether-term", Floating: false, Monitor: 0, At: [2]int{0, 30}, Size: [2]int{960, 1050}, Workspace: struct{ ID int `json:"id"` }{ID: 1}},
+				}
+			}
+			return json.Marshal(clients)
 		}
 		if len(args) >= 2 && args[0] == "eval" {
 			return []byte("ok\n"), nil
@@ -97,6 +107,8 @@ func (f *fakeWorkspaceRunner) Run(_ context.Context, name string, args ...string
 		}
 	case "omarchy-hyprland-workspace-layout-current":
 		return []byte("dwindle\n"), nil
+	case "omarchy-shell":
+		return []byte("ok\n"), nil
 	}
 	return nil, fmt.Errorf("unexpected command: %s", cmd)
 }
@@ -140,5 +152,89 @@ func TestLiveAdapterReadAndLuaDispatch(t *testing.T) {
 	runner.legacyHypr = true
 	if err := ad.PlaceFloating("0x55a001", "eDP-1", PixelRect{X: 100, Y: 60, W: 800, H: 700}); err != nil {
 		t.Fatalf("expected legacy Hyprland fallback to succeed, got %v", err)
+	}
+	if err := ad.MoveWindowToWorkspace("0x55a001", 2); err != nil {
+		t.Fatalf("expected legacy MoveWindowToWorkspace fallback to succeed, got %v", err)
+	}
+	if err := ad.SetTileRatio("0x55a001", 0.6); err != nil {
+		t.Fatalf("expected legacy SetTileRatio fallback to succeed, got %v", err)
+	}
+}
+
+func TestLiveAdapterHypr057MoveAndTileRatioDispatch(t *testing.T) {
+	runner := &fakeWorkspaceRunner{}
+	ad := NewLiveAdapter(runner)
+
+	if err := ad.SetWorkspaceMode(3, ModeTiling); err != nil {
+		t.Fatalf("SetWorkspaceMode: %v", err)
+	}
+	if err := ad.MoveWindowToWorkspace("0x55a001", 3); err != nil {
+		t.Fatalf("MoveWindowToWorkspace: %v", err)
+	}
+	if err := ad.SetTileRatio("0x55a001", 0.42); err != nil {
+		t.Fatalf("SetTileRatio: %v", err)
+	}
+
+	joined := strings.Join(runner.invocations, "\n")
+	wantSubstrings := []string{
+		`hyprctl eval o.workspace_mode({ workspace = "3", mode = "dwindle" })`,
+		`omarchy-shell -q omarchy.workspaces refresh`,
+		`omarchy-shell -q omarchy.dock refresh`,
+		`hyprctl dispatch hl.dsp.window.move({ workspace = "3", follow = false, window = "address:0x55a001" })`,
+		`hyprctl dispatch hl.dsp.focus({ window = "address:0x55a001" })`,
+		`hyprctl dispatch hl.dsp.layout("splitratio exact 0.42")`,
+	}
+	for _, want := range wantSubstrings {
+		if !strings.Contains(joined, want) {
+			t.Errorf("expected invocation containing %q\ngot:\n%s", want, joined)
+		}
+	}
+}
+
+func TestLiveAdapterWindowsMapsNonContiguousMonitorIDs(t *testing.T) {
+	runner := &fakeWorkspaceRunner{
+		monitors: []hyprMonitorWire{
+			{ID: 0, Name: "eDP-1", Width: 3840, Height: 2160, Scale: 2.0, Focused: true},
+			{ID: 3, Name: "DP-2", X: 1920, Width: 2560, Height: 1440, Scale: 1.0},
+		},
+		clients: []hyprClientWire{
+			{Address: "0x55a010", Class: "aether-term", Monitor: 3, Workspace: struct{ ID int `json:"id"` }{ID: 2}},
+		},
+	}
+	ad := NewLiveAdapter(runner)
+	wins, err := ad.Windows()
+	if err != nil {
+		t.Fatalf("Windows: %v", err)
+	}
+	if len(wins) != 1 || wins[0].MonitorID != "DP-2" {
+		t.Fatalf("expected MonitorID=DP-2 for non-contiguous Hyprland monitor ID 3, got %+v", wins)
+	}
+}
+
+type failingTileRatioAdapter struct {
+	*FakeAdapter
+}
+
+func (f *failingTileRatioAdapter) SetTileRatio(string, float64) error {
+	return fmt.Errorf("compositor rejected splitratio")
+}
+
+func TestEngineApplyTreatsTileRatioErrorAsBestEffortWarning(t *testing.T) {
+	base := NewFakeAdapter()
+	base.WindowList = []OpenWindow{
+		{WindowID: "win-1", AppID: "aether-term", ProjectID: "proj-a", RoleID: "terminal", WorkspaceID: 1, MonitorID: "eDP-1"},
+	}
+	ad := &failingTileRatioAdapter{FakeAdapter: base}
+	snap := LayoutSnapshot{
+		SchemaVersion: 1, Name: "tile-warn", ProjectID: "proj-a", WorkspaceID: 1, Mode: ModeTiling,
+		Roles: []RoleSpec{{RoleID: "terminal", ProjectID: "proj-a", AppID: "aether-term", TileRatio: 0.4}},
+	}
+	eng := NewEngine(ad)
+	res, err := eng.Apply(snap, ApplyOptions{DryRun: false})
+	if err != nil {
+		t.Fatalf("expected tile ratio error to be best-effort non-fatal, got error: %v", err)
+	}
+	if !res.Applied || !res.UndoAvailable || len(res.Warnings) != 1 {
+		t.Fatalf("expected Applied=true UndoAvailable=true 1 warning, got %+v", res)
 	}
 }

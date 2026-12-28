@@ -10,18 +10,17 @@
 - **Latest implementation commit:** `2eed8b3` (*Add Stage 2 workspace continuity engine, 10-case restore matrix, and aether restore CLI*)
 - **Completed & verified:**
   - Disposable profile backup, SHA-256 parity verification, and user-drift diff refusal (`internal/profile`, 2/2 tests + fresh Step 3 CLI rehearsal)
-  - Single stdlib-only Go coordinator (`cmd/aether`, `internal/queue`, `internal/live`, `internal/workspace`, `internal/doctor`, `internal/playback`)
+  - Single stdlib-only Go coordinator (`cmd/aether`, `internal/cmdexec`, `internal/queue`, `internal/live`, `internal/workspace`, `internal/doctor`, `internal/playback`)
   - 20-case P1 focus matrix (`internal/pilot`: 20/20 PASS, `focus_safe=true`, `Launches: 0, Approvals: 0, Submits: 0`)
-  - Opt-in `--live` Hyprland + Herdr `FocusAdapter` (`internal/live`: `go test -race` 6/6 PASS) + live disposable P1 focus trial (`LIVE-01`..`LIVE-07` 7/7 PASS, `L:0 A:0 S:0`, prior window restored, detached refusal verified, zero touches to `~/.config/herdr`, `~/.config/omarchy`, or `~/.config/hypr`; caught & fixed Hyprland `0.57` Lua `hl.dsp.focus` dispatch syntax with legacy `focuswindow` fallback)
+  - Opt-in `--live` Hyprland + Herdr `FocusAdapter` (`internal/live`: `go test -race` 8/8 PASS) + live disposable P1 focus trial (`LIVE-01`..`LIVE-07` 7/7 PASS, `L:0 A:0 S:0`, prior window restored, detached refusal verified, zero touches to `~/.config/herdr`, `~/.config/omarchy`, or `~/.config/hypr`; caught & fixed Hyprland `0.57` Lua `hl.dsp.focus` dispatch syntax with legacy `focuswindow` fallback)
   - Stage 2 workspace continuity (`internal/workspace` + `aether restore`): dry-run planner, tiling/scrolling/freeform restore engine mapped onto Omarchy `4.0` `o.workspace_mode` + Hyprland `0.57` Lua `hl.dsp.window.*` dispatchers, monitor-unplug clamping to laptop primary, delayed-window deadline wait, single Undo, offline snapshot persistence, and 10-case acceptance matrix (`R2-01`..`R2-10` 10/10 PASS, `restore_safe=true`, `C:0 R:0 D:0`) + P1 20/20 regression pass
+  - Step 4 retrospective fixes (`F1`–`F5`): shared bounded-timeout runner + hex address validator (`internal/cmdexec`), verified Hyprland `0.57.2` Lua dispatchers (`hl.dsp.window.move({ workspace, follow = false, window })`, `hl.dsp.layout("splitratio exact ...")`, Omarchy shell bar/dock refresh, non-fatal best-effort tile-ratio warnings), non-contiguous Hyprland monitor ID mapping after hot-unplug, single-pane `ReadPane` process-info lookup (eliminating N+1 fan-out), and `TrialOptions.RotateShell` hook for real `LIVE-05` `shell_pid` rotation verification (`go test -race -count=1 ./...` 8/8 packages PASS)
   - Isolated Quickshell plugin preview (`shell/plugins/eggentic.aether`: `omarchy plugin validate` PASS, `node --test tests/plugin-model.test.mjs` 6/6 PASS, live Wayland `2x` HiDPI renders clean, live layer-shell `KeyboardPanel` + `PanelKeyCatcher` open/close verified with `0` plugin warnings)
   - Preview-only palette (`themes/eggentic-aether-preview/colors.toml`: 0 color/contrast issues via `omarchy agent look theme`; documented `1536x1024 < 1920x1080` wallpaper size note retained)
   - Read-only live Stage 0 host baseline: `aether doctor` verified `hyprland_compositor [ok]` (`1` HiDPI monitor at `2x` scale); confirmed all 5 candidate shortcuts (`Super+A`, `Super+L`, `Super+D`, `Right Alt`, `Super+Tab`) are already owned on the host; confirmed an existing personal `aether` theme is present (never overwrite); verified `omarchy-launch-tui --app-id` pass-through; confirmed default `herdr` daemon remained unstarted
   - Independent C1 / P2 playback interruption pilot (`internal/playback` + `aether measure`, microphone OFF): `go test -race` 5/5 PASS; live `aether measure --live --trials 20` on `output-1 (built-in-analog)` (`PipeWire`) recorded software stop min `1.04` / p50 `1.16` / p95 `1.44` / max `1.53 ms`, `0` sentence-2 plays, `0` post-mute replays across disconnect/reconnect/lock, crash-to-text-only PASS; acoustic silence latency honestly marked `UNVERIFIED` (keep text-only fallback)
-- **Next scope (awaiting user decision):**
-  1. Build `aether preview` (typed proposal & authorization contract — `docs/build-plan.md` §4 "Who can authorize an action?" + 5th of 6 coordinator commands) and/or local Unix-socket IPC (`$XDG_RUNTIME_DIR/aether/`) for the Quickshell plugin.
-  2. Run a live disposable Stage 2 workspace restore dry-run/apply/undo rehearsal on an unused Hyprland workspace (with explicit authorization).
-  3. Optionally measure external acoustic silence latency for P2 (and test Bluetooth/USB/HDMI outputs when connected) before lifting the text-only speech fallback.
+- **Next scope:**
+  1. **Step 5 follow-up upgrades (`U1`–`U5`):** Persisted single-Undo CLI (`aether restore --undo`), authorized live Stage 2 workspace trial, `aether preview` (6th of 6 coordinator commands), Herdr `events.subscribe` + `$XDG_RUNTIME_DIR/aether/` Unix-socket IPC, and branch push/PR hygiene.
 
 ## Exact next steps
 
@@ -34,6 +33,8 @@ git status -sb
 git log -3 --oneline
 git fetch origin
 go test -race -count=1 ./...
+go run ./cmd/aether restore
+go run ./cmd/aether replay
 go run ./cmd/aether measure
 node --test tests/plugin-model.test.mjs
 omarchy plugin validate shell/plugins/eggentic.aether
@@ -56,11 +57,37 @@ Authorized and recorded (redacted) in [docs/pilot-p1-results.md](pilot-p1-result
 - **Opt-in live `FocusAdapter` (`internal/live`):** Added Hyprland (`hyprctl`) + Herdr (`herdr --session`) `queue.FocusAdapter` behind `aether focus --live --app-id <id>`, with deterministic `--app-id` pairing (never window title alone), FNV-64a `ProcessGen` derived from `terminal_id` + `shell_pid`, zero launch/approve/submit code paths, and Hyprland `0.57` Lua `hl.dsp.focus` dispatch + legacy `focuswindow` fallback (`go test -race ./internal/live/...` 6/6 PASS).
 - **Live disposable P1 trial:** `LIVE-01`..`LIVE-07` all PASSED (`7/7`, `Launches: 0, Approvals: 0, Submits: 0`) against an isolated `XDG_CONFIG_HOME` Herdr `0.9.5` session and disposable `--app-id=eggentic.pilot.live` window on live Hyprland `0.57.2`.
 
-### Step 4 · Next decisions
+### Step 4 · Retrospective fixes (`F1`–`F5`) (Completed)
 
-1. **Optional P2 acoustic / multi-output follow-up:** If an external acoustic measurement path or Bluetooth/USB/HDMI output is attached, re-run `aether measure --live --trials 20` and record per-output acoustic silence latency before lifting the text-only speech fallback.
-2. **Re-estimate Stage 2:** Scope workspace continuity and any interactive bar-widget IPC using the verified live P1 results and Hyprland `0.57` Lua dispatcher constraints.
-3. **Branch review / PR:** Run a public release redaction check (`git diff master..HEAD`) and open a PR when ready; never push directly to `master`.
+All five fixes are implemented and verified (`go test -race -count=1 ./...` 8/8 packages PASS, Stage 2 `10/10` PASS, P1 `20/20` PASS):
+
+1. **`F1` · Hyprland `0.57` Lua dispatch & best-effort tile ratios (`internal/workspace/live.go`, `internal/workspace/engine.go`, `internal/workspace/model.go`):**
+   - Verified against `/usr/share/hypr/stubs/hl.meta.lua` and Omarchy `4.0`: replaced unverified `hl.dsp.window.move_to_workspace_silent` with `hl.dsp.window.move({ workspace = "<id>", follow = false, window = "address:<addr>" })` (+ legacy `movetoworkspacesilent` fallback).
+   - `SetTileRatio` now focuses `windowID` first (`hl.dsp.focus` + `focuswindow` fallback), dispatches `hl.dsp.layout("splitratio exact <r>")` (+ legacy `splitratio` fallback), and `Engine.Apply` records tile-ratio errors as non-fatal `RestoreResult.Warnings`.
+   - `SetWorkspaceMode` now issues best-effort `omarchy-shell -q omarchy.workspaces refresh` and `omarchy-shell -q omarchy.dock refresh` matching `omarchy-hyprland-workspace-layout-toggle`.
+2. **`F2` · Monitor ID mapping after hot-unplug (`internal/workspace/live.go`):**
+   - `LiveAdapter.Windows()` now keys monitor names by Hyprland's integer `hyprMonitorWire.ID` rather than slice index, verified with non-contiguous ID unit test (`TestLiveAdapterWindowsMapsNonContiguousMonitorIDs`).
+3. **`F3` · Single-pane `ReadPane` process-info lookup (`internal/live/adapter.go`):**
+   - `Adapter.ReadPane(paneID)` now queries `herdr pane process-info` only for `paneID` instead of fanning out across every pane (`TestReadPaneQueriesOnlyTargetProcessInfo`).
+4. **`F4` · Shared bounded-timeout command runner (`internal/cmdexec/cmdexec.go`):**
+   - Extracted stdlib-only `cmdexec.Runner`, `cmdexec.ExecRunner`, `cmdexec.RunWithTimeout`, and `cmdexec.IsHyprAddress`, wiring `internal/doctor`, `internal/live`, and `internal/workspace` onto it (`TestRunWithTimeoutSetsDeadline`, `TestRunWithRunnerUsesBoundedTimeouts`).
+5. **`F5` · Real `LIVE-05` `ProcessGen` rotation hook (`internal/live/trial.go`):**
+   - Added optional `TrialOptions.RotateShell func(paneID string) error` (kept outside `Adapter` so `Adapter` retains zero launch/submit code paths). When provided, `LIVE-05` rotates the target pane's shell, asserts `ProcessGen` changed in `snap2`, and replays the unmodified `stalePin` (`TestRunTrialLiveShellPIDRotation`).
+
+### Step 5 · Follow-up upgrades after fixes (`U1`–`U5`)
+
+After `F1`–`F5` pass `go test -race -count=1 ./...` and P1/Stage 2 regression gates:
+
+1. **`U1` · Persisted single-Undo across CLI invocations (`aether restore --undo`):**
+   - Persist `Engine`'s single Undo record atomically to `$XDG_STATE_HOME/aether/last-undo.json` and expose `aether restore --undo [--live]` with one-shot consumption and closed-window safety tests (never reopens closed windows or closes unexpected apps).
+2. **`U2` · Authorized live disposable Stage 2 workspace restore trial:**
+   - Only after `F1`, `F2`, and explicit user authorization: rehearse `aether restore --plan <disposable-snapshot.json> --live` (dry-run -> `--apply` -> verify -> `--undo` -> verify prior state) on an empty unused Hyprland workspace, and record redacted results in [docs/pilot-p1-results.md](pilot-p1-results.md).
+3. **`U3` · Build `aether preview` (6th of 6 coordinator commands — Authorization Contract):**
+   - Implement `internal/preview` + `aether preview` for typed proposals and one-shot consent tokens bound to target, revision, active unlocked session, and short expiry (`docs/build-plan.md` §4 "Who can authorize an action?"), plus permission acceptance tests (`docs/build-plan.md` §9: replay, expiry, swapped target/source, locked session, hostile content).
+4. **`U4` · Herdr `events.subscribe` stream + local Unix socket IPC (`$XDG_RUNTIME_DIR/aether/`):**
+   - Add manual-start coordinator event subscription (inventory -> `events.subscribe` -> reconcile) and bounded-frame per-user Unix-socket IPC with peer credentials so `shell/plugins/eggentic.aether` can consume sanitized live read-only queue state (never treating a local socket message as human consent).
+5. **`U5` · Branch push, P2 optional follow-up, and PR hygiene:**
+   - Push `antigravity/pilot-p1` to `origin/antigravity/pilot-p1` once authorized (currently `[ahead 4]` locally before fixes); optionally run P2 external acoustic / multi-output (Bluetooth/USB/HDMI) checks before lifting the text-only speech fallback; run public release redaction audit (`git diff master..HEAD`) before opening a PR (never push directly to `master`).
 
 ## Boundaries & invariants to preserve
 

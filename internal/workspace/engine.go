@@ -126,30 +126,32 @@ func (e *Engine) Apply(snap LayoutSnapshot, opts ApplyOptions) (RestoreResult, e
 		return RestoreResult{Plan: plan}, fmt.Errorf("set workspace mode: %w", err)
 	}
 
+	var warnings []string
 	for _, act := range plan.Actions {
 		switch act.Kind {
 		case ActionReuse:
 			if act.WindowID != "" {
 				if err := e.adapter.MoveWindowToWorkspace(act.WindowID, snap.WorkspaceID); err != nil {
-					return RestoreResult{Plan: plan}, fmt.Errorf("move window %s: %w", act.WindowID, err)
+					return RestoreResult{Plan: plan, Warnings: warnings}, fmt.Errorf("move window %s: %w", act.WindowID, err)
 				}
 			}
 		case ActionPlaceFloat:
 			if act.WindowID != "" && act.TargetRect != nil {
 				if err := e.adapter.PlaceFloating(act.WindowID, act.MonitorID, *act.TargetRect); err != nil {
-					return RestoreResult{Plan: plan}, fmt.Errorf("place floating %s: %w", act.WindowID, err)
+					return RestoreResult{Plan: plan, Warnings: warnings}, fmt.Errorf("place floating %s: %w", act.WindowID, err)
 				}
 			}
 		case ActionResizeTile:
 			if act.WindowID != "" && act.TileRatio > 0 {
 				if err := e.adapter.SetTileRatio(act.WindowID, act.TileRatio); err != nil {
-					return RestoreResult{Plan: plan}, fmt.Errorf("set tile ratio %s: %w", act.WindowID, err)
+					// Tiling split ratios are best-effort; record warning instead of failing restore.
+					warnings = append(warnings, fmt.Sprintf("best-effort tile ratio skipped for %s: %v", act.WindowID, err))
 				}
 			}
 		case ActionOrderScroll:
 			if len(act.ScrollOrder) > 0 {
 				if err := e.adapter.SetScrollOrder(snap.WorkspaceID, act.ScrollOrder); err != nil {
-					return RestoreResult{Plan: plan}, fmt.Errorf("set scroll order: %w", err)
+					return RestoreResult{Plan: plan, Warnings: warnings}, fmt.Errorf("set scroll order: %w", err)
 				}
 			}
 		}
@@ -163,6 +165,7 @@ func (e *Engine) Apply(snap LayoutSnapshot, opts ApplyOptions) (RestoreResult, e
 		Applied:       true,
 		UndoAvailable: true,
 		Plan:          plan,
+		Warnings:      warnings,
 		SideEffects:   SideEffectCounts{},
 	}, nil
 }

@@ -2,54 +2,32 @@ package live
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"hash/fnv"
-	"os/exec"
 	"regexp"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/blightedodyssey/Eggentic/internal/cmdexec"
 	"github.com/blightedodyssey/Eggentic/internal/queue"
 )
 
-const defaultCommandTimeout = 5 * time.Second
+const defaultCommandTimeout = cmdexec.DefaultTimeout
 
 var (
-	hyprAddrPattern = regexp.MustCompile(`^0x[0-9a-fA-F]+$`)
-	paneIDPattern   = regexp.MustCompile(`^w[0-9]+:p[0-9]+$`)
-	sessionPattern  = regexp.MustCompile(`^[A-Za-z0-9._-]{1,64}$`)
+	paneIDPattern  = regexp.MustCompile(`^w[0-9]+:p[0-9]+$`)
+	sessionPattern = regexp.MustCompile(`^[A-Za-z0-9._-]{1,64}$`)
 )
 
 // Runner abstracts external command execution for deterministic unit tests.
-type Runner interface {
-	Run(ctx context.Context, name string, args ...string) ([]byte, error)
-}
+type Runner = cmdexec.Runner
 
 // ExecRunner executes real local binaries with no shell interpolation.
-type ExecRunner struct{}
-
-func (ExecRunner) Run(ctx context.Context, name string, args ...string) ([]byte, error) {
-	cmd := exec.CommandContext(ctx, name, args...)
-	var stdout, stderr bytes.Buffer
-	cmd.Stdout = &stdout
-	cmd.Stderr = &stderr
-	if err := cmd.Run(); err != nil {
-		msg := strings.TrimSpace(stderr.String())
-		if msg == "" {
-			msg = strings.TrimSpace(stdout.String())
-		}
-		if msg != "" {
-			return stdout.Bytes(), fmt.Errorf("%s %s: %w (%s)", name, strings.Join(args, " "), err, msg)
-		}
-		return stdout.Bytes(), fmt.Errorf("%s %s: %w", name, strings.Join(args, " "), err)
-	}
-	return stdout.Bytes(), nil
-}
+type ExecRunner = cmdexec.ExecRunner
 
 // Config configures the opt-in live Hyprland + Herdr FocusAdapter.
 type Config struct {
@@ -161,7 +139,7 @@ func (a *Adapter) ActiveWindow() (string, error) {
 
 func (a *Adapter) FocusWindow(windowID string) error {
 	windowID = strings.TrimSpace(windowID)
-	if !hyprAddrPattern.MatchString(windowID) {
+	if !cmdexec.IsHyprAddress(windowID) {
 		return fmt.Errorf("refusing invalid compositor window address %q", windowID)
 	}
 	// Hyprland 0.57+ uses Lua dispatchers (`hl.dsp.focus`); fall back to legacy
@@ -271,69 +249,16 @@ func (a *Adapter) Snapshot(epoch uint64) (queue.Snapshot, error) {
 		return queue.Snapshot{}, err
 	}
 	attached := matchAttachedClients(windows, a.cfg.AppID)
-
-	wsLabels := make(map[string]string, len(wireSnap.Workspaces))
-	for _, ws := range wireSnap.Workspaces {
-		label := strings.TrimSpace(ws.Label)
-		if label == "" {
-			label = ws.WorkspaceID
-		}
-		wsLabels[ws.WorkspaceID] = label
-	}
+	wsLabels := indexWorkspaceLabels(wireSnap.Workspaces)
 	agentByPane := make(map[string]herdrAgentWire, len(wireSnap.Agents))
 	for _, ag := range wireSnap.Agents {
 		agentByPane[ag.PaneID] = ag
 	}
-
-	sessionID := a.cfg.Session
-	if sessionID == "" {
-		sessionID = "default"
-	}
+	sessionID := a.sessionName()
 
 	panes := make([]queue.HerdrPane, 0, len(wireSnap.Panes))
 	for _, p := range wireSnap.Panes {
-		ag, hasAgent := agentByPane[p.PaneID]
-		statusStr := p.AgentStatus
-		if hasAgent && ag.AgentStatus != "" {
-			statusStr = ag.AgentStatus
-		}
-		agentName := firstNonEmpty(ag.Name, ag.DisplayAgent, ag.Agent, p.DisplayAgent, p.Agent, p.Label, p.PaneID)
-		projectID := firstNonEmpty(wsLabels[p.WorkspaceID], p.WorkspaceID)
-		shellPID := a.readShellPID(p.PaneID)
-		procGen := deriveProcessGen(p.TerminalID, shellPID)
-
-		eventRev := p.Revision
-		if hasAgent && ag.StateChangeSeq > eventRev {
-			eventRev = ag.StateChangeSeq
-		}
-		if eventRev == 0 {
-			eventRev = 1
-		}
-
-		state := mapAgentState(statusStr)
-		summary := fmt.Sprintf("Observed %s state in %s (%s)", state, projectID, p.PaneID)
-		if state == queue.StateBlocked {
-			summary = fmt.Sprintf("Observed blocked state (not approval) in %s (%s)", projectID, p.PaneID)
-		}
-
-		panes = append(panes, queue.HerdrPane{
-			Target: queue.TargetIdentity{
-				MachineID:  a.cfg.MachineID,
-				ProjectID:  projectID,
-				SessionID:  sessionID,
-				PaneID:     p.PaneID,
-				ProcessGen: procGen,
-				EventRev:   eventRev,
-				AgentName:  agentName,
-				AppID:      a.cfg.AppID,
-			},
-			State:                     state,
-			Summary:                   summary,
-			Source:                    "herdr.api.snapshot",
-			TrustedStructuredApproval: false, // blocked never implies approval
-			Detached:                  len(attached) == 0,
-			AttachedClients:           cloneClients(attached),
-		})
+		panes = append(panes, a.buildHerdrPane(p, wsLabels, agentByPane, attached, sessionID))
 	}
 
 	return queue.Snapshot{
@@ -342,17 +267,95 @@ func (a *Adapter) Snapshot(epoch uint64) (queue.Snapshot, error) {
 	}, nil
 }
 
+// ReadPane reads a single target pane and queries `herdr pane process-info`
+// only for paneID rather than fanning out across every pane in the session.
 func (a *Adapter) ReadPane(paneID string) (queue.HerdrPane, error) {
-	snap, err := a.Snapshot(1)
+	wireSnap, err := a.fetchHerdrSnapshot()
 	if err != nil {
 		return queue.HerdrPane{}, err
 	}
-	for _, p := range snap.Panes {
-		if p.Target.PaneID == paneID {
-			return p, nil
+	var target *herdrPaneWire
+	for i := range wireSnap.Panes {
+		if wireSnap.Panes[i].PaneID == paneID {
+			target = &wireSnap.Panes[i]
+			break
 		}
 	}
-	return queue.HerdrPane{}, queue.ErrNotFound
+	if target == nil {
+		return queue.HerdrPane{}, queue.ErrNotFound
+	}
+	windows, err := a.ListWindows()
+	if err != nil {
+		return queue.HerdrPane{}, err
+	}
+	agentByPane := make(map[string]herdrAgentWire, 1)
+	for _, ag := range wireSnap.Agents {
+		if ag.PaneID == paneID {
+			agentByPane[ag.PaneID] = ag
+			break
+		}
+	}
+	return a.buildHerdrPane(*target, indexWorkspaceLabels(wireSnap.Workspaces), agentByPane, matchAttachedClients(windows, a.cfg.AppID), a.sessionName()), nil
+}
+
+func (a *Adapter) sessionName() string {
+	if a.cfg.Session != "" {
+		return a.cfg.Session
+	}
+	return "default"
+}
+
+func indexWorkspaceLabels(workspaces []herdrWorkspace) map[string]string {
+	labels := make(map[string]string, len(workspaces))
+	for _, ws := range workspaces {
+		labels[ws.WorkspaceID] = firstNonEmpty(ws.Label, ws.WorkspaceID)
+	}
+	return labels
+}
+
+func (a *Adapter) buildHerdrPane(p herdrPaneWire, wsLabels map[string]string, agentByPane map[string]herdrAgentWire, attached []queue.HerdrClient, sessionID string) queue.HerdrPane {
+	ag, hasAgent := agentByPane[p.PaneID]
+	statusStr := p.AgentStatus
+	if hasAgent && ag.AgentStatus != "" {
+		statusStr = ag.AgentStatus
+	}
+	agentName := firstNonEmpty(ag.Name, ag.DisplayAgent, ag.Agent, p.DisplayAgent, p.Agent, p.Label, p.PaneID)
+	projectID := firstNonEmpty(wsLabels[p.WorkspaceID], p.WorkspaceID)
+	shellPID := a.readShellPID(p.PaneID)
+	procGen := deriveProcessGen(p.TerminalID, shellPID)
+
+	eventRev := p.Revision
+	if hasAgent && ag.StateChangeSeq > eventRev {
+		eventRev = ag.StateChangeSeq
+	}
+	if eventRev == 0 {
+		eventRev = 1
+	}
+
+	state := mapAgentState(statusStr)
+	summary := fmt.Sprintf("Observed %s state in %s (%s)", state, projectID, p.PaneID)
+	if state == queue.StateBlocked {
+		summary = fmt.Sprintf("Observed blocked state (not approval) in %s (%s)", projectID, p.PaneID)
+	}
+
+	return queue.HerdrPane{
+		Target: queue.TargetIdentity{
+			MachineID:  a.cfg.MachineID,
+			ProjectID:  projectID,
+			SessionID:  sessionID,
+			PaneID:     p.PaneID,
+			ProcessGen: procGen,
+			EventRev:   eventRev,
+			AgentName:  agentName,
+			AppID:      a.cfg.AppID,
+		},
+		State:                     state,
+		Summary:                   summary,
+		Source:                    "herdr.api.snapshot",
+		TrustedStructuredApproval: false, // blocked never implies approval
+		Detached:                  len(attached) == 0,
+		AttachedClients:           cloneClients(attached),
+	}
 }
 
 func (a *Adapter) ActivePane() (string, error) {
@@ -427,9 +430,7 @@ func (a *Adapter) runHerdr(subArgs ...string) ([]byte, error) {
 }
 
 func (a *Adapter) run(name string, args ...string) ([]byte, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), a.cfg.Timeout)
-	defer cancel()
-	return a.cfg.Runner.Run(ctx, name, args...)
+	return cmdexec.RunWithTimeout(a.cfg.Runner, a.cfg.Timeout, name, args...)
 }
 
 func matchAttachedClients(windows []queue.CompositorWindow, appID string) []queue.HerdrClient {

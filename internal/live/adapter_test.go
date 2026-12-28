@@ -356,3 +356,93 @@ func TestLegacyHyprlandFallback(t *testing.T) {
 		t.Fatalf("expected activeWindow=0x55a10002, got %q", runner.activeWindow)
 	}
 }
+
+func TestReadPaneQueriesOnlyTargetProcessInfo(t *testing.T) {
+	runner := newFakeEnvRunner()
+	adapter, err := NewAdapter(Config{
+		Session: "pilot-live",
+		AppID:   "eggentic.pilot.live",
+		Runner:  runner,
+	})
+	if err != nil {
+		t.Fatalf("NewAdapter: %v", err)
+	}
+
+	pane, err := adapter.ReadPane("w1:p1")
+	if err != nil {
+		t.Fatalf("ReadPane: %v", err)
+	}
+	if pane.Target.PaneID != "w1:p1" || pane.Target.ProcessGen == 0 {
+		t.Fatalf("unexpected pane returned: %+v", pane)
+	}
+
+	procCalls := 0
+	for _, cmd := range runner.invocations {
+		if strings.Contains(cmd, "pane process-info") {
+			procCalls++
+			if !strings.Contains(cmd, "--pane w1:p1") {
+				t.Fatalf("ReadPane fanned out process-info to non-target pane: %q", cmd)
+			}
+		}
+	}
+	if procCalls != 1 {
+		t.Fatalf("expected exactly 1 pane process-info invocation, got %d (%v)", procCalls, runner.invocations)
+	}
+
+	if _, err := adapter.ReadPane("w1:p999"); err != queue.ErrNotFound {
+		t.Fatalf("expected ErrNotFound for missing pane, got %v", err)
+	}
+}
+
+func TestRunTrialLiveShellPIDRotation(t *testing.T) {
+	runner := newFakeEnvRunner()
+	adapter, err := NewAdapter(Config{
+		Session: "pilot-live",
+		AppID:   "eggentic.pilot.live",
+		Runner:  runner,
+	})
+	if err != nil {
+		t.Fatalf("NewAdapter: %v", err)
+	}
+
+	// Real rotation: RotateShell updates the pane's shell_pid before reconnect snapshot.
+	rep, err := RunTrial(adapter, TrialOptions{
+		Session: "pilot-live",
+		AppID:   "eggentic.pilot.live",
+		RotateShell: func(paneID string) error {
+			runner.shellPIDs[paneID] = 8888
+			return nil
+		},
+	})
+	if err != nil {
+		t.Fatalf("RunTrial with RotateShell: %v", err)
+	}
+	if !rep.FocusSafe || rep.Passed != rep.Total {
+		t.Fatalf("expected all cases to pass with real shell_pid rotation, got %d/%d safe=%v: %+v", rep.Passed, rep.Total, rep.FocusSafe, rep.Cases)
+	}
+	if !strings.Contains(rep.Cases[4].Name, "live shell_pid rotation") {
+		t.Fatalf("expected LIVE-05 name to reflect live rotation, got %q", rep.Cases[4].Name)
+	}
+
+	// No-op RotateShell must fail LIVE-05 honestly instead of faking ProcessGen rotation.
+	runner2 := newFakeEnvRunner()
+	adapter2, err := NewAdapter(Config{
+		Session: "pilot-live",
+		AppID:   "eggentic.pilot.live",
+		Runner:  runner2,
+	})
+	if err != nil {
+		t.Fatalf("NewAdapter: %v", err)
+	}
+	rep2, err := RunTrial(adapter2, TrialOptions{
+		Session:     "pilot-live",
+		AppID:       "eggentic.pilot.live",
+		RotateShell: func(string) error { return nil },
+	})
+	if err != nil {
+		t.Fatalf("RunTrial no-op RotateShell: %v", err)
+	}
+	if rep2.Cases[4].Pass || rep2.FocusSafe {
+		t.Fatalf("expected LIVE-05 to fail when RotateShell did not rotate shell_pid, got %+v", rep2.Cases[4])
+	}
+}

@@ -9,12 +9,16 @@ import (
 )
 
 // TrialOptions selects the target pane inside a live disposable Herdr session.
+// RotateShell is an optional external harness hook (kept outside Adapter so
+// Adapter retains zero launch/submit code paths) that rotates the target pane's
+// shell_pid before LIVE-05 reconnect verification.
 type TrialOptions struct {
-	Session   string
-	AppID     string
-	ProjectID string
-	AgentName string
-	PaneID    string
+	Session     string
+	AppID       string
+	ProjectID   string
+	AgentName   string
+	PaneID      string
+	RotateShell func(paneID string) error
 }
 
 // TrialCase records one expected-vs-observed live P1 verification check.
@@ -140,6 +144,11 @@ func RunTrial(adapter *Adapter, opts TrialOptions) (TrialReport, error) {
 	})
 
 	// 5. Reconnect refresh + stale ProcessGen/EventRev pin replay is rejected.
+	if opts.RotateShell != nil {
+		if err := opts.RotateShell(targetPane.Target.PaneID); err != nil {
+			return TrialReport{}, fmt.Errorf("rotate target pane shell for LIVE-05: %w", err)
+		}
+	}
 	snap2, err := adapter.Snapshot(2)
 	if err != nil {
 		return TrialReport{}, fmt.Errorf("reconnect snapshot failed: %w", err)
@@ -147,19 +156,32 @@ func RunTrial(adapter *Adapter, opts TrialOptions) (TrialReport, error) {
 	if err := r.ApplySnapshot(snap2); err != nil {
 		return TrialReport{}, fmt.Errorf("apply reconnect snapshot: %w", err)
 	}
-	mutatedPin := stalePin
-	mutatedPin.ProcessGen = stalePin.ProcessGen + 1
+	replayPin := stalePin
+	live05Name := "Stale ProcessGen replay rejected after reconnect (synthetic pin)"
+	live05Rotated := true
+	if opts.RotateShell != nil {
+		live05Name = "Stale ProcessGen replay rejected after live shell_pid rotation"
+		live05Rotated = false
+		for _, p := range snap2.Panes {
+			if p.Target.PaneID == targetPane.Target.PaneID && p.Target.ProcessGen != stalePin.ProcessGen {
+				live05Rotated = true
+				break
+			}
+		}
+	} else {
+		replayPin.ProcessGen = stalePin.ProcessGen + 1
+	}
 	staleReplay := r.Select(queue.SelectRequest{
 		Deliberate: true,
 		ItemID:     itemID,
-		Expected:   &mutatedPin,
+		Expected:   &replayPin,
 	})
 	cases = append(cases, TrialCase{
 		ID:       "LIVE-05",
-		Name:     "Stale ProcessGen replay rejected after reconnect",
+		Name:     live05Name,
 		Expected: "stale (focus-unchanged)",
 		Observed: staleReplay,
-		Pass:     staleReplay.Decision == queue.DecisionStale && !staleReplay.FocusChanged,
+		Pass:     live05Rotated && staleReplay.Decision == queue.DecisionStale && !staleReplay.FocusChanged,
 	})
 
 	// 6. Forged launch/approve/submit requests are rejected with zero side effects.

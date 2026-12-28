@@ -7,6 +7,8 @@ import (
 	"os/exec"
 	"runtime"
 	"strings"
+
+	"github.com/blightedodyssey/Eggentic/internal/cmdexec"
 )
 
 // Check records one read-only capability observation without leaking private paths.
@@ -32,6 +34,14 @@ func Run() Report {
 // RunWithSession probes local capabilities and optionally checks the read-only
 // server status of a named Herdr session without starting any daemon.
 func RunWithSession(session string) Report {
+	return RunWithRunner(session, cmdexec.ExecRunner{})
+}
+
+// RunWithRunner probes local capabilities using runner with bounded timeouts.
+func RunWithRunner(session string, runner cmdexec.Runner) Report {
+	if runner == nil {
+		runner = cmdexec.ExecRunner{}
+	}
 	rep := Report{
 		CoordinatorVersion: "0.1.0-pilot",
 		GoRuntime:          runtime.Version(),
@@ -39,9 +49,9 @@ func RunWithSession(session string) Report {
 	}
 	rep.Checks = append(rep.Checks,
 		checkOmarchy(),
-		checkHerdr(),
-		checkHerdrSession(session),
-		checkHyprland(),
+		checkHerdr(runner),
+		checkHerdrSession(runner, session),
+		checkHyprland(runner),
 		checkPluginValidator(),
 	)
 	return rep
@@ -55,13 +65,13 @@ func checkOmarchy() Check {
 	return Check{Name: "omarchy_shell", Status: "ok", Details: "installed version " + strings.TrimSpace(string(raw))}
 }
 
-func checkHerdr() Check {
-	verOut, err := exec.Command("herdr", "--version").CombinedOutput()
+func checkHerdr(runner cmdexec.Runner) Check {
+	verOut, err := cmdexec.RunWithTimeout(runner, cmdexec.DefaultTimeout, "herdr", "--version")
 	if err != nil {
 		return Check{Name: "herdr_schema", Status: "unavailable", Details: "herdr binary not found"}
 	}
 	ver := strings.TrimSpace(string(verOut))
-	schemaOut, err := exec.Command("herdr", "api", "schema", "--json").Output()
+	schemaOut, err := cmdexec.RunWithTimeout(runner, cmdexec.DefaultTimeout, "herdr", "api", "schema", "--json")
 	if err != nil {
 		return Check{Name: "herdr_schema", Status: "unverified", Details: ver + " (bundled schema command failed)"}
 	}
@@ -78,7 +88,7 @@ func checkHerdr() Check {
 	return Check{Name: "herdr_schema", Status: "ok", Details: ver + "; verified required contract symbols in bundled schema"}
 }
 
-func checkHerdrSession(session string) Check {
+func checkHerdrSession(runner cmdexec.Runner, session string) Check {
 	args := []string{}
 	label := "default"
 	if s := strings.TrimSpace(session); s != "" {
@@ -86,7 +96,7 @@ func checkHerdrSession(session string) Check {
 		label = s
 	}
 	args = append(args, "status", "--json")
-	out, err := exec.Command("herdr", args...).Output()
+	out, err := cmdexec.RunWithTimeout(runner, cmdexec.DefaultTimeout, "herdr", args...)
 	if err != nil {
 		return Check{Name: "herdr_session", Status: "unverified", Details: "herdr status unavailable for session " + label}
 	}
@@ -111,8 +121,8 @@ func checkHerdrSession(session string) Check {
 	}
 }
 
-func checkHyprland() Check {
-	out, err := exec.Command("hyprctl", "monitors", "-j").Output()
+func checkHyprland(runner cmdexec.Runner) Check {
+	out, err := cmdexec.RunWithTimeout(runner, cmdexec.DefaultTimeout, "hyprctl", "monitors", "-j")
 	if err != nil {
 		return Check{Name: "hyprland_compositor", Status: "unverified", Details: "compositor socket unreachable from current environment; live window checks pending"}
 	}
