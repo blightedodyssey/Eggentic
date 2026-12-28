@@ -2,7 +2,7 @@
 // Quickshell plugin. Kept locale- and Qt-free so Node tests can verify markup
 // neutralization, length caps, and non-approval invariants directly.
 
-var MAX_ITEMS = 12
+var MAX_ITEMS = 64
 var MAX_TITLE_LEN = 48
 var MAX_SUMMARY_LEN = 120
 var MAX_TOOLTIP_LEN = 140
@@ -280,19 +280,17 @@ function parseIpcFrame(rawLine) {
       })
     }
 
-    // Count before cutting the list, and show those that need the person first.
+    // Those that need the person come first.
     var all = mapped.map(sanitizeItem)
     var others = all.filter(function(entry) { return !isActionable(entry) })
-    var shown = all.filter(isActionable).concat(others).slice(0, MAX_ITEMS)
     return {
       ok: true,
       protocol: IPC_PROTOCOL,
       kind: "queue_snapshot",
       epoch: parsed.epoch,
       stale: parsed.stale,
-      items: shown,
-      actionable: countActionable(all),
-      hidden: all.length - shown.length
+      items: all.filter(isActionable).concat(others),
+      actionable: countActionable(all)
     }
   }
 

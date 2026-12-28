@@ -17,7 +17,6 @@ Column {
   // Already sanitized by Model.parseIpcFrame. Doing it again would drop the
   // trusted-approval mark.
   property var items: []
-  property int hiddenCount: 0
 
   signal verbChosen(string verb)
   signal focusRequested(string itemId)
@@ -162,16 +161,6 @@ Column {
       visible: root.items.length === 0 && root.emptyKey !== ""
       width: parent.width
       text: root.emptyKey !== "" ? root.strings.t(root.emptyKey) : ""
-      color: Commons.Color.popups.textMuted || "#AEB7D0"
-      font.family: Style.font.family
-      font.pixelSize: Style.font.body
-    }
-
-    // Above the cards, because a long list runs off the panel.
-    PlainText {
-      visible: root.hiddenCount > 0
-      width: parent.width
-      text: root.strings.t("panel.hidden").arg(Commons.I18n.formatNumber(root.hiddenCount))
       color: Commons.Color.popups.textMuted || "#AEB7D0"
       font.family: Style.font.family
       font.pixelSize: Style.font.body

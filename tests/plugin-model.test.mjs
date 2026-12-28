@@ -31,7 +31,7 @@ test('sanitizeText keeps ordinary signs, also when it runs twice, and drops hidd
 })
 
 test('sanitizeItems bounds collection size and never treats blocked as approval', () => {
-  const raw = Array.from({ length: 25 }, (_, i) => ({
+  const raw = Array.from({ length: Model.MAX_ITEMS + 5 }, (_, i) => ({
     id: `item-${i}`,
     project: `proj-${i}`,
     agent: '<script>x</script>',
@@ -143,7 +143,7 @@ test('parseIpcFrame parses valid hello_ack, queue_snapshot, and error frames', (
   assert.equal(errFrame.error, '\u2039bad\u203A frame')
 })
 
-test('parseIpcFrame propagates stale flag onto snapshot items and caps displayed items', () => {
+test('parseIpcFrame propagates stale flag onto snapshot items', () => {
   const items = Array.from({ length: 20 }, (_, i) => ({
     id: `item-${i}`,
     project_id: 'proj-alpha',
@@ -161,7 +161,7 @@ test('parseIpcFrame propagates stale flag onto snapshot items and caps displayed
   }))
   assert.equal(res.ok, true)
   assert.equal(res.stale, true)
-  assert.equal(res.items.length, Model.MAX_ITEMS)
+  assert.equal(res.items.length, 20)
   assert.equal(res.items[0].stale, true)
   assert.equal(Model.canFocusItem(res.items[0], res.stale, true), false)
 })
@@ -221,7 +221,7 @@ test('firstActionableText describes the first item that needs the person, not th
   assert.equal(Model.firstActionableText(null), '')
 })
 
-test('parseIpcFrame counts all items, shows those that need the person first, and says how many it left out', () => {
+test('parseIpcFrame shows all items, those that need the person first, and counts these', () => {
   const item = (id, state, approval = false) => ({
     id, project_id: 'p', agent_name: 'a', state, summary: id, trusted_structured_approval: approval,
   })
@@ -231,11 +231,10 @@ test('parseIpcFrame counts all items, shows those that need the person first, an
   const working = Array.from({ length: 12 }, (_, i) => item(`w${i}`, 'working'))
   const mixed = parse([...working, item('b1', 'blocked'), item('ok', 'idle', true)])
   assert.equal(mixed.actionable, 2)
-  assert.equal(mixed.hidden, 2)
-  assert.equal(mixed.items.length, Model.MAX_ITEMS)
+  assert.equal(mixed.items.length, 14)
   assert.deepEqual(mixed.items.slice(0, 3).map((it) => it.id), ['b1', 'ok', 'w0'])
   assert.equal(parse(Array.from({ length: 20 }, (_, i) => item(`b${i}`, 'blocked'))).actionable, 20)
-  assert.equal(parse([]).hidden, 0)
+  assert.equal(parse([]).items.length, 0)
 })
 
 test('"none" is only said after a fresh answer from the service', () => {

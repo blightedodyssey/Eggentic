@@ -37,7 +37,6 @@ BarWidget {
   // An answer is due.
   property bool fetching: false
   property int retriesLeft: 0
-  property int hiddenCount: 0
 
   readonly property int clampedPending: Model.clampCount(pendingCount)
   readonly property bool opened: popupOpen
@@ -68,7 +67,6 @@ BarWidget {
     root.queueItems = frame.items
     root.snapshotEpoch = frame.epoch
     root.queueStale = frame.stale
-    root.hiddenCount = frame.hidden
     root.pendingCount = frame.actionable
     root.previewSummary = Model.firstActionableText(frame.items)
     root.fetching = false
@@ -247,7 +245,6 @@ BarWidget {
               focusEnabled: root.focusEnabled
               hasPriorWindow: root.hasPriorWindow
               items: root.queueItems
-              hiddenCount: root.hiddenCount
               onVerbChosen: function(v) { root.activeVerb = v }
               onRefreshRequested: root.requestSnapshotEverywhere()
             }
