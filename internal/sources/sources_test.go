@@ -123,6 +123,27 @@ func logTo(t *testing.T) func(string, ...any) {
 	}
 }
 
+// listen starts a service, and returns what it has told so far too.
+func listen(t *testing.T) (*viewer, string, func() []string) {
+	t.Helper()
+	var mu sync.Mutex
+	var told []string
+	dir := t.TempDir()
+	s, err := Follow(t.Context(), dir, func(format string, args ...any) {
+		mu.Lock()
+		defer mu.Unlock()
+		told = append(told, fmt.Sprintf(format, args...))
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &viewer{t, s}, dir, func() []string {
+		mu.Lock()
+		defer mu.Unlock()
+		return slices.Clone(told)
+	}
+}
+
 type viewer struct {
 	*testing.T
 	*Set
@@ -136,7 +157,7 @@ func start(t *testing.T) (*viewer, string) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = os.RemoveAll(top) })
-	dir := filepath.Join(top, "aether", "sources")
+	dir := filepath.Join(top, "borderline", "sources")
 	s, err := Follow(t.Context(), dir, logTo(t))
 	if err != nil {
 		t.Fatal(err)
@@ -258,18 +279,27 @@ func TestFolderIsPrivateAndComesBack(t *testing.T) {
 	v.shows("a/1 Claude idle")
 }
 
+// hold has a file open until the test ends.
+func hold(t *testing.T, path string) {
+	f, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = f.Close() })
+}
+
 // Somebody can put a new folder in its place at once, before the service looks.
 func TestFolderIsReplaced(t *testing.T) {
 	for name, remove := range map[string]func(t *testing.T, dir string) error{
 		"removed": func(_ *testing.T, dir string) error { return os.RemoveAll(dir) },
 		"moved":   func(_ *testing.T, dir string) error { return os.Rename(dir, dir+".old") },
 		"removed while a program has it open": func(t *testing.T, dir string) error {
-			f, err := os.Open(dir)
-			if err != nil {
-				return err
-			}
-			t.Cleanup(func() { _ = f.Close() })
+			hold(t, dir)
 			return os.RemoveAll(dir)
+		},
+		"replaced in one step while a program has it open": func(t *testing.T, dir string) error {
+			hold(t, dir)
+			return nil
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -280,8 +310,9 @@ func TestFolderIsReplaced(t *testing.T) {
 			if err := remove(t, dir); err != nil {
 				t.Fatal(err)
 			}
-			// The service may have made one by itself already.
-			if err := os.Rename(dir+".new", dir); err != nil {
+			// The service may have made one by itself already, or the old one
+			// is still there. (os.Rename replaces no folder.)
+			if err := syscall.Rename(dir+".new", dir); err != nil {
 				t.Fatal(err)
 			}
 			open(t, dir, "a", ack, frame(card("1", "Claude", "idle", false)))
@@ -315,6 +346,8 @@ func TestAbout(t *testing.T) {
 		"a file above":       {other, false, false},
 		"both":               {slices.Concat(file, other), true, false},
 		"same name in it":    {event(here, syscall.IN_DELETE, "sources\x00"), true, false},
+		"put in from above":  {event(above, syscall.IN_MOVED_TO|syscall.IN_ISDIR, "sources\x00"), false, true},
+		"some were left out": {event(1<<32-1, syscall.IN_Q_OVERFLOW, ""), false, true},
 		"removed from above": {slices.Concat(other, event(above, syscall.IN_DELETE|syscall.IN_ISDIR, "sources\x00")), false, true},
 		"removed":            {event(here, syscall.IN_DELETE_SELF, ""), false, true},
 		"moved":              {slices.Concat(file, file, event(here, syscall.IN_MOVE_SELF, "")), false, true},
@@ -341,6 +374,35 @@ func TestFolderAboveIsLeftAlone(t *testing.T) {
 	}
 }
 
+// Being allowed through the folder above is enough. (Root always is.)
+func TestFolderAboveCannotBeRead(t *testing.T) {
+	above := t.TempDir()
+	if err := os.Chmod(above, 0o300); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(above, 0o700) }) // or it can't be cleared away
+	if _, err := Follow(t.Context(), filepath.Join(above, "sources"), logTo(t)); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// The path can be written in any way, such as with the slash that a shell puts
+// at its end.
+func TestPathIsWrittenInAnyWay(t *testing.T) {
+	for _, form := range []string{"DIR/", "DIR//../sources/.", "."} {
+		_, dir := start(t)
+		t.Chdir(dir)
+		s, err := Follow(t.Context(), strings.ReplaceAll(form, "DIR", dir), logTo(t))
+		if err != nil {
+			t.Fatal(err)
+		}
+		v := &viewer{t, s}
+		v.shows()
+		open(t, dir, "a", ack, frame(card("1", "Claude", "idle", false)))
+		v.shows("a/1 Claude idle")
+	}
+}
+
 // An app that can't be read for a long time comes back by itself.
 func TestSickWindowComesBack(t *testing.T) {
 	v, dir := start(t)
@@ -360,12 +422,32 @@ func TestSickWindowComesBack(t *testing.T) {
 	v.shows("b/1 Codex working", "a/1 Claude idle")
 }
 
+// The pauses get longer, and each one is told once.
+func TestPausesGrow(t *testing.T) {
+	defer func(was []time.Duration) { pauses = was }(pauses)
+	pauses = []time.Duration{time.Millisecond, 2 * time.Millisecond, 3 * time.Millisecond}
+	v, dir, told := listen(t)
+	b := open(t, dir, "b", "")
+	for range 10 {
+		select {
+		case <-b.tried:
+		case <-time.After(20 * time.Second):
+			t.Fatal("the service gave up")
+		}
+	}
+	b.close()
+	v.shows() // Now nobody looks at the pauses any more.
+	if l := told(); len(l) != 3 || !strings.Contains(l[0], "in 1ms:") || !strings.Contains(l[1], "in 2ms:") || !strings.Contains(l[2], "in 3ms:") {
+		t.Errorf("told %q", l)
+	}
+}
+
 // What happens to other apps has an app tried again at once, but it costs it
 // none of its short pauses.
 func TestNeighboursCostNoPause(t *testing.T) {
 	defer func(was []time.Duration) { pauses = was }(pauses)
 	pauses = []time.Duration{3 * time.Second, time.Hour}
-	v, dir := start(t)
+	v, dir, told := listen(t)
 	b := open(t, dir, "b", "", ack, frame(card("1", "Codex", "working", false)))
 	again := func() {
 		select {
@@ -386,6 +468,9 @@ func TestNeighboursCostNoPause(t *testing.T) {
 	b.sick = false
 	b.mu.Unlock()
 	v.shows("b/1 Codex working")
+	if l := told(); len(l) != 1 {
+		t.Errorf("told %q", l)
+	}
 }
 
 // The same state again is no news.
