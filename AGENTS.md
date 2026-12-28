@@ -6,4 +6,4 @@
   - Always install the CLI binary as `eggentic-aether` — never `aether`, which shadows `/usr/bin/aether` (`aether` theme app).
   - Never overwrite an existing personal `aether` theme or claim the 5 owned host shortcuts listed in [docs/pilot-handoff.md](docs/pilot-handoff.md).
 - **Public-repo discipline:** Keep real user paths, hostnames, private IPs, vault contents, and secrets out of every commit. Pin repo-local git identity to `blightedodyssey <132093976+blightedodyssey@users.noreply.github.com>`.
-- **Design & evidence:** See [docs/build-plan.md](docs/build-plan.md), [docs/pilot-p1-results.md](docs/pilot-p1-results.md), and [docs/pilot-rollback.md](docs/pilot-rollback.md).
+- **Design & evidence:** See [docs/build-plan.md](docs/build-plan.md), [docs/pilot-p1-results.md](docs/pilot-p1-results.md), [docs/make.md](docs/make.md), and [docs/pilot-rollback.md](docs/pilot-rollback.md).
