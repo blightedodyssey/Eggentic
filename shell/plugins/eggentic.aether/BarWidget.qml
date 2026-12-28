@@ -211,6 +211,7 @@ BarWidget {
         bar: root.bar
         owner: root
         open: root.popupOpen
+        focusTarget: content
         contentWidth: popup.fittedContentWidth(Style.space(380))
         contentHeight: popup.fittedContentHeight(content.implicitHeight)
 
