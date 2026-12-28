@@ -123,10 +123,15 @@ BarWidget {
     parser: SplitParser {
       splitMarker: "\n"
       onRead: function(line) {
+        // What came in one piece with the line that made it hang up.
+        if (!ipcSocket.connected) return
         var frame = Model.parseIpcFrame(String(line))
         if (frame.ok && frame.kind === "hello_ack") ipcSocket.send("watch")
         else if (frame.ok && frame.kind === "queue_snapshot") root.show(frame)
-        else ipcSocket.connected = false
+        else {
+          console.warn("eggentic.aether: the service said " + frame.error)
+          ipcSocket.connected = false
+        }
       }
     }
   }

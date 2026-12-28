@@ -21,6 +21,7 @@ test('sanitizeText enforces maximum length with ellipsis', () => {
   const out = Model.sanitizeText(long, 40)
   assert.ok(out.length <= 40, `expected length <= 40, got ${out.length}`)
   assert.ok(out.endsWith('\u2026'))
+  assert.equal(Model.sanitizeText('ab\u{1F680}\u{1F680}', 4), 'ab\u2026')
 })
 
 test('sanitizeText keeps ordinary signs, also when it runs twice, and drops hidden ones', () => {

@@ -19,8 +19,9 @@ var VALID_STATES = {
 }
 
 // Neutralize markup characters and control bytes before passing dynamic text
-// to any shared tooltip, notification, or plain-text sink. Without "<" no sink
-// takes text for markup, so "&" can stay as it is. Doing it twice is harmless.
+// to any shared tooltip, notification, or plain-text sink. All of these show
+// plain text, so this is only a second guard, and "&" stays as it is. Doing it
+// twice is harmless.
 function sanitizeText(raw, maxLen) {
   var limit = (typeof maxLen === "number" && maxLen > 0) ? maxLen : MAX_SUMMARY_LEN
   var str = (raw === null || raw === undefined) ? "" : String(raw)
@@ -31,7 +32,8 @@ function sanitizeText(raw, maxLen) {
   str = str.replace(/</g, "\u2039").replace(/>/g, "\u203A")
   str = str.replace(/\s+/g, " ").trim()
   if (str.length > limit) {
-    str = str.slice(0, Math.max(1, limit - 1)).trim() + "\u2026"
+    // Not in the middle of an emoji.
+    str = str.slice(0, Math.max(1, limit - 1)).replace(/[\uD800-\uDBFF]$/, "").trim() + "\u2026"
   }
   return str
 }
