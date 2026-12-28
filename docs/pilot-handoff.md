@@ -46,7 +46,7 @@
     - The window for "Back" is kept in `$XDG_RUNTIME_DIR/borderline/back.json` between clicks. If that window closed, or its number belongs to another program by now, nothing happens.
     - It needs the app's door (its package `internal/door`): a second socket for each window in `$XDG_RUNTIME_DIR/borderline/doors/`, with two words. `look` says which tile has the keyboard and what Hyprland calls the window, and `show` goes to a tile as a click on it does. Neither answers, types, starts or stops anything.
     - The window is always the one that the app itself names. If it can't tell, as in tmux, nothing happens. Titles are never compared.
-    - New refusal `unavailable`: somebody types in that window, or it has a question open. Nothing moves then.
+    - New refusal `busy`: somebody types in that window, or it has a question open. Nothing moves then.
     - The 20 tile cases (`internal/pilot/tiles_cases.go`) run in the tests on made-up windows with real sockets, and with `go run ./cmd/tiles-trial` in disposable windows of the real app. Results: [Pilot results](pilot-p1-results.md).
 - **Next scope:**
   1. **PR / merge when ready:** Open a PR from `antigravity/pilot-p1` -> `master` (never push directly to `master`).
