@@ -77,16 +77,17 @@ All 20 cases ran through the real Go reducer (`internal/queue`) and deterministi
 Run on 2026-12-28 with `cmd/tiles-trial` against the real app (`Hack.s-new`, branch `claude/show-a-tile`) in real terminal windows. **Not on the host yet:** this was a test desktop with sway, and a stand-in for `hyprctl` that talks to it. Hyprland itself is still to come.
 
 - Every case opens its own windows and closes them again. The agents are stand-ins that write down all they are given: it was nothing in every case. No account and no model took part.
-- Four apps that were broken on purpose fail: one that says it went to a tile and didn't (11 cases), two that guess their window when they can't know it (`T-10`), and one that lets itself be moved while a box is open (`T-17`).
+- At the end of each case one key is pressed in every open window, and it has to reach the tile that the app names. So an app can't pass by its word alone.
+- Four apps that were broken on purpose fail: one that says it went to a tile and didn't, two that guess their window when they can't know it (`T-10`), and one that lets itself be moved while a box is open (`T-17`).
 
 To run it on the host, with the agent app installed:
 
 ```bash
-go run ./cmd/tiles-trial             # about two minutes; hands off keyboard and mouse
+go run ./cmd/tiles-trial             # two to three minutes; hands off keyboard and mouse
 go run ./cmd/tiles-trial -only T-04  # one case again
 ```
 
-It opens floating windows on the current workspace and one on workspace 9 (`-workspace` for another). It gives the app a runtime folder, a home and settings of its own under `/tmp`, so the person's windows, settings and sessions are not touched and the bar doesn't hear of it. Ctrl+C closes what is open.
+It opens floating windows on the current workspace and one on workspace 9 (`-workspace` for another). It gives the app a runtime folder, a home and settings of its own under `/tmp`, so the person's windows, settings and sessions are not touched and the bar doesn't hear of it. Ctrl+C closes what is open, and when the trial is killed its windows close by themselves within a few seconds. Don't start it from a fullscreen window: the first window that opens ends that.
 
 | Case | Category | Expected | Observed | Side Effects | Result |
 |---|---|---|---|---|---|
@@ -106,7 +107,7 @@ It opens floating windows on the current workspace and one on workspace 9 (`-wor
 | `T-14` Its window was closed and opened again | `stale_or_reused_ids` | `focused` (c=again w=again p=again/2) | `focused` (c=again w=again p=again/2) | L:0 A:0 S:0 | PASS |
 | `T-15` Nothing but going there is possible | `stale_or_reused_ids` | `rejected` (focus-unchanged) | `rejected` (focus-unchanged) | L:0 A:0 S:0 | PASS |
 | `T-16` The app runs in no window | `detached_or_reconnected` | `detached` (p=site/2) | `detached` (p=site/2) | L:0 A:0 S:0 | PASS |
-| `T-17` A box is open over the tiles | `detached_or_reconnected` | `unavailable` (p=site/2) | `unavailable` (p=site/2) | L:0 A:0 S:0 | PASS |
+| `T-17` A box is open over the tiles | `detached_or_reconnected` | `busy` (p=site/2) | `busy` (p=site/2) | L:0 A:0 S:0 | PASS |
 | `T-18` The window is on another workspace | `detached_or_reconnected` | `returned` (w=before) | `returned` (w=before) | L:0 A:0 S:0 | PASS |
 | `T-19` The service was started again | `detached_or_reconnected` | `focused` (c=site w=site p=site/2) | `focused` (c=site w=site p=site/2) | L:0 A:0 S:0 | PASS |
 | `T-20` The agent is started again on the way there | `detached_or_reconnected` | `verify_failed` (focus-unchanged) | `verify_failed` (focus-unchanged) | L:0 A:0 S:0 | PASS |

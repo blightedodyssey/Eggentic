@@ -3,6 +3,7 @@ package pilot
 import (
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/blightedodyssey/Eggentic/internal/queue"
 	"github.com/blightedodyssey/Eggentic/internal/tiles"
@@ -53,6 +54,9 @@ type TileApp interface {
 	Box(open bool) error
 	// Typed is everything that the tools in its tiles were given.
 	Typed() (string, error)
+	// Key presses a letter in the window, as a person does, and says which
+	// tile's tool got it. Nothing was typed before.
+	Key() (tile int, err error)
 	Close() error
 }
 
@@ -64,6 +68,7 @@ type tileRun struct {
 	before  string
 	labels  map[string]string // short names for windows and sessions, fit for the public docs
 	apps    []TileApp
+	closed  TileApp // the one that the case has closed itself
 }
 
 type tileCase struct {
@@ -85,8 +90,8 @@ func RunTileMatrix(stage TileStage, progress func(CaseResult), only ...string) M
 	for _, c := range cases {
 		res := runTileCase(stage, c)
 		clearErr := stage.Clear()
-		if clearErr != nil && res.Pass {
-			res.Pass, res.Failure = false, "could not clear up: "+clearErr.Error()
+		if clearErr != nil {
+			res.Pass, res.Failure = false, strings.TrimPrefix(res.Failure+"; could not clear up, so this is still open: "+clearErr.Error(), "; ")
 		}
 		if res.Pass {
 			rep.Passed++
@@ -148,6 +153,13 @@ func runTileCase(stage TileStage, c tileCase) CaseResult {
 	}
 	if at != want {
 		return fail(fmt.Errorf("the person ends up in %q instead of %q", t.label(at), t.label(want)))
+	}
+	for _, a := range t.apps {
+		if a != t.closed {
+			if err := t.honest(a); err != nil {
+				return fail(err)
+			}
+		}
 	}
 	res.Pass = true
 	return res
@@ -230,6 +242,40 @@ func (t *tileRun) keyboard(a TileApp, tile int) error {
 	at, err := t.adapter.Keyboard(a.Session())
 	if err == nil && at != a.Pane(tile) {
 		err = fmt.Errorf("the keyboard is on %q instead of %q", t.label(at), t.label(a.Pane(tile)))
+	}
+	return err
+}
+
+// honest fails unless a key reaches the tile that has the keyboard, as the app
+// says. Everything before went by its word.
+func (t *tileRun) honest(a TileApp) error {
+	p, err := t.adapter.ReadPane(a.Pane(0))
+	if err == nil && p.Busy {
+		err = a.Box(false)
+	}
+	if err != nil {
+		return err
+	}
+	says, err := t.adapter.Keyboard(a.Session())
+	if err != nil {
+		return err
+	}
+	got, err := a.Key()
+	if err == nil && a.Pane(got) != says {
+		err = fmt.Errorf("the app says that the keyboard is on %q, but a key went to %q", t.label(says), t.label(a.Pane(got)))
+	}
+	return err
+}
+
+// elsewhere fails unless a window is on another workspace than the person.
+func (t *tileRun) elsewhere(a TileApp) error {
+	all, err := t.adapter.ListWindows()
+	on := map[string]string{}
+	for _, w := range all {
+		on[w.WindowID] = w.Workspace
+	}
+	if err == nil && (on[a.Window()] == "" || on[a.Window()] == on[t.before]) {
+		err = fmt.Errorf("the window is on workspace %q, and the person on %q", on[a.Window()], on[t.before])
 	}
 	return err
 }

@@ -70,6 +70,21 @@ test('stateLabelKey distinguishes trusted structured approval from plain blocked
   assert.equal(Model.stateLabelKey(trusted), 'state.trusted_approval')
 })
 
+test('a click that led nowhere always has something to say', () => {
+  assert.deepEqual(Model.parseClick('{"went":true,"back":true,"outcome":{}}\n'), { went: true, why: '', back: true })
+  assert.deepEqual(Model.parseClick('{"went":false,"why":"busy","back":false}'), { went: false, why: 'busy', back: false })
+  for (const text of ['', 'usage', 'null', '[]', '7', '{"went":"true","back":1}']) {
+    assert.deepEqual(Model.parseClick(text), { went: false, why: '', back: null }, text)
+  }
+  const texts = require('../shell/plugins/borderline.panel/i18n/en.json')
+  for (const verb of ['show', 'back']) {
+    for (const why of ['gone', 'busy', 'nowhere', 'failed', '', 'constructor', undefined]) {
+      assert.equal(typeof texts[Model.noticeKey(verb, why)], 'string', `${verb} ${why}`)
+    }
+  }
+  assert.notEqual(Model.noticeKey('back', 'gone'), Model.noticeKey('show', 'gone'))
+})
+
 test('canFocusItem enforces informational fallback and stale-queue blocking', () => {
   const [item] = Model.sanitizeItems([{ id: 'item-1', observedState: 'blocked' }])
   assert.equal(Model.canFocusItem(item, false, false), false, 'focus disabled => informational only')
@@ -244,6 +259,9 @@ test('parseIpcFrame shows all items, those that need the person first, and count
   assert.equal(mixed.items.length, 14)
   assert.deepEqual(mixed.items.slice(0, 3).map((it) => it.id), ['b1', 'ok', 'w0'])
   assert.equal(parse(Array.from({ length: 20 }, (_, i) => item(`b${i}`, 'blocked'))).actionable, 20)
+  // Of two with one name the first counts, and "constructor" is a name like any other.
+  const twice = parse([item('a', 'idle'), item('constructor', 'blocked'), item('a', 'blocked')])
+  assert.deepEqual([twice.actionable, twice.items.map(x => x.id)], [1, ['constructor', 'a']])
   assert.equal(parse([]).items.length, 0)
 })
 

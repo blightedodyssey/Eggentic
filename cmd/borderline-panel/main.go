@@ -33,6 +33,8 @@ func main() {
 		runPreview(os.Args[2:])
 	case "serve":
 		runServe(os.Args[2:])
+	case "show", "back":
+		runClick(os.Args[1:])
 	case "profile":
 		runProfile(os.Args[2:])
 	case "measure":
@@ -60,6 +62,8 @@ Usage:
                                                  Run 16-case permission acceptance matrix or validate a JSON proposal
   borderline-panel serve [--socket PATH] [--sources DIR | --herdr-socket PATH --app-id ID]
                                                  Manual-start read-only Unix-socket IPC server (borderline.ipc.v1)
+  borderline-panel show CARD                               What the panel's "Focus pane" runs: go to the agent on that card
+  borderline-panel back                                    What its "Back" runs: go to the window that the last show left
   borderline-panel profile backup  --profile DIR --backup DIR
   borderline-panel profile verify  --profile DIR --backup DIR
   borderline-panel profile restore --profile DIR --backup DIR

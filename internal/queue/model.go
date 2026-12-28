@@ -71,6 +71,7 @@ type CompositorWindow struct {
 	Title    string `json:"title"`
 	ClientID string `json:"client_id,omitempty"`
 	Workspace string `json:"workspace,omitempty"`
+	StableID string `json:"stable_id,omitempty"` // unlike WindowID never given to a later window; not every compositor has one
 }
 
 // HerdrClient represents one client attached to a Herdr session.
@@ -111,6 +112,7 @@ const (
 	DecisionStale         DecisionKind = "stale"
 	DecisionDetached      DecisionKind = "detached"
 	DecisionUnavailable   DecisionKind = "unavailable"
+	DecisionBusy          DecisionKind = "busy"
 	DecisionRejected      DecisionKind = "rejected"
 	DecisionVerifyFailed  DecisionKind = "verify_failed"
 	DecisionNoPrior       DecisionKind = "no_prior"
@@ -167,5 +169,6 @@ type FocusOutcome struct {
 type PriorFocus struct {
 	WindowID string `json:"window_id"`
 	AppID    string `json:"app_id,omitempty"`
+	StableID string `json:"stable_id,omitempty"`
 	Valid    bool   `json:"valid"`
 }

@@ -86,6 +86,11 @@ func TestReadPane(t *testing.T) {
 	if p, err = a.ReadPane("w/plain"); err != nil || p.Target.ProcessGen != 1 {
 		t.Fatalf("%+v %v", p, err)
 	}
+	a.says(a.source("v"), ack, items(`{"id":"1.claude.3","project_id":"","agent_name":"","state":"idle","summary":"","trusted_structured_approval":false}`))
+	a.says(a.door("v"), "nonsense")
+	if _, err := a.ReadPane("v/1.claude"); err == nil || errors.Is(err, queue.ErrNotFound) {
+		t.Fatal("nobody hears that the door is broken:", err)
+	}
 	for _, id := range []string{"w/1.claude.3", "w/3.claude", "w", "", "x/1.claude", "../sources/w/1.claude", "/1.claude"} {
 		if p, err := a.ReadPane(id); !errors.Is(err, queue.ErrNotFound) {
 			t.Errorf("%q is %+v, %v", id, p, err)
