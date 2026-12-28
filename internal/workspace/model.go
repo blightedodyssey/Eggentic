@@ -143,6 +143,9 @@ type RoleSpec struct {
 	TileRatio   float64   `json:"tile_ratio,omitempty"`
 	ScrollOrder int       `json:"scroll_order,omitempty"`
 	Optional    bool      `json:"optional,omitempty"`
+	Floating    bool      `json:"floating,omitempty"` // Floats, also on a tiling workspace.
+	Pinned      bool      `json:"pinned,omitempty"`   // Floats on every workspace.
+	WindowRef   string    `json:"window_ref,omitempty"`
 	RepairHint  string    `json:"repair_hint,omitempty"`
 }
 
@@ -196,6 +199,14 @@ type OpenWindow struct {
 	Floating    bool      `json:"floating"`
 	Rect        PixelRect `json:"rect"`
 	ScrollIndex int       `json:"scroll_index,omitempty"`
+	StableID    string    `json:"stable_id,omitempty"`
+	PID         int       `json:"pid,omitempty"`
+	Title       string    `json:"-"` // Only ever shown, never written anywhere.
+	Pinned      bool      `json:"pinned,omitempty"`
+	Fullscreen  bool      `json:"fullscreen,omitempty"`
+	Grouped     bool      `json:"grouped,omitempty"`
+	Hidden      bool      `json:"hidden,omitempty"` // Behind another tab of its group.
+	Focused     bool      `json:"focused,omitempty"`
 }
 
 // ActionKind enumerates auditable dry-run and applied workspace actions.
@@ -211,6 +222,9 @@ const (
 	ActionSkipMissing        ActionKind = "skip_missing"
 	ActionWaitTimeout        ActionKind = "wait_timeout"
 	ActionPreserveUnexpected ActionKind = "preserve_unexpected"
+	ActionTile               ActionKind = "tile"
+	ActionPin                ActionKind = "pin"
+	ActionArrangeTiles       ActionKind = "arrange_tiles"
 )
 
 // PlannedAction represents one dry-run or applied restore step.
@@ -222,6 +236,7 @@ type PlannedAction struct {
 	TargetRect  *PixelRect `json:"target_rect,omitempty"`
 	TileRatio   float64    `json:"tile_ratio,omitempty"`
 	ScrollOrder []string   `json:"scroll_order,omitempty"`
+	Tiles       []TileSlot `json:"tiles,omitempty"`
 	Mode        Mode       `json:"mode,omitempty"`
 	Detail      string     `json:"detail"`
 }
@@ -275,6 +290,7 @@ type UndoResult struct {
 	RestoredMode    Mode             `json:"restored_mode,omitempty"`
 	RestoredWindows int              `json:"restored_windows"`
 	SkippedClosed   int              `json:"skipped_closed"`
+	KeptByHand      int              `json:"kept_by_hand,omitempty"`
 	Reason          string           `json:"reason"`
 	SideEffects     SideEffectCounts `json:"side_effects"`
 }

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"os"
 	"os/exec"
 	"regexp"
 	"strings"
@@ -22,11 +23,16 @@ type Runner interface {
 }
 
 // ExecRunner invokes local binaries directly without shell interpolation.
-type ExecRunner struct{}
+type ExecRunner struct {
+	Env []string // Added to the environment of this process.
+}
 
 // Run executes name with args under ctx and returns stdout or a concise error.
-func (ExecRunner) Run(ctx context.Context, name string, args ...string) ([]byte, error) {
+func (r ExecRunner) Run(ctx context.Context, name string, args ...string) ([]byte, error) {
 	cmd := exec.CommandContext(ctx, name, args...)
+	if len(r.Env) > 0 {
+		cmd.Env = append(os.Environ(), r.Env...)
+	}
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr

@@ -46,6 +46,15 @@ type hyprMonitorWire struct {
 	Scale    float64 `json:"scale"`
 	Focused  bool    `json:"focused"`
 	Reserved [4]int  `json:"reserved"` // left, top, right, bottom
+	// Odd values are turned by 90 or 270 degrees.
+	Transform         int      `json:"transform"`
+	SolitaryBlockedBy []string `json:"solitaryBlockedBy"`
+	ActiveWorkspace   struct {
+		ID int `json:"id"`
+	} `json:"activeWorkspace"`
+	SpecialWorkspace struct {
+		Name string `json:"name"` // Empty when none is open.
+	} `json:"specialWorkspace"`
 }
 
 type hyprClientWire struct {
@@ -59,6 +68,14 @@ type hyprClientWire struct {
 	Workspace    struct {
 		ID int `json:"id"`
 	} `json:"workspace"`
+	Title          string   `json:"title"`
+	PID            int      `json:"pid"`
+	Pinned         bool     `json:"pinned"`
+	Fullscreen     int      `json:"fullscreen"`
+	Grouped        []string `json:"grouped"`
+	Hidden         bool     `json:"hidden"`
+	StableID       string   `json:"stableId"`
+	FocusHistoryID *int     `json:"focusHistoryID"`
 }
 
 func (l *LiveAdapter) rawMonitors() ([]hyprMonitorWire, error) {
@@ -86,6 +103,9 @@ func (l *LiveAdapter) Monitors() ([]Monitor, error) {
 		}
 		logicalW := int(math.Round(float64(m.Width) / scale))
 		logicalH := int(math.Round(float64(m.Height) / scale))
+		if m.Transform%2 == 1 {
+			logicalW, logicalH = logicalH, logicalW
+		}
 		workW := logicalW - m.Reserved[0] - m.Reserved[2]
 		workH := logicalH - m.Reserved[1] - m.Reserved[3]
 		if workW < 1 {
@@ -152,6 +172,14 @@ func (l *LiveAdapter) Windows() ([]OpenWindow, error) {
 				W: c.Size[0],
 				H: c.Size[1],
 			},
+			StableID:   c.StableID,
+			PID:        c.PID,
+			Title:      c.Title,
+			Pinned:     c.Pinned,
+			Fullscreen: c.Fullscreen != 0,
+			Grouped:    len(c.Grouped) > 1,
+			Hidden:     c.Hidden,
+			Focused:    c.FocusHistoryID != nil && *c.FocusHistoryID == 0,
 		})
 	}
 	sort.Slice(windows, func(i, j int) bool {
