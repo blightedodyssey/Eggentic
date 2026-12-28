@@ -26,6 +26,7 @@ STATE_DIR="$STATE_HOME/$NEW_NAME"
 KEEP="$STATE_DIR/old-names"
 OLD_UNDO="$STATE_HOME/aether/last-undo.json"
 NEW_UNDO="$STATE_DIR/last-undo.json"
+TOGGLES="$STATE_HOME/omarchy/toggles/hypr"
 
 fail() {
   echo "FAIL: $*" >&2
@@ -106,6 +107,8 @@ case "${1:-}" in
       (-f "$KEEP/$OLD_NAME.service" || -f "$UNIT_DIR/$OLD_NAME.service") &&
       (-d "$KEEP/$OLD_ID" || -d "$PLUGIN_DIR/$OLD_ID") ]] ||
       fail "the files with the old names are not in $KEEP. Nothing was changed."
+    ! grep -RIqsF "$NEW_ID" "$TOGGLES" ||
+      fail "Super+Y still opens the panel by its new name. Run ./scripts/fit-desktop.sh --back first. Nothing was changed."
     put_back
     echo "OLD_NAMES_OK"
     exit 0
@@ -122,7 +125,7 @@ done
 
 # A shortcut or a service of somebody else would lose what it starts.
 OTHERS="$(grep -RIlE "$OLD_NAME|${OLD_ID/./\\.}" \
-  "$CONFIG_HOME/hypr" "$CONFIG_HOME/autostart" "$UNIT_DIR" 2>/dev/null |
+  "$CONFIG_HOME/hypr" "$TOGGLES" "$CONFIG_HOME/autostart" "$UNIT_DIR" 2>/dev/null |
   grep -vE "/$OLD_NAME\.service$" || true)"
 [[ -z "$OTHERS" ]] || fail "these files use the old name, so they would stop working: $OTHERS. Nothing was changed."
 

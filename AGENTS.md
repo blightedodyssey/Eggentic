@@ -5,5 +5,6 @@
 - **Local deployment:** Run `./scripts/deploy-local.sh` (and `./scripts/smoke-live-ipc.sh` to verify the live socket and `omarchy-shell` journal).
   - Always install the CLI binary as `borderline-panel` — never `aether`, which shadows `/usr/bin/aether` (`aether` theme app), and never `borderline`, which is the app.
   - Never overwrite an existing personal `aether` theme or claim the 5 owned host shortcuts listed in [docs/pilot-handoff.md](docs/pilot-handoff.md).
+- **The app's place on the desktop:** After the local deployment, `./scripts/fit-desktop.sh` gives Border-line Super+B (the app), Super+Y (its panel), workspace 5, a start at login and the workspace numbers in the bar. `--back` takes it all away. It writes one file of its own (`shell/hypr/borderline.lua`) into `~/.local/state/omarchy/toggles/hypr/` and edits none of the person's.
 - **Public-repo discipline:** Keep real user paths, hostnames, private IPs, vault contents, and secrets out of every commit. Pin repo-local git identity to `blightedodyssey <132093976+blightedodyssey@users.noreply.github.com>`.
 - **Design & evidence:** See [docs/build-plan.md](docs/build-plan.md), [docs/pilot-p1-results.md](docs/pilot-p1-results.md), and [docs/pilot-rollback.md](docs/pilot-rollback.md).
