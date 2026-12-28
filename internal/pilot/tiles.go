@@ -2,6 +2,7 @@ package pilot
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/blightedodyssey/Eggentic/internal/queue"
 	"github.com/blightedodyssey/Eggentic/internal/tiles"
@@ -73,9 +74,13 @@ type tileCase struct {
 }
 
 // RunTileMatrix runs the 20 cases one after the other. It stops early only when
-// the stage can't be cleared, because the next case would meet leftovers.
-func RunTileMatrix(stage TileStage, progress func(CaseResult)) MatrixReport {
+// the stage can't be cleared, because the next case would meet leftovers. With
+// only some of them, by their ids, focus never counts as safe.
+func RunTileMatrix(stage TileStage, progress func(CaseResult), only ...string) MatrixReport {
 	cases := tileCases()
+	if len(only) > 0 {
+		cases = slices.DeleteFunc(cases, func(c tileCase) bool { return !slices.Contains(only, c.id) })
+	}
 	rep := MatrixReport{Total: len(cases)}
 	for _, c := range cases {
 		res := runTileCase(stage, c)
