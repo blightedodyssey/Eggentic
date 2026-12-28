@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 
 const require = createRequire(import.meta.url)
@@ -54,7 +55,7 @@ test('stateLabelKey distinguishes trusted structured approval from plain blocked
 })
 
 test('canFocusItem enforces informational fallback and stale-queue blocking', () => {
-  const [item] = Model.fixtureItems()
+  const [item] = Model.sanitizeItems([{ id: 'item-1', observedState: 'blocked' }])
   assert.equal(Model.canFocusItem(item, false, false), false, 'focus disabled => informational only')
   assert.equal(Model.canFocusItem(item, true, true), false, 'stale queue blocks focus')
   assert.equal(Model.canFocusItem(item, false, true), true, 'fresh queue + enabled allows focus')
@@ -195,4 +196,63 @@ test('countActionable counts blocked and trusted approval items only', () => {
   assert.equal(Model.countActionable(items), 2)
   assert.equal(Model.countActionable([]), 0)
   assert.equal(Model.countActionable(null), 0)
+})
+
+test('firstActionableText describes the first item that needs the person, not the first item', () => {
+  const items = Model.sanitizeItems([
+    { id: '1', project: 'alpha', agent: 'claude', observedState: 'working', summary: 'still busy' },
+    { id: '2', project: 'beta', agent: 'codex', observedState: 'blocked', summary: 'which branch?' },
+  ])
+  assert.equal(Model.firstActionableText(items), 'which branch?')
+  items[1].summary = ''
+  assert.equal(Model.firstActionableText(items), 'beta / codex')
+  assert.equal(Model.firstActionableText(items.slice(0, 1)), '')
+  assert.equal(Model.firstActionableText(null), '')
+})
+
+test('parseIpcFrame counts all items, shows those that need the person first, and says how many it left out', () => {
+  const item = (id, state, approval = false) => ({
+    id, project_id: 'p', agent_name: 'a', state, summary: id, trusted_structured_approval: approval,
+  })
+  const parse = (items) => Model.parseIpcFrame(JSON.stringify({
+    protocol: 'aether.ipc.v1', kind: 'queue_snapshot', epoch: 1, stale: false, items,
+  }))
+  const working = Array.from({ length: 12 }, (_, i) => item(`w${i}`, 'working'))
+  const mixed = parse([...working, item('b1', 'blocked'), item('ok', 'idle', true)])
+  assert.equal(mixed.actionable, 2)
+  assert.equal(mixed.hidden, 2)
+  assert.equal(mixed.items.length, Model.MAX_ITEMS)
+  assert.deepEqual(mixed.items.slice(0, 3).map((it) => it.id), ['b1', 'ok', 'w0'])
+  assert.equal(parse(Array.from({ length: 20 }, (_, i) => item(`b${i}`, 'blocked'))).actionable, 20)
+  assert.equal(parse([]).hidden, 0)
+})
+
+test('"none" is only said after a fresh answer from the service', () => {
+  assert.equal(Model.emptyKey('ready', false), 'empty.queue')
+  assert.equal(Model.emptyKey('loading', false), 'empty.loading')
+  assert.equal(Model.emptyKey('unavailable', true), '')
+  assert.equal(Model.emptyKey('ready', true), '')
+})
+
+test('bannerKey reports an unreachable service ahead of a stale queue', () => {
+  assert.equal(Model.bannerKey('ready', false, 2), '')
+  assert.equal(Model.bannerKey('loading', false, 0), '')
+  assert.equal(Model.bannerKey('ready', true, 2), 'panel.stale_banner')
+  assert.equal(Model.bannerKey('unavailable', true, 0), 'panel.offline')
+  assert.equal(Model.bannerKey('unavailable', true, 2), 'panel.offline_outdated')
+})
+
+test('every string key the model can return exists, and the plugin ships no sample cards', () => {
+  const dir = new URL('../shell/plugins/eggentic.aether/', import.meta.url)
+  const strings = JSON.parse(readFileSync(new URL('i18n/en.json', dir), 'utf8'))
+  for (const service of ['loading', 'ready', 'unavailable']) {
+    for (const stale of [false, true]) {
+      for (const key of [Model.emptyKey(service, stale), Model.bannerKey(service, stale, 0), Model.bannerKey(service, stale, 1)]) {
+        assert.ok(key === '' || strings[key], `missing string ${key}`)
+      }
+    }
+  }
+  for (const file of ['BarWidget.qml', 'PanelContent.qml', 'Model.js', 'i18n/en.json']) {
+    assert.doesNotMatch(readFileSync(new URL(file, dir), 'utf8'), /fixture|sample/i, file)
+  }
 })

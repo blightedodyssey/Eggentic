@@ -67,7 +67,10 @@ c.on("error", (err) => {
 ' "$MODEL_JS" "$SOCK_PATH"
 
 if command -v journalctl >/dev/null 2>&1; then
-  if journalctl --user -u omarchy-shell --since "30 seconds ago" --no-pager 2>/dev/null | grep -Ei 'eggentic\.aether.*(warn|error|failed)'; then
+  # Omarchy logs the shell under a tag, not a unit, and Quickshell puts the
+  # level ahead of the file name.
+  SHELL_LOG="$(journalctl --user -t omarchy-shell --since "${SMOKE_LOG_SINCE:-30 seconds ago}" --no-pager 2>/dev/null || true)"
+  if grep -F 'eggentic.aether' <<<"$SHELL_LOG" | grep -Ei 'warn|error|failed'; then
     echo "FAIL: omarchy-shell logged eggentic.aether warnings/errors" >&2
     exit 1
   fi

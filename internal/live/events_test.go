@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net"
 	"path/filepath"
@@ -158,6 +159,25 @@ func TestEventSyncInventorySubscribeReconcileAndDisconnect(t *testing.T) {
 	}
 	if !afterDisconnect.Stale {
 		t.Fatalf("expected stale=true after disconnect, got %+v", afterDisconnect)
+	}
+}
+
+type failingSnapshotSource struct{}
+
+func (failingSnapshotSource) Snapshot(uint64) (queue.Snapshot, error) {
+	return queue.Snapshot{}, errors.New("herdr is not running")
+}
+
+func TestEventSyncIsStaleUntilTheFirstInventory(t *testing.T) {
+	syncer := NewEventSync(queue.NewReducer(queue.NewFakeAdapter("")), failingSnapshotSource{}, nil)
+	if !syncer.SnapshotFrame().Stale {
+		t.Fatal("before the first inventory an empty queue must not read as an answer")
+	}
+	if err := syncer.RunOnce(context.Background()); err == nil {
+		t.Fatal("expected the inventory error")
+	}
+	if !syncer.SnapshotFrame().Stale {
+		t.Fatal("after a failed first inventory an empty queue must not read as an answer")
 	}
 }
 

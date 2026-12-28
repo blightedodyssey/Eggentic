@@ -44,6 +44,7 @@ type Server struct {
 	cfg           ServerConfig
 	expectedUID   uint32
 	listener      *net.UnixListener
+	claim         *os.File
 	mu            sync.Mutex
 	closed        bool
 	wg            sync.WaitGroup
@@ -61,7 +62,8 @@ func DefaultSocketPath() (string, error) {
 }
 
 // NewServer prepares the private 0700 runtime directory, binds the 0600 Unix
-// socket, and returns a ready-to-serve Server.
+// socket, and returns a ready-to-serve Server. It returns ErrSocketInUse when
+// another service already answers on the socket path.
 func NewServer(cfg ServerConfig) (*Server, error) {
 	if cfg.Provider == nil {
 		return nil, errors.New("ipc server requires a non-nil SnapshotProvider")
@@ -91,24 +93,20 @@ func NewServer(cfg ServerConfig) (*Server, error) {
 	if err := ensurePrivateDir(dir); err != nil {
 		return nil, err
 	}
-	// Remove a stale socket file if present (never remove non-sockets).
-	if fi, err := os.Lstat(cfg.SocketPath); err == nil {
-		if fi.Mode()&os.ModeSocket == 0 {
-			return nil, fmt.Errorf("refusing to overwrite non-socket path %s", cfg.SocketPath)
-		}
-		if err := os.Remove(cfg.SocketPath); err != nil {
-			return nil, fmt.Errorf("remove stale socket: %w", err)
-		}
+	claim, err := claimSocketPath(cfg.SocketPath)
+	if err != nil {
+		return nil, err
 	}
 
 	addr := &net.UnixAddr{Name: cfg.SocketPath, Net: "unix"}
 	ln, err := net.ListenUnix("unix", addr)
 	if err != nil {
+		_ = claim.Close()
 		return nil, fmt.Errorf("listen unix %s: %w", cfg.SocketPath, err)
 	}
 	if err := os.Chmod(cfg.SocketPath, 0o600); err != nil {
 		_ = ln.Close()
-		_ = os.Remove(cfg.SocketPath)
+		_ = claim.Close()
 		return nil, fmt.Errorf("chmod socket 0600: %w", err)
 	}
 
@@ -116,6 +114,7 @@ func NewServer(cfg ServerConfig) (*Server, error) {
 		cfg:         cfg,
 		expectedUID: expectedUID,
 		listener:    ln,
+		claim:       claim,
 	}, nil
 }
 
@@ -161,8 +160,9 @@ func (s *Server) Serve(ctx context.Context) error {
 	}
 }
 
-// Close stops accepting new connections, waits for active handlers, and removes
-// the Unix socket file.
+// Close stops accepting new connections, removes the Unix socket file, and only
+// then gives up the claim on its path. A successor needs that claim to start, so
+// its socket is never the one removed.
 func (s *Server) Close() error {
 	s.mu.Lock()
 	if s.closed {
@@ -173,8 +173,8 @@ func (s *Server) Close() error {
 	ln := s.listener
 	s.mu.Unlock()
 
-	err := ln.Close()
-	_ = os.Remove(s.cfg.SocketPath)
+	err := ln.Close() // Also unlinks the socket file.
+	_ = s.claim.Close()
 	return err
 }
 

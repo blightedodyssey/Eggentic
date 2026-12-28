@@ -5,16 +5,23 @@
     "other": "%1 need you"
   },
   "bar.stale": "AETHER · Stale",
+  "bar.offline": "AETHER · Offline",
   "tooltip.idle": "AETHER pilot · No pending decisions",
+  "tooltip.empty": "AETHER pilot · No agents connected",
+  "tooltip.loading": "AETHER pilot · Loading agents",
+  "tooltip.offline": "AETHER pilot · Can't load agents from the eggentic-aether service",
   "tooltip.pending": {
     "one": "AETHER pilot · %1 item waiting (%2)",
     "other": "AETHER pilot · %1 items waiting (%2)"
   },
-  "tooltip.stale": "AETHER pilot · Queue stale after disconnect. Refresh before focusing.",
+  "tooltip.stale": "AETHER pilot · The service can't read its agents right now",
   "panel.title": "AETHER",
-  "panel.scope_badge": "Pilot preview · Fixtures",
+  "panel.scope_badge": "Pilot preview",
   "panel.informational_badge": "Queue informational · Live focus off",
-  "panel.stale_banner": "Queue stale after disconnect. Refresh snapshot before focusing.",
+  "panel.stale_banner": "The eggentic-aether service can't read its agents right now, so this list may be out of date.",
+  "panel.offline": "Can't load agents. Check that the eggentic-aether service is running, then refresh.",
+  "panel.offline_outdated": "Can't load agents, so these cards are out of date. Check that the eggentic-aether service is running, then refresh.",
+  "panel.hidden": "%1 more not shown",
   "verb.do": "Do",
   "verb.make": "Make",
   "verb.arrange": "Arrange",
@@ -27,7 +34,8 @@
   "action.focus": "Focus pane",
   "action.back": "Back",
   "action.refresh": "Refresh",
-  "empty.queue": "No pending reviews in this fixture.",
+  "empty.loading": "Loading agents…",
+  "empty.queue": "No agents connected",
   "make.placeholder": "Make builders stay in draft mode during the P1 pilot.",
   "arrange.placeholder": "Workspace restore is deferred until P1 focus passes."
 }

@@ -4,7 +4,7 @@ import qs.Commons as Commons
 import "Model.js" as Model
 
 // Single AETHER pilot panel surface: three verbs (Do / Make / Arrange) and an
-// explicit, non-approval-assuming review queue backed by synthetic fixtures.
+// explicit, non-approval-assuming review queue.
 Column {
   id: root
 
@@ -13,7 +13,11 @@ Column {
   property bool queueStale: false
   property bool focusEnabled: false
   property bool hasPriorWindow: false
-  property var items: Model.fixtureItems()
+  property string serviceState: "loading"
+  // Already sanitized by Model.parseIpcFrame. Sanitizing again would drop the
+  // trusted-approval mark and escape the text twice.
+  property var items: []
+  property int hiddenCount: 0
 
   signal verbChosen(string verb)
   signal focusRequested(string itemId)
@@ -21,7 +25,8 @@ Column {
   signal refreshRequested()
 
   readonly property string currentVerb: Model.normalizeVerb(activeVerb)
-  readonly property var safeItems: Model.sanitizeItems(items)
+  readonly property string bannerKey: Model.bannerKey(serviceState, queueStale, items.length)
+  readonly property string emptyKey: Model.emptyKey(serviceState, queueStale)
 
   focus: true
   Keys.onPressed: function(event) {
@@ -123,24 +128,24 @@ Column {
     }
   }
 
-  // Stale warning banner shown after disconnect until snapshot refresh.
+  // Warning banner shown while the service can't be read or the queue is stale.
   Rectangle {
-    visible: root.queueStale
+    visible: root.bannerKey !== ""
     width: parent.width
-    height: visible ? staleLabel.implicitHeight + Style.space(12) : 0
+    height: visible ? bannerLabel.implicitHeight + Style.space(12) : 0
     radius: Style.space(8)
     color: "#33261E"
     border.width: 1
     border.color: "#F4B886"
 
     PlainText {
-      id: staleLabel
+      id: bannerLabel
       anchors.left: parent.left
       anchors.right: parent.right
       anchors.verticalCenter: parent.verticalCenter
       anchors.margins: Style.space(6)
       wrapMode: Text.WordWrap
-      text: root.strings.t("panel.stale_banner")
+      text: root.bannerKey !== "" ? root.strings.t(root.bannerKey) : ""
       color: "#F5F5FF"
       font.family: Style.font.family
       font.pixelSize: Style.font.body
@@ -154,16 +159,26 @@ Column {
     spacing: Style.space(8)
 
     PlainText {
-      visible: root.safeItems.length === 0
+      visible: root.items.length === 0 && root.emptyKey !== ""
       width: parent.width
-      text: root.strings.t("empty.queue")
+      text: root.emptyKey !== "" ? root.strings.t(root.emptyKey) : ""
+      color: Commons.Color.popups.textMuted || "#AEB7D0"
+      font.family: Style.font.family
+      font.pixelSize: Style.font.body
+    }
+
+    // Above the cards, because a long list runs off the panel.
+    PlainText {
+      visible: root.hiddenCount > 0
+      width: parent.width
+      text: root.strings.t("panel.hidden").arg(Commons.I18n.formatNumber(root.hiddenCount))
       color: Commons.Color.popups.textMuted || "#AEB7D0"
       font.family: Style.font.family
       font.pixelSize: Style.font.body
     }
 
     Repeater {
-      model: root.safeItems
+      model: root.items
 
       Rectangle {
         required property var modelData
