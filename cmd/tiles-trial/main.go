@@ -37,22 +37,26 @@ func main() {
 	keep := flag.Bool("keep", false, "keep the folder with the logs")
 	asJSON := flag.Bool("json", false, "print the results as JSON")
 	flag.Usage = func() {
-		fmt.Fprintln(os.Stderr, `tiles-trial goes to agents in disposable windows and back, in 20 cases. It
-opens and closes its own windows for a few minutes. Leave the keyboard and the
-mouse alone meanwhile. The agents are stand-ins: no account and no model takes
-part, and your own windows, settings and sessions are not touched. Don't start
-it from a fullscreen window: the first window that opens ends that.`)
+		fmt.Fprintln(os.Stderr, `tiles-trial goes to agents in disposable windows and back, in 20 cases, and once
+more as a click in the panel does. It opens and closes its own windows for a few
+minutes. Leave the keyboard and the mouse alone meanwhile. The agents are
+stand-ins: no account and no model takes part, and your own windows, settings
+and sessions are not touched. Don't start it from a fullscreen window: the first
+window that opens ends that.`)
 		flag.PrintDefaults()
 	}
 	flag.Parse()
 	rep, err := trial(*app, *elsewhere, *keep, strings.FieldsFunc(*only, func(r rune) bool { return r == ',' }))
-	exitOn(err)
+	if rep.Total == 0 || errors.Is(err, errStopped) {
+		exitOn(err)
+	}
 	if *asJSON {
 		exitOn(json.NewEncoder(os.Stdout).Encode(rep))
 	} else {
 		fmt.Print("\n", rep.FormatMarkdown())
 	}
 	fmt.Fprintf(os.Stderr, "\n%d of %d passed\n", rep.Passed, rep.Total)
+	exitOn(err)
 	if !rep.FocusSafe {
 		os.Exit(1)
 	}
@@ -149,6 +153,11 @@ func trial(app string, elsewhere int, keep bool, only []string) (rep pilot.Matri
 			fmt.Fprintf(os.Stderr, "%s %s: %s\n", c.ID, c.Name, how)
 		}
 	}, only...)
+	if len(only) == 0 && !d.stopped.Load() {
+		if err = d.click(); err == nil {
+			fmt.Fprintln(os.Stderr, "A click on a card, and one on Back: pass")
+		}
+	}
 	if d.stopped.Load() {
 		err = errStopped
 	}
