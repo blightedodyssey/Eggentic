@@ -23,7 +23,9 @@ BarWidget {
   // Previewable properties for `omarchy agent look plugin --set ...`.
   property int pendingCount: 0
   property bool queueStale: false
-  property bool focusEnabled: false
+  // Off until its cases have passed on a real desktop. Omarchy can switch it:
+  // omarchy bar set eggentic.aether focusEnabled true --json
+  property bool focusEnabled: setting("focusEnabled", false) === true
   property bool hasPriorWindow: false
   property string activeVerb: "do"
   property string previewSummary: ""
@@ -37,6 +39,9 @@ BarWidget {
   // An answer is due.
   property bool fetching: false
   property int retriesLeft: 0
+  // Why the last click led nowhere, as a string key; "" when there is nothing
+  // to say.
+  property string notice: ""
 
   readonly property int clampedPending: Model.clampCount(pendingCount)
   readonly property bool opened: popupOpen
@@ -90,6 +95,31 @@ BarWidget {
     popupOpen = false
   }
 
+  // A click on "Focus pane" or "Back". It is a command of its own, because the
+  // service's socket only tells and never acts. The panel closes first: while it
+  // has the keyboard, no window can get it.
+  function go(args) {
+    if (goer.running) return
+    root.close()
+    goer.verb = args[0]
+    goer.answer = ""
+    goer.command = [(Quickshell.env("HOME") || "") + "/.local/bin/eggentic-aether"].concat(args)
+    goer.running = true
+  }
+
+  // It went there, or the panel comes back and says why not.
+  function arrived() {
+    var result = Model.parseClick(goer.answer)
+    var all = root.bar !== null && typeof root.bar.moduleWidgets === "function"
+      ? root.bar.moduleWidgets(root.moduleName) : [root]
+    for (var i = 0; i < all.length; i++) if (all[i]) all[i].hasPriorWindow = result.back
+    if (result.went) return
+    root.notice = Model.noticeKey(goer.verb, result.why)
+    root.open()
+  }
+
+  onPopupOpenChanged: if (!popupOpen) notice = ""
+
   function togglePanel() {
     popupOpen = !popupOpen
     if (popupOpen) requestSnapshotEverywhere()
@@ -134,6 +164,16 @@ BarWidget {
         }
       }
     }
+  }
+
+  // Runs only for a click.
+  Process {
+    id: goer
+    property string verb: ""
+    property string answer: ""
+    stdout: StdioCollector { onStreamFinished: goer.answer = text }
+    // Also when it couldn't start.
+    onRunningChanged: if (!running) Qt.callLater(root.arrived)
   }
 
   // Runs only while an answer is due, so a service that hangs is reported too.
@@ -250,9 +290,12 @@ BarWidget {
               queueStale: root.queueStale
               focusEnabled: root.focusEnabled
               hasPriorWindow: root.hasPriorWindow
+              notice: root.notice
               items: root.queueItems
               onVerbChosen: function(v) { root.activeVerb = v }
               onRefreshRequested: root.requestSnapshotEverywhere()
+              onFocusRequested: function(itemId) { root.go(["show", itemId]) }
+              onBackRequested: root.go(["back"])
             }
           }
         }

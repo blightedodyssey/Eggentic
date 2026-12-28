@@ -141,6 +141,23 @@ function canFocusItem(item, queueStale, focusEnabled) {
   return item.id !== ""
 }
 
+// What the command behind "Focus pane" and "Back" printed. Without a readable
+// answer it didn't go anywhere.
+function parseClick(text) {
+  var result = null
+  try {
+    result = JSON.parse(String(text))
+  } catch (e) {}
+  if (!result || typeof result !== "object") result = {}
+  return { went: result.went === true, why: String(result.why || ""), back: result.back === true }
+}
+
+// Why a click led nowhere, as a string key.
+function noticeKey(verb, why) {
+  if (verb === "back" && why === "gone") return "notice.back_gone"
+  return ["gone", "busy", "nowhere"].indexOf(why) !== -1 ? "notice." + why : "notice.failed"
+}
+
 function utf8ByteLength(str) {
   var bytes = 0
   for (var i = 0; i < str.length; i++) {
@@ -322,6 +339,8 @@ if (typeof module !== "undefined" && module.exports) {
     bannerKey: bannerKey,
     emptyKey: emptyKey,
     canFocusItem: canFocusItem,
+    parseClick: parseClick,
+    noticeKey: noticeKey,
     buildClientFrame: buildClientFrame,
     parseIpcFrame: parseIpcFrame
   }

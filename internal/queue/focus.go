@@ -104,7 +104,7 @@ func (r *Reducer) Select(req SelectRequest) FocusOutcome {
 
 	if livePane.Busy {
 		return FocusOutcome{
-			Decision:      DecisionUnavailable,
+			Decision:      DecisionBusy,
 			Reason:        "its window is busy: somebody types there, or it has a question open",
 			PaneID:        livePane.Target.PaneID,
 			ProcessGen:    livePane.Target.ProcessGen,
@@ -226,7 +226,8 @@ func (r *Reducer) Back() FocusOutcome {
 			Reason:   "compositor window inventory unavailable",
 		}
 	}
-	if !hasWindow(windows, r.prior.WindowID) {
+	// The compositor may give a new window the number of a closed one.
+	if !hasWindow(windows, r.prior.WindowID) || (r.prior.AppID != "" && windowAppID(windows, r.prior.WindowID) != r.prior.AppID) {
 		closedID := r.prior.WindowID
 		r.prior = PriorFocus{}
 		return FocusOutcome{

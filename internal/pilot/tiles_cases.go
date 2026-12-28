@@ -244,7 +244,7 @@ func tileCases() []tileCase {
 			return out, errors.Join(err, t.keyboard(a, 0))
 		}},
 		{"T-17", "A box is open over the tiles", CatDetachedReconn, TargetTuple{
-			Decision: queue.DecisionUnavailable, PaneID: "site/2",
+			Decision: queue.DecisionBusy, PaneID: "site/2",
 		}, func(t *tileRun) (queue.FocusOutcome, error) {
 			a, err := t.site(TileWindow{})
 			if err != nil {
@@ -253,7 +253,7 @@ func tileCases() []tileCase {
 			if err := a.Box(true); err != nil {
 				return t.none(), err
 			}
-			if out := t.click(a, 1); out.Decision != queue.DecisionUnavailable {
+			if out := t.click(a, 1); out.Decision != queue.DecisionBusy {
 				return out, errors.New("it did not wait for the box")
 			}
 			if err := a.Box(false); err != nil {

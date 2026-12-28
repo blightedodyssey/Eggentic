@@ -12,6 +12,8 @@ Column {
   property string activeVerb: "do"
   property bool queueStale: false
   property bool focusEnabled: false
+  // Why the last click led nowhere, as a string key; "" for nothing to say.
+  property string notice: ""
   property bool hasPriorWindow: false
   property string serviceState: "loading"
   // Already sanitized by Model.parseIpcFrame. Doing it again would drop the
@@ -149,6 +151,16 @@ Column {
       font.family: Style.font.family
       font.pixelSize: Style.font.body
     }
+  }
+
+  PlainText {
+    visible: root.notice !== ""
+    width: parent.width
+    wrapMode: Text.WordWrap
+    text: root.notice !== "" ? root.strings.t(root.notice) : ""
+    color: Commons.Color.popups.text
+    font.family: Style.font.family
+    font.pixelSize: Style.font.body
   }
 
   // Verb content: Do (review queue), Make (deferred), Arrange (deferred).

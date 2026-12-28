@@ -40,7 +40,10 @@
     - A window that closed or crashed takes its cards with it. One that is still there but can't be read makes the list stale, and is tried again after 1, 5 and then every 30 seconds.
     - `trusted_structured_approval` counts only together with `blocked`. The card shows it. Nothing in the panel can answer it.
     - The widget keeps one connection open while the bar lives. The panel scrolls, shows all cards, and names its `focusTarget`: without that, no key reached it on Omarchy `4.0`.
-  - Going to an agent's tile (`internal/tiles`): the way to a tile of the agent app and back, with the same reducer as for Herdr panes. **Nothing uses it yet:** the service has no code for it, and "Focus pane" stays off until the 20 tile cases pass on the host with the person there.
+  - Going to an agent's tile (`internal/tiles`): the way to a tile of the agent app and back, with the same reducer as for Herdr panes. "Focus pane" and "Back" in the panel use it, and are **switched off** until the 20 tile cases pass on the host with the person there. Then `omarchy bar set eggentic.aether focusEnabled true --json` switches them on, and `false` off again.
+    - A click runs a command, `aether show CARD` or `aether back`. The service's socket still only tells, and refuses everything that acts. The card's ID says which run of the agent it was, so an old card leads nowhere.
+    - The panel closes before the command runs, because no window gets the keyboard while the panel has it. If it leads nowhere, the panel comes back and says why.
+    - The window for "Back" is kept in `$XDG_RUNTIME_DIR/borderline/back.json` between clicks. If that window closed, or its number belongs to another program by now, nothing happens.
     - It needs the app's door (its package `internal/door`): a second socket for each window in `$XDG_RUNTIME_DIR/borderline/doors/`, with two words. `look` says which tile has the keyboard and what Hyprland calls the window, and `show` goes to a tile as a click on it does. Neither answers, types, starts or stops anything.
     - The window is always the one that the app itself names. If it can't tell, as in tmux, nothing happens. Titles are never compared.
     - New refusal `unavailable`: somebody types in that window, or it has a question open. Nothing moves then.
