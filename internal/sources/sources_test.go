@@ -12,13 +12,19 @@ import (
 	"time"
 )
 
+// The first pause stays long enough to see that a list is stale.
+func init() { pauses = []time.Duration{time.Second, time.Millisecond, time.Millisecond} }
+
 // window plays an app with agents.
 type window struct {
 	*testing.T
 	path string
 	ln   *net.UnixListener
-	mu   sync.Mutex
-	conn []net.Conn
+
+	mu    sync.Mutex
+	conn  []net.Conn
+	sick  bool          // It hangs up instead of answering.
+	tried chan struct{} // Gets one for each time that it did.
 }
 
 func card(id, agent, state string, approval bool) string {
@@ -31,7 +37,8 @@ func frame(cards ...string) string {
 
 const ack = `{"protocol":"aether.ipc.v1","kind":"hello_ack","read_only":true}`
 
-// open puts the socket of a window in its place once it answers.
+// open puts the socket of a window in its place once it answers. With an empty
+// first answer it is sick.
 func open(t *testing.T, dir, name string, answers ...string) *window {
 	t.Helper()
 	early := filepath.Join(dir, "."+name)
@@ -40,7 +47,7 @@ func open(t *testing.T, dir, name string, answers ...string) *window {
 		t.Fatal(err)
 	}
 	ln.SetUnlinkOnClose(false)
-	w := &window{T: t, path: filepath.Join(dir, name+".sock"), ln: ln}
+	w := &window{T: t, path: filepath.Join(dir, name+".sock"), ln: ln, sick: answers[0] == "", tried: make(chan struct{}, 100)}
 	go func() {
 		for {
 			conn, err := ln.Accept()
@@ -56,8 +63,13 @@ func open(t *testing.T, dir, name string, answers ...string) *window {
 				_, _ = r.ReadString('\n')
 				w.mu.Lock()
 				defer w.mu.Unlock()
+				if w.sick {
+					conn.Close()
+					w.tried <- struct{}{}
+					return
+				}
 				w.conn = append(w.conn, conn)
-				fmt.Fprintln(conn, strings.Join(answers, "\n"))
+				fmt.Fprintln(conn, strings.TrimSpace(strings.Join(answers, "\n")))
 			}()
 		}
 	}()
@@ -226,4 +238,78 @@ func TestFolderIsPrivateAndComesBack(t *testing.T) {
 	}
 	open(t, dir, "a", ack, frame(card("1", "Claude", "idle", false)))
 	v.shows("a/1 Claude idle")
+}
+
+// Somebody can put a new folder in its place at once, before the service looks.
+func TestFolderIsReplaced(t *testing.T) {
+	for name, remove := range map[string]func(dir string) error{
+		"removed": os.RemoveAll,
+		"moved":   func(dir string) error { return os.Rename(dir, dir+".old") },
+	} {
+		t.Run(name, func(t *testing.T) {
+			v, dir := start(t)
+			if err := remove(dir); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Mkdir(dir, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			open(t, dir, "a", ack, frame(card("1", "Claude", "idle", false)))
+			v.shows("a/1 Claude idle")
+			open(t, dir, "b", ack, frame(card("1", "Codex", "idle", false)))
+			v.shows("a/1 Claude idle", "b/1 Codex idle")
+			if fi, err := os.Stat(dir); err != nil || fi.Mode().Perm() != 0o700 {
+				t.Fatal(fi, err)
+			}
+		})
+	}
+}
+
+// The folder above the sockets can be one that others use too.
+func TestFolderAboveIsLeftAlone(t *testing.T) {
+	above := t.TempDir()
+	if err := os.Chmod(above, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Follow(t.Context(), filepath.Join(above, "sources"), t.Logf); err != nil {
+		t.Fatal(err)
+	}
+	if fi, err := os.Stat(above); err != nil || fi.Mode().Perm() != 0o755 {
+		t.Fatal(fi, err)
+	}
+}
+
+// An app that can't be read for a long time comes back by itself.
+func TestSickWindowComesBack(t *testing.T) {
+	v, dir := start(t)
+	open(t, dir, "a", ack, frame(card("1", "Claude", "idle", false)))
+	b := open(t, dir, "b", "", ack, frame(card("1", "Codex", "working", false)))
+	for range len(pauses) + 3 {
+		select {
+		case <-b.tried:
+		case <-time.After(20 * time.Second):
+			t.Fatal("the service gave up")
+		}
+	}
+	v.shows("a/1 Claude idle", "stale")
+	b.mu.Lock()
+	b.sick = false
+	b.mu.Unlock()
+	v.shows("b/1 Codex working", "a/1 Claude idle")
+}
+
+// The same state again is no news.
+func TestOnlyChangesAreTold(t *testing.T) {
+	v, dir := start(t)
+	a := open(t, dir, "a", ack, frame(card("1", "Claude", "idle", false)))
+	v.shows("a/1 Claude idle")
+	before := v.Snapshot().Epoch
+	for range 3 {
+		a.say(frame(card("1", "Claude", "idle", false)))
+	}
+	a.say(frame(card("1", "Claude", "working", false)))
+	v.shows("a/1 Claude working")
+	if now := v.Snapshot().Epoch; now != before+1 {
+		t.Fatalf("%d changes were told, not one", now-before)
+	}
 }

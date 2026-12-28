@@ -105,6 +105,13 @@ func Watch(ctx context.Context, sockPath string, show func(QueueSnapshotFrame)) 
 		}
 		_ = conn.SetDeadline(time.Time{})
 		show(snap)
+		// The other side can be a program with a fault that never stops
+		// talking. A sound one waits twice as long, so this never falls behind.
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(watchPause / 2):
+		}
 	}
 }
 

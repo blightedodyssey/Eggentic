@@ -34,9 +34,9 @@
     - `scripts/deploy-local.sh` restarts `omarchy-shell`, which can otherwise keep running the plugin code it loaded first.
     - In `BarWidget.qml`, never disconnect the `Socket` inside `onError`: Quickshell `0.3.2` crashes the whole shell.
   - Real cards (`internal/sources`, `internal/ipc/watch.go`): the bar shows the agents of every open window of the agent app that is built in `Hack.s-new`. **Not deployed on the host yet.** It needs that app's own side too, its package `internal/feed`.
-    - Each window puts a read-only `aether.ipc.v1` socket into `$XDG_RUNTIME_DIR/aether/sources/` once it answers, and takes it away before it hangs up. Any other app can do the same. The service finds the sockets with inotify, so there is no polling and nothing to configure. With `--herdr-socket` it reads Herdr instead.
+    - Each window puts a read-only `aether.ipc.v1` socket into `$XDG_RUNTIME_DIR/aether/sources/` once it answers, and takes it away before it hangs up. Any other app can do the same, but it has to hang up on its readers before it uses a socket's name again. The service finds the sockets with inotify, so there is no polling and nothing to configure. With `--herdr-socket` it reads Herdr instead, and `watch` gets only the first snapshot.
     - New request `watch`: a snapshot now and after every change, at most ten a second. `get_snapshot` still works. Everything else is refused as before.
-    - A window that closed or crashed takes its cards with it. One that is still there but can't be read makes the list stale.
+    - A window that closed or crashed takes its cards with it. One that is still there but can't be read makes the list stale, and is tried again after 1, 5 and then every 30 seconds.
     - `trusted_structured_approval` counts only together with `blocked`. The card shows it. Nothing in the panel can answer it.
     - The widget keeps one connection open while the bar lives. The panel scrolls, shows all cards, and names its `focusTarget`: without that, no key reached it on Omarchy `4.0`.
 - **Next scope:**

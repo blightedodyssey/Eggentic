@@ -7,11 +7,13 @@ package sources
 
 import (
 	"context"
+	"encoding/binary"
 	"errors"
 	"io/fs"
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -24,8 +26,9 @@ import (
 
 const suffix = ".sock"
 
-// pauses are the waits before an app that answers, but not as it should, is
-// tried again. After the last one its socket has to change first.
+// pauses are the waits before an app that is there, but can't be read, is tried
+// again. The last one repeats, because an app that hangs can come back without
+// a change in the folder.
 var pauses = []time.Duration{time.Second, 5 * time.Second, 30 * time.Second}
 
 // steady is how long a connection has to last for the pauses to begin anew.
@@ -62,10 +65,9 @@ func Follow(ctx context.Context, dir string, logf func(format string, args ...an
 
 // look makes the folder and asks the kernel to report what happens in it.
 func (s *Set) look() (*os.File, error) {
-	for _, dir := range []string{filepath.Dir(s.dir), s.dir} {
-		if err := ipc.EnsurePrivateDir(dir); err != nil {
-			return nil, err
-		}
+	// Only this one. The folder above it can be anybody's.
+	if err := ipc.EnsurePrivateDir(s.dir); err != nil {
+		return nil, err
 	}
 	fd, err := syscall.InotifyInit1(syscall.IN_CLOEXEC | syscall.IN_NONBLOCK)
 	if err != nil {
@@ -84,13 +86,12 @@ func (s *Set) run(ctx context.Context, events *os.File) {
 	for {
 		stop := context.AfterFunc(ctx, func() { _ = events.Close() })
 		for {
-			// What happened does not matter: the folder says how things are now.
-			if _, err := events.Read(buf); err != nil {
+			n, err := events.Read(buf)
+			if err != nil || gone(buf[:n]) {
 				break
 			}
-			if _, err := os.Stat(s.dir); err != nil {
-				break // The folder itself is gone, and so is the watch.
-			}
+			// What else happened does not matter: the folder says how things
+			// are now.
 			s.scan(ctx)
 		}
 		stop()
@@ -109,6 +110,19 @@ func (s *Set) run(ctx context.Context, events *os.File) {
 		}
 		s.scan(ctx)
 	}
+}
+
+// gone reports whether the folder itself was removed or moved, and the watch
+// with it. There can be a new one with the same name already.
+func gone(events []byte) bool {
+	for len(events) >= syscall.SizeofInotifyEvent {
+		// An event is wd, mask, cookie and the length of the name after it.
+		if binary.NativeEndian.Uint32(events[4:])&(syscall.IN_DELETE_SELF|syscall.IN_MOVE_SELF|syscall.IN_IGNORED) != 0 {
+			return true
+		}
+		events = events[syscall.SizeofInotifyEvent+int(binary.NativeEndian.Uint32(events[12:])):]
+	}
+	return false
 }
 
 // scan starts to follow the sockets that are new, and wakes those that follow
@@ -158,16 +172,15 @@ func (s *Set) follow(ctx context.Context, name string, a *app) {
 		if !a.stale { // Only this goroutine changes it.
 			s.set(a, a.items, true)
 		}
-		var pause <-chan time.Time
-		if try < len(pauses) {
-			pause = time.After(pauses[try])
+		pause := pauses[min(try, len(pauses)-1)]
+		if try < len(pauses) { // After that it is no news any more.
+			try++
+			s.logf("%s can't be read, next try in %v: %v", name, pause, err)
 		}
-		s.logf("%s can't be read: %v", name, err)
 		select {
 		case <-ctx.Done():
 			return
-		case <-pause:
-			try++
+		case <-time.After(pause):
 		case <-a.wake:
 		}
 	}
@@ -202,6 +215,9 @@ func (s *Set) drop(name string, a *app) bool {
 func (s *Set) set(a *app, items []ipc.SnapshotItem, stale bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if a.stale == stale && slices.Equal(a.items, items) {
+		return
+	}
 	a.items, a.stale = items, stale
 	s.tell()
 }

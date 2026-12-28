@@ -127,6 +127,65 @@ func TestWatchLeavesOutWhatIsOld(t *testing.T) {
 	}
 }
 
+// An app that never stops talking is read slowly, so it has to wait.
+func TestWatchReadsSlowly(t *testing.T) {
+	ln, err := net.Listen("unix", filepath.Join(t.TempDir(), "a"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	go func() {
+		conn, err := ln.Accept()
+		if err != nil {
+			return
+		}
+		defer conn.Close()
+		_ = WriteBoundedFrame(conn, HelloAckFrame{Protocol: ProtocolVersion, Kind: KindHelloAck, ReadOnly: true})
+		for WriteBoundedFrame(conn, BuildQueueSnapshotFrame(nil, queue.Stats{})) == nil {
+		}
+	}()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	var seen int
+	began := time.Now()
+	_ = Watch(ctx, ln.Addr().String(), func(QueueSnapshotFrame) {
+		if seen++; seen == 4 {
+			cancel()
+		}
+	})
+	if took := time.Since(began); seen != 4 || took < 3*watchPause/2 {
+		t.Fatalf("%d snapshots in %v", seen, took)
+	}
+}
+
+// Somebody who asks all the time does not keep the server from ending.
+func TestServerEndsWhileSomebodyAsks(t *testing.T) {
+	srv, done := serve(t, ServerConfig{Provider: newBoard().snapshot})
+	conn, err := net.Dial("unix", srv.SocketPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	answered := make(chan struct{}, 1)
+	go func() {
+		r := bufio.NewScanner(conn)
+		for kind := KindHello; ; kind = KindGetSnapshot {
+			if WriteBoundedFrame(conn, ClientFrame{Protocol: ProtocolVersion, Kind: kind}) != nil || !r.Scan() {
+				return
+			}
+			select {
+			case answered <- struct{}{}:
+			default:
+			}
+		}
+	}()
+	take(t, answered)
+	_ = srv.Close()
+	if err := take(t, done); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestWatchAnswersAndStaysReadOnly(t *testing.T) {
 	b := newBoard()
 	srv, _ := serve(t, ServerConfig{Provider: b.snapshot, Changed: b.next})

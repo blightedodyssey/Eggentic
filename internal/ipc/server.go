@@ -205,6 +205,11 @@ func (s *Server) handleConn(conn *net.UnixConn) {
 	handshaked := false
 
 	for {
+		select {
+		case <-s.done:
+			return // A peer that keeps asking must not hold up the end.
+		default:
+		}
 		_ = conn.SetReadDeadline(time.Now().Add(s.cfg.ReadTimeout))
 		raw, err := ReadBoundedFrame(reader)
 		if err != nil {
