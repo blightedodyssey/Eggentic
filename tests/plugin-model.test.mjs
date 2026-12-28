@@ -13,7 +13,7 @@ test('sanitizeText neutralizes HTML/img markup injection and strips control char
   assert.ok(!out.includes('>'), 'output must escape closing tag')
   assert.ok(!out.includes('\n'), 'output must flatten newlines')
   assert.ok(!out.includes('\x00'), 'output must strip control chars')
-  assert.ok(out.includes('&lt;img'), 'expected escaped markup')
+  assert.ok(out.includes('\u2039img'), 'expected neutralized markup')
 })
 
 test('sanitizeText enforces maximum length with ellipsis', () => {
@@ -21,6 +21,13 @@ test('sanitizeText enforces maximum length with ellipsis', () => {
   const out = Model.sanitizeText(long, 40)
   assert.ok(out.length <= 40, `expected length <= 40, got ${out.length}`)
   assert.ok(out.endsWith('\u2026'))
+})
+
+test('sanitizeText keeps ordinary signs, also when it runs twice, and drops hidden ones', () => {
+  const name = 'R&D "x" 100%'
+  assert.equal(Model.sanitizeText(name, 40), name)
+  assert.equal(Model.sanitizeText(Model.sanitizeText('a<b & c>', 40), 40), 'a\u2039b & c\u203A')
+  assert.equal(Model.sanitizeText('a\u202Eb\u200B\u2066c\u009Bd', 40), 'abc d')
 })
 
 test('sanitizeItems bounds collection size and never treats blocked as approval', () => {
@@ -73,6 +80,8 @@ test('buildClientFrame emits read-only aether.ipc.v1 frames and blocks actions',
   assert.equal(hello, '{"protocol":"aether.ipc.v1","kind":"hello"}\n')
   const snap = Model.buildClientFrame('get_snapshot')
   assert.equal(snap, '{"protocol":"aether.ipc.v1","kind":"get_snapshot"}\n')
+  const watch = Model.buildClientFrame('watch')
+  assert.equal(watch, '{"protocol":"aether.ipc.v1","kind":"watch"}\n')
   assert.equal(Model.buildClientFrame('approve'), null)
   assert.equal(Model.buildClientFrame('consent'), null)
   assert.equal(Model.buildClientFrame('submit'), null)
@@ -118,9 +127,11 @@ test('parseIpcFrame parses valid hello_ack, queue_snapshot, and error frames', (
   assert.equal(snap.stale, false)
   assert.equal(snap.items.length, 2)
   assert.equal(snap.items[0].project, 'proj-forge')
-  assert.equal(snap.items[0].agent, '&lt;b&gt;claude&lt;/b&gt;')
+  assert.equal(snap.items[0].agent, '\u2039b\u203Aclaude\u2039/b\u203A')
   assert.equal(snap.items[0].isApproval, false)
   assert.equal(snap.items[0].source, 'ipc.snapshot')
+  assert.equal(Model.sourceOf('app-20260102-abcd/1.claude.1'), 'app')
+  assert.equal(Model.sourceOf('../x-/<b>'), 'ipc.snapshot')
   assert.equal(Model.stateLabelKey(snap.items[0]), 'state.blocked_non_approval')
   assert.ok(!snap.items[0].summary.includes('<'))
   assert.equal(snap.items[1].isApproval, true)
@@ -129,7 +140,7 @@ test('parseIpcFrame parses valid hello_ack, queue_snapshot, and error frames', (
   const errFrame = Model.parseIpcFrame('{"protocol":"aether.ipc.v1","kind":"error","error":"<bad>\\nframe"}')
   assert.equal(errFrame.ok, true)
   assert.equal(errFrame.kind, 'error')
-  assert.equal(errFrame.error, '&lt;bad&gt; frame')
+  assert.equal(errFrame.error, '\u2039bad\u203A frame')
 })
 
 test('parseIpcFrame propagates stale flag onto snapshot items and caps displayed items', () => {
@@ -203,7 +214,7 @@ test('firstActionableText describes the first item that needs the person, not th
     { id: '1', project: 'alpha', agent: 'claude', observedState: 'working', summary: 'still busy' },
     { id: '2', project: 'beta', agent: 'codex', observedState: 'blocked', summary: 'which branch?' },
   ])
-  assert.equal(Model.firstActionableText(items), 'which branch?')
+  assert.equal(Model.firstActionableText(items), 'beta / codex: which branch?')
   items[1].summary = ''
   assert.equal(Model.firstActionableText(items), 'beta / codex')
   assert.equal(Model.firstActionableText(items.slice(0, 1)), '')

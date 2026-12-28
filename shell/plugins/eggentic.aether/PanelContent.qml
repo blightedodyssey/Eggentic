@@ -14,8 +14,8 @@ Column {
   property bool focusEnabled: false
   property bool hasPriorWindow: false
   property string serviceState: "loading"
-  // Already sanitized by Model.parseIpcFrame. Sanitizing again would drop the
-  // trusted-approval mark and escape the text twice.
+  // Already sanitized by Model.parseIpcFrame. Doing it again would drop the
+  // trusted-approval mark.
   property var items: []
   property int hiddenCount: 0
 

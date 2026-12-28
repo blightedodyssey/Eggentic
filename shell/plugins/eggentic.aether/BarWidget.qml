@@ -7,10 +7,11 @@ import qs.Ui
 import "Model.js" as Model
 
 // Isolated AETHER pilot bar widget.
-// - No polling loop, timer, or background process at idle. A failed or
-//   stale fetch is tried again three times, then the widget waits for the person.
-// - Read-only aether.ipc.v1 Unix-socket snapshot fetch when the bar starts, when
-//   the panel opens, and on Refresh (never outside a live bar).
+// - No polling loop, timer, or background process at idle. While the bar lives,
+//   one read-only aether.ipc.v1 Unix socket stays open, and the service sends
+//   every change through it (never outside a live bar).
+// - A lost connection is tried again three times, then the widget waits for the
+//   person. Opening the panel and Refresh ask whether the service still answers.
 // - Popup panel is created on demand only when clicked in a live bar.
 // - Dynamic text passed to shared tooltip sinks is neutralized through Model.js.
 BarWidget {
@@ -30,9 +31,10 @@ BarWidget {
   property bool liveIpcEnabled: true
   property var queueItems: []
   property int snapshotEpoch: 0
-  // "loading" until the first fetch ends, then how the last one ended:
-  // "ready" or "unavailable".
+  // "loading" until the service first answers or fails to, then "ready" or
+  // "unavailable".
   property string serviceState: "loading"
+  // An answer is due.
   property bool fetching: false
   property int retriesLeft: 0
   property int hiddenCount: 0
@@ -57,17 +59,28 @@ BarWidget {
   function fetch() {
     if (!root.liveIpcEnabled || root.bar === null || root.fetching) return
     root.fetching = true
-    if (root.ipcSocketPath === "") root.finishFetch(false)
+    if (root.ipcSocketPath === "") root.lost()
+    else if (ipcSocket.connected) ipcSocket.send("get_snapshot")
     else ipcSocket.connected = true
   }
 
-  // Records how the current fetch ended. After a failure the cards on show
-  // count as stale.
-  function finishFetch(ok) {
-    if (!root.fetching) return
+  function show(frame) {
+    root.queueItems = frame.items
+    root.snapshotEpoch = frame.epoch
+    root.queueStale = frame.stale
+    root.hiddenCount = frame.hidden
+    root.pendingCount = frame.actionable
+    root.previewSummary = Model.firstActionableText(frame.items)
     root.fetching = false
-    root.serviceState = ok ? "ready" : "unavailable"
-    if (!ok) root.queueStale = true
+    root.serviceState = "ready"
+    root.retriesLeft = 3
+  }
+
+  // Nothing comes from the service any more, so the cards on show are stale.
+  function lost() {
+    root.fetching = false
+    root.serviceState = "unavailable"
+    root.queueStale = true
   }
 
   function open() {
@@ -89,47 +102,33 @@ BarWidget {
   // until the bar lists this widget too, so a new monitor updates the others.
   onBarChanged: Qt.callLater(root.requestSnapshotEverywhere)
 
-  // One-shot read-only aether.ipc.v1 client: connects on demand, completes
-  // hello -> hello_ack -> get_snapshot -> queue_snapshot, then disconnects so
-  // idle widgets hold zero open sockets, timers, or polling loops.
+  // Read-only aether.ipc.v1 client: hello -> hello_ack -> watch, and then a
+  // queue_snapshot now and after every change.
   Socket {
     id: ipcSocket
     path: root.ipcSocketPath
     connected: false
 
+    function send(kind) {
+      write(Model.buildClientFrame(kind))
+      flush()
+    }
+
     onConnectedChanged: {
-      if (connected) {
-        write(Model.buildClientFrame("hello"))
-        flush()
-      } else {
-        root.finishFetch(false)
-      }
+      if (connected) send("hello")
+      else root.lost()
     }
     // Never disconnect in here. Quickshell 0.3 drops the socket itself right
     // after this handler, and takes the whole shell down if it is already gone.
-    onError: root.finishFetch(false)
+    onError: root.lost()
 
     parser: SplitParser {
       splitMarker: "\n"
       onRead: function(line) {
-        if (!root.fetching) return
         var frame = Model.parseIpcFrame(String(line))
-        if (frame.ok && frame.kind === "hello_ack") {
-          ipcSocket.write(Model.buildClientFrame("get_snapshot"))
-          ipcSocket.flush()
-          return
-        }
-        var answered = frame.ok && frame.kind === "queue_snapshot"
-        if (answered) {
-          root.queueItems = frame.items
-          root.snapshotEpoch = frame.epoch
-          root.queueStale = frame.stale
-          root.hiddenCount = frame.hidden
-          root.pendingCount = frame.actionable
-          root.previewSummary = Model.firstActionableText(frame.items)
-        }
-        root.finishFetch(answered)
-        ipcSocket.connected = false
+        if (frame.ok && frame.kind === "hello_ack") ipcSocket.send("watch")
+        else if (frame.ok && frame.kind === "queue_snapshot") root.show(frame)
+        else ipcSocket.connected = false
       }
     }
   }
@@ -139,15 +138,15 @@ BarWidget {
     interval: 3000
     running: root.fetching
     onTriggered: {
-      root.finishFetch(false)
+      root.lost()
       ipcSocket.connected = false
     }
   }
 
-  // The service can start after the bar, and its first list can still be stale.
+  // The service can start after the bar, or start again.
   Timer {
     interval: 5000
-    running: root.queueStale && !root.fetching && root.retriesLeft > 0
+    running: root.serviceState === "unavailable" && !root.fetching && root.retriesLeft > 0
     onTriggered: {
       root.retriesLeft--
       root.fetch()
@@ -172,7 +171,7 @@ BarWidget {
     if (root.serviceState === "unavailable") return Model.sanitizeText(tr.t("tooltip.offline"), Model.MAX_TOOLTIP_LEN)
     if (root.queueStale) return Model.sanitizeText(tr.t("tooltip.stale"), Model.MAX_TOOLTIP_LEN)
     if (root.clampedPending > 0) {
-      var detail = Model.sanitizeText(root.previewSummary, Model.MAX_TITLE_LEN)
+      var detail = Model.sanitizeText(root.previewSummary, Model.MAX_SUMMARY_LEN)
       return Model.sanitizeText(
         tr.tn("tooltip.pending", root.clampedPending)
           .arg(Commons.I18n.formatNumber(root.clampedPending))
@@ -220,20 +219,38 @@ BarWidget {
         PanelKeyCatcher {
           anchors.fill: parent
           onCloseRequested: root.close()
+          onMoveRequested: function(dx, dy) { scroller.scrollBy(dy * Style.space(60)) }
 
-          PanelContent {
-            id: content
-            width: parent.width
-            strings: tr
-            activeVerb: root.activeVerb
-            serviceState: root.serviceState
-            queueStale: root.queueStale
-            focusEnabled: root.focusEnabled
-            hasPriorWindow: root.hasPriorWindow
-            items: root.queueItems
-            hiddenCount: root.hiddenCount
-            onVerbChosen: function(v) { root.activeVerb = v }
-            onRefreshRequested: root.requestSnapshotEverywhere()
+          Flickable {
+            id: scroller
+            anchors.fill: parent
+            contentWidth: width
+            contentHeight: content.implicitHeight
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            flickableDirection: Flickable.VerticalFlick
+            interactive: contentHeight > height
+
+            function scrollBy(dy) {
+              contentY = Math.max(0, Math.min(contentHeight - height, contentY + dy))
+            }
+
+            WheelScroll { flickable: scroller }
+
+            PanelContent {
+              id: content
+              width: scroller.width
+              strings: tr
+              activeVerb: root.activeVerb
+              serviceState: root.serviceState
+              queueStale: root.queueStale
+              focusEnabled: root.focusEnabled
+              hasPriorWindow: root.hasPriorWindow
+              items: root.queueItems
+              hiddenCount: root.hiddenCount
+              onVerbChosen: function(v) { root.activeVerb = v }
+              onRefreshRequested: root.requestSnapshotEverywhere()
+            }
           }
         }
       }

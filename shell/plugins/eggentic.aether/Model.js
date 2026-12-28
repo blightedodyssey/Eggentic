@@ -19,14 +19,16 @@ var VALID_STATES = {
 }
 
 // Neutralize markup characters and control bytes before passing dynamic text
-// to any shared tooltip, notification, or plain-text sink.
+// to any shared tooltip, notification, or plain-text sink. Without "<" no sink
+// takes text for markup, so "&" can stay as it is. Doing it twice is harmless.
 function sanitizeText(raw, maxLen) {
   var limit = (typeof maxLen === "number" && maxLen > 0) ? maxLen : MAX_SUMMARY_LEN
   var str = (raw === null || raw === undefined) ? "" : String(raw)
   // Replace control chars and newlines with single spaces.
-  str = str.replace(/[\u0000-\u001F\u007F]+/g, " ")
-  // Neutralize markup delimiters so AutoText sinks cannot parse HTML/rich tags.
-  str = str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+  str = str.replace(/[\u0000-\u001F\u007F-\u009F]+/g, " ")
+  // Invisible characters, and those that change the direction of the rest.
+  str = str.replace(/[\u061C\u200B\u200E\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/g, "")
+  str = str.replace(/</g, "\u2039").replace(/>/g, "\u203A")
   str = str.replace(/\s+/g, " ").trim()
   if (str.length > limit) {
     str = str.slice(0, Math.max(1, limit - 1)).trim() + "\u2026"
@@ -53,7 +55,7 @@ function sanitizeItem(entry, index) {
   var projectVal = (entry.project !== undefined) ? entry.project : entry.project_id
   var agentVal = (entry.agent !== undefined) ? entry.agent : entry.agent_name
   return {
-    id: sanitizeText(entry.id || ("item-" + (index + 1)), MAX_TITLE_LEN),
+    id: sanitizeText(entry.id || ("item-" + (index + 1)), MAX_SUMMARY_LEN),
     project: sanitizeText(projectVal || "unknown project", MAX_TITLE_LEN),
     agent: sanitizeText(agentVal || "unknown agent", MAX_TITLE_LEN),
     observedState: normalizeState(entry.observedState || entry.state),
@@ -102,11 +104,19 @@ function countActionable(items) {
   return Array.isArray(items) ? clampCount(items.filter(isActionable).length) : 0
 }
 
-// Tooltip detail: what the first item that needs the person says, or else who
-// it is. Empty when nothing needs them.
+// Tooltip detail: who the first item is that needs the person, and why. Empty
+// when nothing needs them.
 function firstActionableText(items) {
   var first = Array.isArray(items) ? items.find(isActionable) : undefined
-  return first ? (first.summary || (first.project + " / " + first.agent)) : ""
+  if (!first) return ""
+  return first.project + " / " + first.agent + (first.summary ? ": " + first.summary : "")
+}
+
+// The app that an agent runs in. The service puts the name of the app's socket
+// in front of an id, such as "app-session/pane".
+function sourceOf(id) {
+  var app = /^([A-Za-z0-9]+)-[^\/]*\/[^\/]*$/.exec(String(id))
+  return app ? app[1] : "ipc.snapshot"
 }
 
 // The panel's banner above the cards, as a string key; "" for no banner.
@@ -169,7 +179,7 @@ var SNAPSHOT_ITEM_KEYS = {
 // Build a read-only newline-delimited aether.ipc.v1 client request frame.
 // Returns null for any disallowed or action/consent kind.
 function buildClientFrame(kind) {
-  if (kind !== "hello" && kind !== "get_snapshot") return null
+  if (kind !== "hello" && kind !== "get_snapshot" && kind !== "watch") return null
   return JSON.stringify({ protocol: IPC_PROTOCOL, kind: kind }) + "\n"
 }
 
@@ -265,7 +275,7 @@ function parseIpcFrame(rawLine) {
         state: item.state,
         summary: item.summary,
         trusted_structured_approval: item.trusted_structured_approval === true,
-        source: "ipc.snapshot",
+        source: sourceOf(item.id),
         stale: parsed.stale === true
       })
     }
@@ -307,6 +317,7 @@ if (typeof module !== "undefined" && module.exports) {
     clampCount: clampCount,
     countActionable: countActionable,
     firstActionableText: firstActionableText,
+    sourceOf: sourceOf,
     bannerKey: bannerKey,
     emptyKey: emptyKey,
     canFocusItem: canFocusItem,
