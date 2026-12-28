@@ -39,9 +39,6 @@ cp -a "$PLUGIN_SRC/." "$PLUGIN_DST/"
 
 if command -v omarchy >/dev/null 2>&1; then
   omarchy plugin validate "$PLUGIN_DST"
-  if [[ -f "$SHELL_JSON" ]] && ! grep -q '"eggentic.aether"' "$SHELL_JSON"; then
-    omarchy bar put eggentic.aether --after omarchy.agents
-  fi
 fi
 
 mkdir -p "$UNIT_DIR"
@@ -78,6 +75,13 @@ SMOKE_LOG_SINCE="$(date '+%F %T')"
 if command -v omarchy >/dev/null 2>&1 && ! omarchy restart shell; then
   echo "FAIL: everything is installed, but restarting the Omarchy shell failed (reason above), so the bar may still show the old panel. If the session is locked, unlock it, then run this again." >&2
   exit 1
+fi
+
+# Only the restarted shell surely knows a plugin that was not there before. A
+# widget that is already on the bar stays where it is. shell.json doesn't tell
+# whether it is, because a theme can bring a bar of its own.
+if command -v omarchy >/dev/null 2>&1; then
+  omarchy bar put eggentic.aether --after omarchy.agents
 fi
 
 # The restart returns before the plugin has loaded, and a service that can't
