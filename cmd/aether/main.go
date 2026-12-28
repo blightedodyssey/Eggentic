@@ -35,6 +35,10 @@ func main() {
 		runServe(os.Args[2:])
 	case "show", "back":
 		runClick(os.Args[1:])
+	case "make":
+		runMake(os.Args[2:])
+	case "tool":
+		runTool(os.Args[2:])
 	case "profile":
 		runProfile(os.Args[2:])
 	case "measure":
@@ -64,6 +68,9 @@ Usage:
                                                  Manual-start read-only Unix-socket IPC server (borderline.ipc.v1)
   aether show CARD                               What the panel's "Focus pane" runs: go to the agent on that card
   aether back                                    What its "Back" runs: go to the window that the last show left
+  aether make [--panel | --json | --markdown]    Run the 18-case isolation matrix of Make, or answer the panel
+  aether tool serve mcp/NAME | api/NAME          Offer a published connection or action to an agent (MCP over stdio)
+  aether tool run NAME                           Run a published CLI profile
   aether profile backup  --profile DIR --backup DIR
   aether profile verify  --profile DIR --backup DIR
   aether profile restore --profile DIR --backup DIR
