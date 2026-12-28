@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+RUNTIME_DIR="${XDG_RUNTIME_DIR:-}"
+if [[ -z "$RUNTIME_DIR" ]]; then
+  echo "FAIL: XDG_RUNTIME_DIR is unset" >&2
+  exit 1
+fi
+
+SOCK_DIR="$RUNTIME_DIR/aether"
+SOCK_PATH="$SOCK_DIR/aether.sock"
+
+DIR_MODE=$(stat -c '%a' "$SOCK_DIR")
+SOCK_MODE=$(stat -c '%a' "$SOCK_PATH")
+if [[ "$DIR_MODE" != "700" || "$SOCK_MODE" != "600" ]]; then
+  echo "FAIL: expected 700/600 on $SOCK_DIR / $SOCK_PATH, got $DIR_MODE / $SOCK_MODE" >&2
+  exit 1
+fi
+
+CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
+MODEL_JS="$CONFIG_HOME/omarchy/plugins/eggentic.aether/Model.js"
+if [[ ! -f "$MODEL_JS" ]]; then
+  MODEL_JS="$ROOT/shell/plugins/eggentic.aether/Model.js"
+fi
+
+node -e '
+const net = require("net");
+const assert = require("assert/strict");
+const Model = require(process.argv[1]);
+const sockPath = process.argv[2];
+
+const c = net.createConnection(sockPath);
+c.setTimeout(3000, () => {
+  c.destroy();
+  console.error("FAIL: IPC handshake timed out");
+  process.exit(1);
+});
+
+let buf = "";
+const frames = [];
+c.on("connect", () => {
+  c.write(Model.buildClientFrame("hello"));
+  c.write(Model.buildClientFrame("get_snapshot"));
+});
+c.on("data", (d) => {
+  buf += d.toString("utf8");
+  let idx;
+  while ((idx = buf.indexOf("\n")) !== -1) {
+    frames.push(Model.parseIpcFrame(buf.slice(0, idx)));
+    buf = buf.slice(idx + 1);
+    if (frames.length === 2) {
+      c.end();
+      assert.equal(frames[0].ok, true);
+      assert.equal(frames[0].kind, "hello_ack");
+      assert.equal(frames[0].readOnly, true);
+      assert.equal(frames[1].ok, true);
+      assert.equal(frames[1].kind, "queue_snapshot");
+      console.log("LIVE_IPC_OK:", JSON.stringify({ protocol: frames[0].protocol, items: frames[1].items.length, stale: frames[1].stale }));
+    }
+  }
+});
+c.on("error", (err) => {
+  console.error("FAIL:", err.message);
+  process.exit(1);
+});
+' "$MODEL_JS" "$SOCK_PATH"
+
+if command -v journalctl >/dev/null 2>&1; then
+  if journalctl --user -u omarchy-shell --since "30 seconds ago" --no-pager 2>/dev/null | grep -Ei 'eggentic\.aether.*(warn|error|failed)'; then
+    echo "FAIL: omarchy-shell logged eggentic.aether warnings/errors" >&2
+    exit 1
+  fi
+fi
+
+echo "SMOKE_LIVE_IPC_PASS"
