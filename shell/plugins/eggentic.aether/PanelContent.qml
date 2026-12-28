@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell
 import qs.Commons
 import qs.Commons as Commons
 import "Model.js" as Model
@@ -25,6 +26,7 @@ Column {
   signal backRequested()
   signal refreshRequested()
 
+  readonly property bool canGoBack: focusEnabled && hasPriorWindow
   readonly property string currentVerb: Model.normalizeVerb(activeVerb)
   readonly property string bannerKey: Model.bannerKey(serviceState, queueStale, items.length)
   readonly property string emptyKey: Model.emptyKey(serviceState, queueStale)
@@ -43,7 +45,7 @@ Column {
     } else if (event.key === Qt.Key_R) {
       root.refreshRequested()
       event.accepted = true
-    } else if (event.key === Qt.Key_B && root.hasPriorWindow) {
+    } else if (event.key === Qt.Key_B && root.canGoBack) {
       root.backRequested()
       event.accepted = true
     }
@@ -179,7 +181,12 @@ Column {
     }
 
     Repeater {
-      model: root.items
+      // A card stays the same one while its agent changes. Otherwise a change
+      // between press and release would lose the click.
+      model: ScriptModel {
+        values: root.items
+        objectProp: "id"
+      }
 
       Rectangle {
         required property var modelData
@@ -273,7 +280,7 @@ Column {
         radius: Style.space(8)
         height: Style.space(26)
         width: backLbl.implicitWidth + Style.space(16)
-        opacity: root.hasPriorWindow ? 1.0 : 0.45
+        opacity: root.canGoBack ? 1.0 : 0.45
         color: "transparent"
         border.width: 1
         border.color: Commons.Color.popups.border || "#2A3252"
@@ -289,7 +296,7 @@ Column {
 
         MouseArea {
           anchors.fill: parent
-          enabled: root.hasPriorWindow
+          enabled: root.canGoBack
           cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
           onClicked: root.backRequested()
         }

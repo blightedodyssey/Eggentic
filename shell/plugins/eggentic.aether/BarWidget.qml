@@ -99,15 +99,18 @@ BarWidget {
   // service's socket only tells and never acts. The panel closes first: while it
   // has the keyboard, no window can get it.
   function go(args) {
-    if (goer.running) return
+    if (!root.focusEnabled || goer.running) return
     root.close()
     goer.verb = args[0]
     goer.answer = ""
+    goer.since = Date.now()
     goer.command = [(Quickshell.env("HOME") || "") + "/.local/bin/eggentic-aether"].concat(args)
     goer.running = true
   }
 
-  // It went there, or the panel comes back and says why not.
+  // It went there, or the panel comes back and says why not. When that took
+  // long, the person may be typing elsewhere by now, so it says that the next
+  // time it opens.
   function arrived() {
     var result = Model.parseClick(goer.answer)
     var all = root.bar !== null && typeof root.bar.moduleWidgets === "function"
@@ -115,7 +118,7 @@ BarWidget {
     for (var i = 0; i < all.length; i++) if (all[i]) all[i].hasPriorWindow = result.back
     if (result.went) return
     root.notice = Model.noticeKey(goer.verb, result.why)
-    root.open()
+    if (Date.now() - goer.since < 1000) root.open()
   }
 
   onPopupOpenChanged: if (!popupOpen) notice = ""
@@ -171,9 +174,17 @@ BarWidget {
     id: goer
     property string verb: ""
     property string answer: ""
+    property double since: 0
     stdout: StdioCollector { onStreamFinished: goer.answer = text }
     // Also when it couldn't start.
     onRunningChanged: if (!running) Qt.callLater(root.arrived)
+  }
+
+  // A command that hangs must not keep the next click from working.
+  Timer {
+    interval: 8000
+    running: goer.running
+    onTriggered: goer.signal(9)
   }
 
   // Runs only while an answer is due, so a service that hangs is reported too.

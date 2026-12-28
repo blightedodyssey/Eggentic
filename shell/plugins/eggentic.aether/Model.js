@@ -300,8 +300,12 @@ function parseIpcFrame(rawLine) {
       })
     }
 
-    // Those that need the person come first.
-    var all = mapped.map(sanitizeItem)
+    // Two cards with one name can't be told apart in a click. Those that need
+    // the person come first.
+    var seen = Object.create(null)
+    var all = mapped.map(sanitizeItem).filter(function(entry) {
+      return !seen[entry.id] && (seen[entry.id] = true)
+    })
     var others = all.filter(function(entry) { return !isActionable(entry) })
     return {
       ok: true,
