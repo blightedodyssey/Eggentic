@@ -12,6 +12,7 @@ import (
 	"github.com/blightedodyssey/Eggentic/internal/playback"
 	"github.com/blightedodyssey/Eggentic/internal/profile"
 	"github.com/blightedodyssey/Eggentic/internal/queue"
+	"github.com/blightedodyssey/Eggentic/internal/workspace"
 )
 
 func main() {
@@ -26,6 +27,8 @@ func main() {
 		runReplay(os.Args[2:])
 	case "focus":
 		runFocusDemo(os.Args[2:])
+	case "restore":
+		runRestore(os.Args[2:])
 	case "profile":
 		runProfile(os.Args[2:])
 	case "measure":
@@ -47,6 +50,8 @@ Usage:
   aether replay [--json | --markdown]            Run the 20-case P1 focus matrix on fixtures
   aether focus [--live --app-id ID] [--session NAME] [--pane ID] [--check-detached] [--json | --markdown]
                                                  Run fixture or opt-in live blocked -> Back -> stale-replay check
+  aether restore [--plan FILE] [--live] [--apply] [--json | --markdown]
+                                                 Run 10-case Stage 2 restore matrix or dry-run/apply a layout snapshot
   aether profile backup  --profile DIR --backup DIR
   aether profile verify  --profile DIR --backup DIR
   aether profile restore --profile DIR --backup DIR
@@ -249,6 +254,73 @@ func runLiveFocus(session, appID, projectID, agentName, paneID string, checkDeta
 		}
 	}
 	if !rep.FocusSafe {
+		os.Exit(1)
+	}
+}
+
+func runRestore(args []string) {
+	fs := flag.NewFlagSet("restore", flag.ExitOnError)
+	planFile := fs.String("plan", "", "path to LayoutSnapshot JSON file (dry-run by default)")
+	useLive := fs.Bool("live", false, "connect to live Hyprland + Omarchy workspace adapter (requires --plan)")
+	apply := fs.Bool("apply", false, "apply approved layout changes instead of dry-run plan")
+	asJSON := fs.Bool("json", false, "output JSON")
+	asMD := fs.Bool("markdown", false, "output Markdown table")
+	_ = fs.Parse(args)
+
+	if *planFile != "" {
+		snap, err := workspace.LoadSnapshot(*planFile)
+		must(err)
+		var ad workspace.Adapter = workspace.NewFakeAdapter()
+		if *useLive {
+			ad = workspace.NewLiveAdapter(nil)
+		}
+		eng := workspace.NewEngine(ad)
+		res, err := eng.Apply(snap, workspace.ApplyOptions{
+			DryRun:         !*apply,
+			WaitForDelayed: *apply,
+		})
+		must(err)
+		if *asJSON {
+			writeJSON(res)
+			return
+		}
+		modeTag := "DRY-RUN PLAN"
+		if res.Applied {
+			modeTag = "APPLIED"
+		}
+		fmt.Printf("Workspace Restore [%s]: %s -> ws=%d mode=%s (%s) matched=%d missing=%d preserved=%d undo=%v\n",
+			modeTag, res.Plan.SnapshotName, res.Plan.WorkspaceID, res.Plan.TargetMode, res.Plan.OmarchyLayout,
+			res.Plan.MatchedRoles, res.Plan.MissingRoles, res.Plan.PreservedApps, res.UndoAvailable)
+		for _, a := range res.Plan.Actions {
+			fmt.Printf("  - [%-19s] %s\n", a.Kind, a.Detail)
+		}
+		for _, r := range res.Plan.Repairs {
+			fmt.Printf("  ! repair %-14s (%s): %s\n", r.RoleID, r.AppID, r.Suggestion)
+		}
+		return
+	}
+
+	tmpDir, err := os.MkdirTemp("", "aether-restore-matrix-*")
+	must(err)
+	defer os.RemoveAll(tmpDir)
+
+	rep := workspace.RunRestoreMatrix(tmpDir)
+	switch {
+	case *asJSON:
+		writeJSON(rep)
+	case *asMD:
+		fmt.Print(rep.FormatMarkdown())
+	default:
+		fmt.Printf("Stage 2 Restore Matrix: %d/%d passed (restore_safe=%v)\n", rep.Passed, rep.Total, rep.RestoreSafe)
+		for _, c := range rep.Cases {
+			tag := "PASS"
+			if !c.Pass {
+				tag = "FAIL"
+			}
+			fmt.Printf("  [%s] %s %-48s -> %s\n", tag, c.ID, c.Name, c.Observed)
+		}
+	}
+	if !rep.RestoreSafe {
 		os.Exit(1)
 	}
 }

@@ -19,6 +19,7 @@
 | Preview palette contrast | **PASS (colors) / NOTE (wallpaper)** | `omarchy agent look theme` passed all required key and contrast checks on `#151A2C`; reported the documented wallpaper resolution limitation (`1536x1024 < 1920x1080`) |
 | Live Stage 0 host baseline (read-only) | **PASS** | Live host `aether doctor` reported `hyprland_compositor [ok]` (`1` HiDPI display at `2x` scale); all `5` candidate shortcuts (`Super+A`, `Super+L`, `Super+D`, `Right Alt`, `Super+Tab`) are already owned on the host; existing personal `aether` theme detected (must never overwrite); `omarchy-launch-tui` `--app-id` pass-through verified; default `herdr` session remained unstarted (`server_not_running`) |
 | P1 · Live disposable Hyprland + Herdr focus | **PASS (7/7)** | `internal/live` (`go test -race`: 6/6 pass) + live disposable trial (`aether focus --live --app-id eggentic.pilot.live` on isolated `XDG_CONFIG_HOME` Herdr `0.9.5` + Hyprland `0.57.2`): `LIVE-01`..`LIVE-07` all pass (`L:0 A:0 S:0`), prior window restored, detached session refused relaunch; caught and fixed Hyprland `0.57` Lua `hl.dsp.focus` dispatch compatibility (with legacy `focuswindow` fallback) |
+| Stage 2 · Workspace continuity (`restore`) | **PASS (10/10 fixtures) / PENDING (live apply)** | `internal/workspace` (`go test -race`: 4/4 pass) + `aether restore` 10-case acceptance matrix (`R2-01`..`R2-10` 10/10 pass, `restore_safe=true`, `ClosedUnexpected: 0, ResubmittedWork: 0, DuplicateLaunches: 0`); maps `tiling`/`scrolling`/`freeform` to Omarchy `4.0` `dwindle`/`scrolling`/`floating` helpers (`o.workspace_mode`) + Hyprland `0.57` Lua `hl.dsp.window.*` dispatchers with legacy fallback; live workspace mutation pending explicit authorization |
 | P2 · Stop playback (C1, mic OFF) | **PASS (software) / UNVERIFIED (acoustic)** | `go test -race -v ./internal/playback/...` (5/5 pass) + live `aether measure --live --trials 20` on `output-1 (built-in-analog)` (`PipeWire`): software stop min `1.04` / p50 `1.16` / p95 `1.44` / max `1.53 ms`, `0` sentence-2 plays, `0` post-mute replays across disconnect/reconnect/lock, crash-to-text-only pass. External acoustic silence latency remains **UNVERIFIED**; Bluetooth/USB/HDMI outputs not connected during check |
 
 ## Capability check (`aether doctor`)
@@ -89,6 +90,26 @@ Exercised against a disposable headless Herdr `0.9.5` session (isolated under a 
 
 - **Cleanup & rollback:** Disposable terminal window closed, disposable Herdr server stopped, temporary `XDG_CONFIG_HOME` removed, and active focus verified restored to the prior window (`post_trial_active_window=prior_restored`).
 
+## Stage 2 · Workspace continuity restore matrix (fixtures)
+
+Exercised via `internal/workspace` (`go test -race -v ./internal/workspace/...`) and `go run ./cmd/aether restore --markdown`. Maps AETHER modes (`tiling`, `scrolling`, `freeform`) onto Omarchy `4.0` workspace helpers (`dwindle`, `scrolling`, `floating` via `o.workspace_mode` + `omarchy-hyprland-workspace-layout-current`) and Hyprland `0.57` Lua window dispatchers (`hl.dsp.window.float` / `resize` / `move` / `move_to_workspace_silent`, with legacy fallback). Side-effect counts record **C**losed unexpected apps, **R**esubmitted work, and **D**uplicate launches.
+
+| Case | Category | Expected | Observed | Side Effects | Result |
+|---|---|---|---|---|---|
+| `R2-01` Tiling restore with best-effort proportions | `modes` | `mode=tiling(dwindle) ratios=0.40/0.60` | `mode=tiling(dwindle) ratios=0.40/0.60` | C:0 R:0 D:0 | PASS |
+| `R2-02` Scrolling preserves exact window order | `modes` | `mode=scrolling order=[win-a win-b win-c]` | `mode=scrolling order=[win-a win-b win-c]` | C:0 R:0 D:0 | PASS |
+| `R2-03` Freeform normalized work-area rectangles | `modes` | `mode=freeform(floating) rects=fitted` | `mode=freeform(floating) w1=864x840 w2=768x840` | C:0 R:0 D:0 | PASS |
+| `R2-04` Delayed window arrives within deadline | `timing` | `matched=2 missing=0` | `matched=2 missing=0 polls=3` | C:0 R:0 D:0 | PASS |
+| `R2-05` Delayed window timeout skips and offers repair | `timing` | `matched=1 timeout=browser repairs=1` | `matched=1 missing=1 repairs=1` | C:0 R:0 D:0 | PASS |
+| `R2-06` Unplugged monitor clamps windows to laptop | `monitors` | `monitor=eDP-1 clamped=[DP-1] fits=true` | `monitor=eDP-1 clamped=[DP-1] fits=true` | C:0 R:0 D:0 | PASS |
+| `R2-07` Missing notes role skipped with repair offer | `resilience` | `matched=1 missing=1 repair=notes` | `matched=1 missing=1 repairs=1` | C:0 R:0 D:0 | PASS |
+| `R2-08` Already-open project reused without relaunch | `safety` | `reused=win-forge-open(ws=1) other(ws=3) dups=0` | `reused=win-forge-open(ws=1) other(ws=3) total_wins=2` | C:0 R:0 D:0 | PASS |
+| `R2-09` Unexpected app preserved untouched (never closed) | `safety` | `preserved=1 music_untouched=true closed=0` | `preserved=1 music_present=true closed=0` | C:0 R:0 D:0 | PASS |
+| `R2-10` Single Undo + offline restart snapshot | `recovery` | `dry=noop undo1=tiling+orig_rect undo2=none resub=0` | `undo1=true(mode=tiling) undo2=false rect_restored=true` | C:0 R:0 D:0 | PASS |
+
+- **P1 regression after Stage 2 additions:** `go run ./cmd/aether replay` re-verified `20/20 passed (focus_safe=true)`.
+- **Live workspace apply posture:** Dry-run planning is the default (`aether restore --plan <file>`); live compositor workspace mutation (`--live --apply`) remains pending explicit user authorization on a disposable workspace.
+
 ## UI & theme checks
 
 - **Plugin manifest (`shell/plugins/eggentic.aether/manifest.json`):** Validated cleanly with `omarchy plugin validate` (`schemaVersion: 1`, non-reserved ID `eggentic.aether`, no symlinks, zero polling timers at idle, on-demand `Loader` for `PopupCard`).
@@ -126,6 +147,7 @@ go run ./cmd/aether doctor
 go run ./cmd/aether focus
 go run ./cmd/aether focus --live --session <disposable-session> --app-id <deterministic-app-id> --markdown
 go run ./cmd/aether replay
+go run ./cmd/aether restore
 go run ./cmd/aether measure
 go run ./cmd/aether measure --live --trials 20
 node --test tests/plugin-model.test.mjs

@@ -1,0 +1,144 @@
+package workspace
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"strings"
+	"testing"
+)
+
+func TestRestoreMatrixTenCases(t *testing.T) {
+	rep := RunRestoreMatrix(t.TempDir())
+	if rep.Total != 10 {
+		t.Fatalf("expected 10 Stage 2 restore cases, got %d", rep.Total)
+	}
+	for _, c := range rep.Cases {
+		if !c.Pass {
+			t.Errorf("%s (%s) FAILED: expected=%q observed=%q", c.ID, c.Name, c.Expected, c.Observed)
+		}
+	}
+	if !rep.RestoreSafe || rep.Passed != 10 {
+		t.Fatalf("expected 10/10 restore_safe=true, got %d/%d safe=%v", rep.Passed, rep.Total, rep.RestoreSafe)
+	}
+}
+
+func TestSnapshotValidationRejectsUnsafeInputs(t *testing.T) {
+	cases := []LayoutSnapshot{
+		{SchemaVersion: 2, WorkspaceID: 1, Mode: ModeTiling},
+		{SchemaVersion: 1, WorkspaceID: 0, Mode: ModeTiling},
+		{SchemaVersion: 1, WorkspaceID: -99, Mode: ModeTiling}, // negative named workspace ID guard
+		{SchemaVersion: 1, WorkspaceID: 1, Mode: "invalid"},
+		{SchemaVersion: 1, WorkspaceID: 1, Mode: ModeTiling, Roles: []RoleSpec{{RoleID: "term"}}},
+		{SchemaVersion: 1, WorkspaceID: 1, Mode: ModeTiling, Roles: []RoleSpec{
+			{RoleID: "term", ProjectID: "p1", AppID: "a1"},
+			{RoleID: "term", ProjectID: "p1", AppID: "a2"},
+		}},
+	}
+	for i, s := range cases {
+		if err := s.Validate(); err == nil {
+			t.Errorf("case %d: expected validation error for %+v", i, s)
+		}
+	}
+}
+
+func TestUndoSkipsClosedWindowWithoutReopening(t *testing.T) {
+	ad := NewFakeAdapter()
+	ad.WindowList = []OpenWindow{
+		{WindowID: "win-1", AppID: "aether-term", ProjectID: "proj-a", RoleID: "terminal", WorkspaceID: 1, MonitorID: "eDP-1"},
+	}
+	snap := LayoutSnapshot{
+		SchemaVersion: 1, Name: "undo-closed", ProjectID: "proj-a", WorkspaceID: 1, Mode: ModeFreeform,
+		Roles: []RoleSpec{{RoleID: "terminal", ProjectID: "proj-a", AppID: "aether-term"}},
+	}
+	eng := NewEngine(ad)
+	if _, err := eng.Apply(snap, ApplyOptions{DryRun: false}); err != nil {
+		t.Fatalf("Apply: %v", err)
+	}
+	// Simulate user closing win-1 before Undo.
+	ad.WindowList = nil
+	res, err := eng.Undo()
+	if err != nil {
+		t.Fatalf("Undo: %v", err)
+	}
+	if !res.Undone || res.SkippedClosed != 1 || res.RestoredWindows != 0 || len(ad.WindowList) != 0 {
+		t.Fatalf("expected closed window skipped without reopen, got %+v (windows=%d)", res, len(ad.WindowList))
+	}
+}
+
+type fakeWorkspaceRunner struct {
+	invocations []string
+	legacyHypr  bool
+}
+
+func (f *fakeWorkspaceRunner) Run(_ context.Context, name string, args ...string) ([]byte, error) {
+	cmd := name + " " + strings.Join(args, " ")
+	f.invocations = append(f.invocations, cmd)
+	switch name {
+	case "hyprctl":
+		if len(args) >= 2 && args[0] == "monitors" && args[1] == "-j" {
+			return json.Marshal([]hyprMonitorWire{
+				{ID: 0, Name: "eDP-1", X: 0, Y: 0, Width: 3840, Height: 2160, Scale: 2.0, Focused: true, Reserved: [4]int{0, 30, 0, 0}},
+			})
+		}
+		if len(args) >= 2 && args[0] == "clients" && args[1] == "-j" {
+			return json.Marshal([]hyprClientWire{
+				{Address: "0x55a001", Class: "aether-term", Floating: false, Monitor: 0, At: [2]int{0, 30}, Size: [2]int{960, 1050}, Workspace: struct{ ID int `json:"id"` }{ID: 1}},
+			})
+		}
+		if len(args) >= 2 && args[0] == "eval" {
+			return []byte("ok\n"), nil
+		}
+		if len(args) >= 2 && args[0] == "dispatch" {
+			if f.legacyHypr && strings.HasPrefix(args[1], "hl.dsp.") {
+				return nil, fmt.Errorf("legacy hyprland")
+			}
+			return []byte("ok\n"), nil
+		}
+	case "omarchy-hyprland-workspace-layout-current":
+		return []byte("dwindle\n"), nil
+	}
+	return nil, fmt.Errorf("unexpected command: %s", cmd)
+}
+
+func TestLiveAdapterReadAndLuaDispatch(t *testing.T) {
+	runner := &fakeWorkspaceRunner{}
+	ad := NewLiveAdapter(runner)
+
+	mons, err := ad.Monitors()
+	if err != nil || len(mons) != 1 {
+		t.Fatalf("Monitors: %v (%+v)", err, mons)
+	}
+	// 3840x2160 at 2.0 scale with top reserved 30 => 1920x1050 work area at (0,30).
+	wantWA := PixelRect{X: 0, Y: 30, W: 1920, H: 1050}
+	if mons[0].WorkArea != wantWA || !mons[0].Primary {
+		t.Fatalf("expected workArea=%+v primary=true, got %+v", wantWA, mons[0])
+	}
+
+	mode, err := ad.WorkspaceMode(1)
+	if err != nil || mode != ModeTiling {
+		t.Fatalf("expected ModeTiling from dwindle, got %q (%v)", mode, err)
+	}
+	if err := ad.SetWorkspaceMode(1, ModeFreeform); err != nil {
+		t.Fatalf("SetWorkspaceMode: %v", err)
+	}
+	if err := ad.PlaceFloating("0x55a001", "eDP-1", PixelRect{X: 100, Y: 60, W: 800, H: 700}); err != nil {
+		t.Fatalf("PlaceFloating: %v", err)
+	}
+	if err := ad.PlaceFloating("bad-addr", "eDP-1", PixelRect{X: 0, Y: 0, W: 100, H: 100}); err == nil {
+		t.Fatal("expected invalid window address rejection")
+	}
+
+	// Verify zero close/exec commands were ever issued.
+	for _, c := range runner.invocations {
+		if strings.Contains(c, "close") || strings.Contains(c, "exec") {
+			t.Fatalf("forbidden command invoked by live workspace adapter: %q", c)
+		}
+	}
+
+	// Verify legacy Hyprland fallback works cleanly.
+	runner.legacyHypr = true
+	if err := ad.PlaceFloating("0x55a001", "eDP-1", PixelRect{X: 100, Y: 60, W: 800, H: 700}); err != nil {
+		t.Fatalf("expected legacy Hyprland fallback to succeed, got %v", err)
+	}
+}
