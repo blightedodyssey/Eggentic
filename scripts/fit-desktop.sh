@@ -2,7 +2,7 @@
 # Gives Border-line its place on the desktop:
 #
 #   ./scripts/fit-desktop.sh          Super+B opens the app, Super+Y its panel in
-#                                     the bar, the app has workspace 5 for itself
+#                                     the bar, the app has workspace 6 for itself
 #                                     and is there after the login, and the bar
 #                                     shows the workspace numbers
 #   ./scripts/fit-desktop.sh --back   takes all of that away again
@@ -17,7 +17,7 @@ CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
 STATE_HOME="${XDG_STATE_HOME:-$HOME/.local/state}"
 TOGGLES="$STATE_HOME/omarchy/toggles/hypr"
 FILE="$TOGGLES/borderline.lua"
-WORKSPACE=5
+WORKSPACE=6
 NUMBERS="omarchy.workspaces"
 
 fail() {
