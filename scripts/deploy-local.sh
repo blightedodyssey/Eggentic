@@ -12,6 +12,15 @@ SHELL_BAK="$CONFIG_HOME/omarchy/shell.json.bak.eggentic"
 UNIT_DIR="$CONFIG_HOME/systemd/user"
 UNIT_PATH="$UNIT_DIR/eggentic-aether.service"
 
+# A copy started by hand would keep the socket, and the new service would never
+# get it.
+UNIT_PID="$(systemctl --user show -p MainPID --value eggentic-aether.service)"
+OTHER_PIDS="$(pgrep -u "$UID" -f '^[^ ]*aether serve( |$)' | grep -vx "${UNIT_PID:-0}" | paste -sd ' ' || true)"
+if [[ -n "$OTHER_PIDS" ]]; then
+  echo "FAIL: another copy of the service is running (process $OTHER_PIDS). Stop it, then run this again. Nothing was changed." >&2
+  exit 1
+fi
+
 mkdir -p "$ROOT/build"
 go -C "$ROOT" build -o "$ROOT/build/eggentic-aether" ./cmd/aether
 
@@ -43,7 +52,7 @@ After=graphical-session.target
 
 [Service]
 Type=simple
-ExecStart=$BIN_PATH serve
+ExecStart="$BIN_PATH" serve
 Restart=on-failure
 RestartSec=2
 NoNewPrivileges=true
@@ -63,5 +72,21 @@ for _ in $(seq 1 20); do
   sleep 0.1
 done
 
-"$ROOT/scripts/smoke-live-ipc.sh"
+# A running omarchy-shell can keep the plugin code it loaded first even after it
+# notices the changed files, so only a restart surely shows the new panel.
+SMOKE_LOG_SINCE="$(date '+%F %T')"
+if command -v omarchy >/dev/null 2>&1 && ! omarchy restart shell; then
+  echo "FAIL: everything is installed, but restarting the Omarchy shell failed (reason above), so the bar may still show the old panel. If the session is locked, unlock it, then run this again." >&2
+  exit 1
+fi
+
+# The restart returns before the plugin has loaded, and a service that can't
+# start still looks active for a moment.
+sleep 3
+if ! systemctl --user is-active --quiet eggentic-aether.service; then
+  echo "FAIL: eggentic-aether.service is not running. Its log says why: journalctl --user -u eggentic-aether.service" >&2
+  exit 1
+fi
+
+SMOKE_LOG_SINCE="$SMOKE_LOG_SINCE" "$ROOT/scripts/smoke-live-ipc.sh"
 echo "DEPLOY_LOCAL_OK"

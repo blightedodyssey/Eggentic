@@ -47,29 +47,30 @@ function normalizeVerb(raw) {
   return "do"
 }
 
-// Bound collection size and fields; preserve the strict distinction between
-// a plain blocked state and a trusted structured approval.
+// Bound the fields of one item; preserve the strict distinction between a
+// plain blocked state and a trusted structured approval.
+function sanitizeItem(entry, index) {
+  var projectVal = (entry.project !== undefined) ? entry.project : entry.project_id
+  var agentVal = (entry.agent !== undefined) ? entry.agent : entry.agent_name
+  return {
+    id: sanitizeText(entry.id || ("item-" + (index + 1)), MAX_TITLE_LEN),
+    project: sanitizeText(projectVal || "unknown project", MAX_TITLE_LEN),
+    agent: sanitizeText(agentVal || "unknown agent", MAX_TITLE_LEN),
+    observedState: normalizeState(entry.observedState || entry.state),
+    summary: sanitizeText(entry.summary || "", MAX_SUMMARY_LEN),
+    source: sanitizeText(entry.source || "unknown source", MAX_TITLE_LEN),
+    isApproval: entry.trustedStructuredApproval === true || entry.trusted_structured_approval === true,
+    stale: entry.stale === true
+  }
+}
+
+// Bound the collection size too.
 function sanitizeItems(rawList, maxItems) {
   if (!Array.isArray(rawList)) return []
   var cap = (typeof maxItems === "number" && maxItems > 0) ? Math.min(maxItems, MAX_ITEMS) : MAX_ITEMS
   var out = []
   for (var i = 0; i < rawList.length && out.length < cap; i++) {
-    var entry = rawList[i]
-    if (!entry || typeof entry !== "object") continue
-    var itemState = normalizeState(entry.observedState || entry.state)
-    var isTrustedApproval = entry.trustedStructuredApproval === true || entry.trusted_structured_approval === true
-    var projectVal = (entry.project !== undefined) ? entry.project : entry.project_id
-    var agentVal = (entry.agent !== undefined) ? entry.agent : entry.agent_name
-    out.push({
-      id: sanitizeText(entry.id || ("fixture-" + (i + 1)), MAX_TITLE_LEN),
-      project: sanitizeText(projectVal || "sample-project", MAX_TITLE_LEN),
-      agent: sanitizeText(agentVal || "agent", MAX_TITLE_LEN),
-      observedState: itemState,
-      summary: sanitizeText(entry.summary || "", MAX_SUMMARY_LEN),
-      source: sanitizeText(entry.source || "fixture", MAX_TITLE_LEN),
-      isApproval: isTrustedApproval,
-      stale: entry.stale === true
-    })
+    if (rawList[i] && typeof rawList[i] === "object") out.push(sanitizeItem(rawList[i], i))
   }
   return out
 }
@@ -92,42 +93,33 @@ function clampCount(n) {
   return Math.min(99, Math.floor(num))
 }
 
-function countActionable(items) {
-  if (!Array.isArray(items)) return 0
-  var n = 0
-  for (var i = 0; i < items.length; i++) {
-    var it = items[i]
-    if (!it || typeof it !== "object") continue
-    if (it.isApproval === true || normalizeState(it.observedState || it.state) === "blocked") {
-      n++
-    }
-  }
-  return clampCount(n)
+function isActionable(item) {
+  if (!item || typeof item !== "object") return false
+  return item.isApproval === true || normalizeState(item.observedState || item.state) === "blocked"
 }
 
-function fixtureItems() {
-  return sanitizeItems([
-    {
-      id: "proj-alpha/sess-alpha/pane-a1@g1",
-      project: "proj-alpha",
-      agent: "claude",
-      observedState: "blocked",
-      summary: "Sample fixture: waiting on clarification (not approval)",
-      source: "fixture.snapshot",
-      trustedStructuredApproval: false,
-      stale: false
-    },
-    {
-      id: "proj-alpha/sess-alpha/pane-a2@g1",
-      project: "proj-alpha",
-      agent: "codex",
-      observedState: "working",
-      summary: "Sample fixture: running P1 focus matrix",
-      source: "fixture.snapshot",
-      trustedStructuredApproval: false,
-      stale: false
-    }
-  ])
+function countActionable(items) {
+  return Array.isArray(items) ? clampCount(items.filter(isActionable).length) : 0
+}
+
+// Tooltip detail: what the first item that needs the person says, or else who
+// it is. Empty when nothing needs them.
+function firstActionableText(items) {
+  var first = Array.isArray(items) ? items.find(isActionable) : undefined
+  return first ? (first.summary || (first.project + " / " + first.agent)) : ""
+}
+
+// The panel's banner above the cards, as a string key; "" for no banner.
+function bannerKey(serviceState, queueStale, itemCount) {
+  if (serviceState === "unavailable") return itemCount > 0 ? "panel.offline_outdated" : "panel.offline"
+  return queueStale ? "panel.stale_banner" : ""
+}
+
+// What the panel says when it has no cards, as a string key; "" when the banner
+// already says why. Only a fresh answer from the service counts as "none".
+function emptyKey(serviceState, queueStale) {
+  if (serviceState === "loading") return "empty.loading"
+  return serviceState === "ready" && !queueStale ? "empty.queue" : ""
 }
 
 function canFocusItem(item, queueStale, focusEnabled) {
@@ -278,13 +270,19 @@ function parseIpcFrame(rawLine) {
       })
     }
 
+    // Count before cutting the list, and show those that need the person first.
+    var all = mapped.map(sanitizeItem)
+    var others = all.filter(function(entry) { return !isActionable(entry) })
+    var shown = all.filter(isActionable).concat(others).slice(0, MAX_ITEMS)
     return {
       ok: true,
       protocol: IPC_PROTOCOL,
       kind: "queue_snapshot",
       epoch: parsed.epoch,
       stale: parsed.stale,
-      items: sanitizeItems(mapped)
+      items: shown,
+      actionable: countActionable(all),
+      hidden: all.length - shown.length
     }
   }
 
@@ -308,7 +306,9 @@ if (typeof module !== "undefined" && module.exports) {
     stateLabelKey: stateLabelKey,
     clampCount: clampCount,
     countActionable: countActionable,
-    fixtureItems: fixtureItems,
+    firstActionableText: firstActionableText,
+    bannerKey: bannerKey,
+    emptyKey: emptyKey,
     canFocusItem: canFocusItem,
     buildClientFrame: buildClientFrame,
     parseIpcFrame: parseIpcFrame

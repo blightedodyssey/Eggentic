@@ -156,11 +156,14 @@ type EventSync struct {
 
 // NewEventSync constructs a thread-safe coordinator event reconciler.
 func NewEventSync(reducer *queue.Reducer, source SnapshotSource, openFn StreamOpener) *EventSync {
-	return &EventSync{
+	e := &EventSync{
 		reducer: reducer,
 		source:  source,
 		openFn:  openFn,
 	}
+	// Until the first inventory arrives the queue is unknown, not empty.
+	e.markDisconnected()
+	return e
 }
 
 // SnapshotFrame returns the current sanitized, bounded read-only IPC snapshot.
