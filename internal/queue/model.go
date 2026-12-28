@@ -112,6 +112,7 @@ const (
 	DecisionStale         DecisionKind = "stale"
 	DecisionDetached      DecisionKind = "detached"
 	DecisionUnavailable   DecisionKind = "unavailable"
+	DecisionBusy          DecisionKind = "busy"
 	DecisionRejected      DecisionKind = "rejected"
 	DecisionVerifyFailed  DecisionKind = "verify_failed"
 	DecisionNoPrior       DecisionKind = "no_prior"

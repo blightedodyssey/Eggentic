@@ -141,6 +141,23 @@ function canFocusItem(item, queueStale, focusEnabled) {
   return item.id !== ""
 }
 
+// What the command behind "Focus pane" and "Back" printed. Without a readable
+// answer it didn't go anywhere, and whether there is a way back is as before.
+function parseClick(text) {
+  var result = null
+  try {
+    result = JSON.parse(String(text))
+  } catch (e) {}
+  if (!result || typeof result !== "object") result = {}
+  return { went: result.went === true, why: String(result.why || ""), back: typeof result.back === "boolean" ? result.back : null }
+}
+
+// Why a click led nowhere, as a string key.
+function noticeKey(verb, why) {
+  if (verb === "back" && why === "gone") return "notice.back_gone"
+  return ["gone", "busy", "nowhere"].indexOf(why) !== -1 ? "notice." + why : "notice.failed"
+}
+
 function utf8ByteLength(str) {
   var bytes = 0
   for (var i = 0; i < str.length; i++) {
@@ -283,8 +300,15 @@ function parseIpcFrame(rawLine) {
       })
     }
 
-    // Those that need the person come first.
+    // Long IDs are cut, so two cards can have the same one. The panel needs one
+    // name for each card, and no ID has a line break. Those that need the person
+    // come first.
+    var seen = Object.create(null)
     var all = mapped.map(sanitizeItem)
+    all.forEach(function(entry) {
+      var n = seen[entry.id] = (seen[entry.id] || 0) + 1
+      entry.key = n === 1 ? entry.id : entry.id + "\n" + n
+    })
     var others = all.filter(function(entry) { return !isActionable(entry) })
     return {
       ok: true,
@@ -322,6 +346,8 @@ if (typeof module !== "undefined" && module.exports) {
     bannerKey: bannerKey,
     emptyKey: emptyKey,
     canFocusItem: canFocusItem,
+    parseClick: parseClick,
+    noticeKey: noticeKey,
     buildClientFrame: buildClientFrame,
     parseIpcFrame: parseIpcFrame
   }

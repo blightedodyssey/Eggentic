@@ -72,6 +72,12 @@ func (r *Reducer) Prior() PriorFocus {
 	return r.prior
 }
 
+// Remember sets the window for Back, as Prior returned it earlier. A command
+// that ends after each click has to keep it somewhere else meanwhile.
+func (r *Reducer) Remember(p PriorFocus) {
+	r.prior = p
+}
+
 // ApplySnapshot reconciles a fresh Herdr inventory (used at startup and after
 // reconnect). Existing stale items are replaced with live observed targets.
 func (r *Reducer) ApplySnapshot(snap Snapshot) error {

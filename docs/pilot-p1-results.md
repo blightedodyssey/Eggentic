@@ -105,7 +105,7 @@ It opens floating windows on the current workspace and one on workspace 9 (`-wor
 | `T-14` Its window was closed and opened again | `stale_or_reused_ids` | `focused` (c=again w=again p=again/2) | `focused` (c=again w=again p=again/2) | L:0 A:0 S:0 | PASS |
 | `T-15` Nothing but going there is possible | `stale_or_reused_ids` | `rejected` (focus-unchanged) | `rejected` (focus-unchanged) | L:0 A:0 S:0 | PASS |
 | `T-16` The app runs in no window | `detached_or_reconnected` | `detached` (p=site/2) | `detached` (p=site/2) | L:0 A:0 S:0 | PASS |
-| `T-17` A box is open over the tiles | `detached_or_reconnected` | `unavailable` (p=site/2) | `unavailable` (p=site/2) | L:0 A:0 S:0 | PASS |
+| `T-17` A box is open over the tiles | `detached_or_reconnected` | `busy` (p=site/2) | `busy` (p=site/2) | L:0 A:0 S:0 | PASS |
 | `T-18` The window is on another workspace | `detached_or_reconnected` | `returned` (w=before) | `returned` (w=before) | L:0 A:0 S:0 | PASS |
 | `T-19` The service was started again | `detached_or_reconnected` | `focused` (c=site w=site p=site/2) | `focused` (c=site w=site p=site/2) | L:0 A:0 S:0 | PASS |
 | `T-20` The agent is started again on the way there | `detached_or_reconnected` | `verify_failed` (focus-unchanged) | `verify_failed` (focus-unchanged) | L:0 A:0 S:0 | PASS |
