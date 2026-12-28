@@ -64,13 +64,13 @@ func serve(ctx context.Context, args []string) error {
 		return err
 	}
 
-	fmt.Fprintf(os.Stderr, "aether read-only IPC listening on %s (protocol=%s)\n", srv.SocketPath(), ipc.ProtocolVersion)
+	fmt.Fprintf(os.Stderr, "borderline-panel: read-only IPC listening on %s (protocol=%s)\n", srv.SocketPath(), ipc.ProtocolVersion)
 	arranged := make(chan struct{})
 	go func() {
 		defer close(arranged)
 		// The agents on the bar don't depend on this, so they stay.
 		if err := serveArrange(ctx, arrange.SocketPath(*socketPath)); err != nil {
-			fmt.Fprintf(os.Stderr, "arranging windows is off: %v\n", err)
+			fmt.Fprintf(os.Stderr, "borderline-panel: arranging windows is off: %v\n", err)
 		}
 	}()
 	err = srv.Serve(ctx)
@@ -78,7 +78,7 @@ func serve(ctx context.Context, args []string) error {
 	select {
 	case <-arranged:
 	case <-time.After(arrangeEnd):
-		fmt.Fprintln(os.Stderr, "arranging windows did not end in time")
+		fmt.Fprintln(os.Stderr, "borderline-panel: arranging windows did not end in time")
 	}
 	return err
 }

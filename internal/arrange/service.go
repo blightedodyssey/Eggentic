@@ -53,7 +53,7 @@ func NewService(cfg Config) *Service {
 	return &Service{cfg: cfg, stop: func() {}, uid: os.Getuid(), patience: peerTimeout}
 }
 
-// engine works on the one saved Undo, which `aether restore --undo` shares, so
+// engine works on the one saved Undo, which `borderline-panel restore --undo` shares, so
 // it is read anew each time.
 func (s *Service) engine(d workspace.Desk) *workspace.Engine {
 	eng := workspace.NewEngine(d)

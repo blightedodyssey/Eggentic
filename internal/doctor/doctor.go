@@ -18,7 +18,7 @@ type Check struct {
 	Details string `json:"details"`
 }
 
-// Report is the read-only output of `aether doctor`.
+// Report is the read-only output of `borderline-panel doctor`.
 type Report struct {
 	CoordinatorVersion string  `json:"coordinator_version"`
 	GoRuntime          string  `json:"go_runtime"`

@@ -10,7 +10,7 @@ import (
 	"strings"
 )
 
-// Mode represents the three AETHER workspace continuity modes mapped onto
+// Mode represents the three workspace continuity modes mapped onto
 // Omarchy's workspace layout helpers (dwindle, scrolling, floating).
 type Mode string
 
@@ -20,7 +20,7 @@ const (
 	ModeFreeform  Mode = "freeform"
 )
 
-// OmarchyLayout maps an AETHER mode to Omarchy's workspace-layout-toggle token.
+// OmarchyLayout maps a mode to Omarchy's workspace-layout-toggle token.
 func (m Mode) OmarchyLayout() string {
 	switch m {
 	case ModeTiling:
@@ -34,7 +34,7 @@ func (m Mode) OmarchyLayout() string {
 	}
 }
 
-// ParseMode accepts either AETHER mode names (tiling, scrolling, freeform) or
+// ParseMode accepts either our mode names (tiling, scrolling, freeform) or
 // Omarchy layout names (dwindle, scrolling, floating).
 func ParseMode(raw string) (Mode, error) {
 	switch strings.ToLower(strings.TrimSpace(raw)) {
@@ -150,7 +150,7 @@ type RoleSpec struct {
 }
 
 // LayoutSnapshot is the offline-safe persisted snapshot format stored under
-// $XDG_STATE_HOME/aether/. It stores zero raw audio, chat logs, or secrets.
+// $XDG_STATE_HOME/borderline-panel/. It stores zero raw audio, chat logs, or secrets.
 type LayoutSnapshot struct {
 	SchemaVersion int        `json:"schema_version"`
 	Name          string     `json:"name"`

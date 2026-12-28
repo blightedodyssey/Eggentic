@@ -28,7 +28,7 @@ var layoutID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
 // each file. Files that were written by hand count too.
 type Layouts struct{ Dir string }
 
-// DefaultLayoutsDir returns $XDG_STATE_HOME/aether/layouts.
+// DefaultLayoutsDir returns $XDG_STATE_HOME/borderline-panel/layouts.
 func DefaultLayoutsDir() (string, error) {
 	undo, err := workspace.DefaultUndoPath()
 	if err != nil {

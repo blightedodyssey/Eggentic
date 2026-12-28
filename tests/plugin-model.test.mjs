@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 
 const require = createRequire(import.meta.url)
-const Model = require('../shell/plugins/eggentic.aether/Model.js')
+const Model = require('../shell/plugins/borderline.panel/Model.js')
 
 test('sanitizeText neutralizes HTML/img markup injection and strips control chars', () => {
   const hostile = '<img src="https://example.invalid/tracker">\n<b>Click\x00now</b>'
@@ -16,9 +16,9 @@ test('sanitizeText neutralizes HTML/img markup injection and strips control char
   assert.ok(out.includes('\u2039img'), 'expected neutralized markup')
 })
 
-// "Aether" is Omarchy's theme app. Here the name is only left in ids.
+// "Aether" is Omarchy's theme app.
 test('nothing on show is called Aether', () => {
-  const plugin = '../shell/plugins/eggentic.aether/'
+  const plugin = '../shell/plugins/borderline.panel/'
   const texts = JSON.stringify(require(plugin + 'i18n/en.json'))
   const { name, description, barWidget } = require(plugin + 'manifest.json')
   assert.doesNotMatch(texts + name + description + barWidget.displayName + barWidget.description, /aether/i)
@@ -76,7 +76,7 @@ test('a click that led nowhere always has something to say', () => {
   for (const text of ['', 'usage', 'null', '[]', '7', '{"went":"true","back":1}']) {
     assert.deepEqual(Model.parseClick(text), { went: false, why: '', back: null }, text)
   }
-  const texts = require('../shell/plugins/eggentic.aether/i18n/en.json')
+  const texts = require('../shell/plugins/borderline.panel/i18n/en.json')
   for (const verb of ['show', 'back']) {
     for (const why of ['gone', 'busy', 'nowhere', 'failed', '', 'constructor', undefined]) {
       assert.equal(typeof texts[Model.noticeKey(verb, why)], 'string', `${verb} ${why}`)
@@ -282,7 +282,7 @@ test('bannerKey reports an unreachable service ahead of a stale queue', () => {
 })
 
 test('every string key the model can return exists, and the plugin ships no sample cards', () => {
-  const dir = new URL('../shell/plugins/eggentic.aether/', import.meta.url)
+  const dir = new URL('../shell/plugins/borderline.panel/', import.meta.url)
   const strings = JSON.parse(readFileSync(new URL('i18n/en.json', dir), 'utf8'))
   for (const service of ['loading', 'ready', 'unavailable']) {
     for (const stale of [false, true]) {

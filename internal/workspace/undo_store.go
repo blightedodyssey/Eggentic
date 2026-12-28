@@ -12,16 +12,16 @@ import (
 const undoSchemaVersion = 1
 
 // DefaultUndoPath returns the per-user state path for the single persisted
-// Undo record ($XDG_STATE_HOME/aether/last-undo.json).
+// Undo record ($XDG_STATE_HOME/borderline-panel/last-undo.json).
 func DefaultUndoPath() (string, error) {
 	if xdg := strings.TrimSpace(os.Getenv("XDG_STATE_HOME")); xdg != "" {
-		return filepath.Join(xdg, "aether", "last-undo.json"), nil
+		return filepath.Join(xdg, "borderline-panel", "last-undo.json"), nil
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return "", fmt.Errorf("resolve home directory for undo state: %w", err)
 	}
-	return filepath.Join(home, ".local", "state", "aether", "last-undo.json"), nil
+	return filepath.Join(home, ".local", "state", "borderline-panel", "last-undo.json"), nil
 }
 
 func (r undoRecord) validate() error {

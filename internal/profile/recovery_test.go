@@ -24,11 +24,11 @@ func TestDisposableProfileRecoveryParity(t *testing.T) {
 		t.Fatalf("expected 2 backed-up files, got %d", len(manifest.Files))
 	}
 
-	// Simulate isolated pilot install: update shell.json and add eggentic.aether plugin file.
+	// Simulate isolated pilot install: update shell.json and add borderline.panel plugin file.
 	pilotShellPath := filepath.Join(profileDir, "omarchy", "shell.json")
-	mustWrite(t, pilotShellPath, `{"version":1,"bar":{"layout":{"right":[{"id":"omarchy.agents"},{"id":"eggentic.aether"}]}},"plugins":["eggentic.aether"]}`+"\n")
-	pilotManifest := filepath.Join(profileDir, "omarchy", "plugins", "eggentic.aether", "manifest.json")
-	mustWrite(t, pilotManifest, `{"schemaVersion":1,"id":"eggentic.aether"}`+"\n")
+	mustWrite(t, pilotShellPath, `{"version":1,"bar":{"layout":{"right":[{"id":"omarchy.agents"},{"id":"borderline.panel"}]}},"plugins":["borderline.panel"]}`+"\n")
+	pilotManifest := filepath.Join(profileDir, "omarchy", "plugins", "borderline.panel", "manifest.json")
+	mustWrite(t, pilotManifest, `{"schemaVersion":1,"id":"borderline.panel"}`+"\n")
 
 	postShellHash, _, err := HashFile(pilotShellPath)
 	if err != nil {
@@ -48,7 +48,7 @@ func TestDisposableProfileRecoveryParity(t *testing.T) {
 			"omarchy/shell.json": postShellHash,
 		},
 		PilotAddedFiles: []string{
-			"omarchy/plugins/eggentic.aether/manifest.json",
+			"omarchy/plugins/borderline.panel/manifest.json",
 		},
 	})
 	if err != nil {
@@ -60,7 +60,7 @@ func TestDisposableProfileRecoveryParity(t *testing.T) {
 	if len(report.Restored) != 1 || report.Restored[0] != "omarchy/shell.json" {
 		t.Fatalf("unexpected restored list: %v", report.Restored)
 	}
-	if len(report.RemovedPilotFiles) != 1 || report.RemovedPilotFiles[0] != "omarchy/plugins/eggentic.aether/manifest.json" {
+	if len(report.RemovedPilotFiles) != 1 || report.RemovedPilotFiles[0] != "omarchy/plugins/borderline.panel/manifest.json" {
 		t.Fatalf("unexpected removed pilot files: %v", report.RemovedPilotFiles)
 	}
 	if _, err := os.Stat(filepath.Join(profileDir, "omarchy", "plugins")); !os.IsNotExist(err) {
@@ -81,9 +81,9 @@ func TestRestoreRefusesSilentOverwriteOnUserDrift(t *testing.T) {
 	}
 
 	// Record pilot install state, then simulate a later manual user edit.
-	mustWrite(t, shellPath, `{"version":1,"bar":{"position":"top"},"plugins":["eggentic.aether"]}`+"\n")
+	mustWrite(t, shellPath, `{"version":1,"bar":{"position":"top"},"plugins":["borderline.panel"]}`+"\n")
 	pilotHash, _, _ := HashFile(shellPath)
-	userEdited := `{"version":1,"bar":{"position":"bottom"},"plugins":["eggentic.aether"]}` + "\n"
+	userEdited := `{"version":1,"bar":{"position":"bottom"},"plugins":["borderline.panel"]}` + "\n"
 	mustWrite(t, shellPath, userEdited)
 
 	report, err := Restore(profileDir, backupDir, RestoreOptions{

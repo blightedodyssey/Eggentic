@@ -154,7 +154,7 @@ Item {
           root.take(got.kind, got.frame)
           return
         }
-        console.warn("eggentic.aether: the arrange service said " + (got.ok ? got.frame.error : got.error))
+        console.warn("borderline.panel: the arrange service said " + (got.ok ? got.frame.error : got.error))
         socket.connected = false
       }
     }
