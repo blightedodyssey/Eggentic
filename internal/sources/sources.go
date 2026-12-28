@@ -53,6 +53,10 @@ type app struct {
 
 // Follow collects the agents of the apps in dir until ctx ends.
 func Follow(ctx context.Context, dir string, logf func(format string, args ...any)) (*Set, error) {
+	dir, err := filepath.Abs(dir) // The name of the folder and the one above it have to be clear.
+	if err != nil {
+		return nil, err
+	}
 	s := &Set{dir: dir, logf: logf, apps: map[string]*app{}, changed: make(chan struct{})}
 	w, err := s.look()
 	if err != nil {
@@ -66,7 +70,7 @@ func Follow(ctx context.Context, dir string, logf func(format string, args ...an
 // watch is what the kernel reports about the folder.
 type watch struct {
 	*os.File
-	above int32  // the watch on the folder above it
+	above int32  // the watch on the folder above it, or -1
 	name  string // the folder's name in that one
 }
 
@@ -80,9 +84,11 @@ func (s *Set) look() (*watch, error) {
 	if err != nil {
 		return nil, os.NewSyscallError("inotify_init1", err)
 	}
-	// The one above first, so that no change to this one is missed.
-	above, err := syscall.InotifyAddWatch(fd, filepath.Dir(s.dir), syscall.IN_DELETE|syscall.IN_MOVED_FROM|syscall.IN_ONLYDIR|syscall.IN_DELETE_SELF|syscall.IN_MOVE_SELF)
-	if err == nil {
+	// The one above first, so that no change to this one is missed. It is enough
+	// to be allowed through it. Without its watch only a removal while another
+	// program is still in the folder goes unseen. Folders further up have none.
+	above, err := syscall.InotifyAddWatch(fd, filepath.Dir(s.dir), syscall.IN_DELETE|syscall.IN_MOVED_FROM|syscall.IN_MOVED_TO|syscall.IN_ONLYDIR|syscall.IN_DELETE_SELF|syscall.IN_MOVE_SELF)
+	if err == nil || err == syscall.EACCES {
 		_, err = syscall.InotifyAddWatch(fd, s.dir, syscall.IN_CREATE|syscall.IN_MOVED_TO|syscall.IN_DELETE|syscall.IN_MOVED_FROM|syscall.IN_ONLYDIR|syscall.IN_DELETE_SELF|syscall.IN_MOVE_SELF)
 	}
 	if err != nil {
@@ -132,7 +138,8 @@ func (s *Set) run(ctx context.Context, w *watch) {
 // about reports whether something changed in the folder, and whether the folder
 // itself was removed or moved. There can be a new one with the same name by
 // then. The folder's own watch tells of a removal only once no program has it
-// open any more, so the one above it counts too.
+// open any more, so the one above it counts too. When the kernel had to leave
+// events out, that may have been among them.
 func (w *watch) about(events []byte) (changed, gone bool) {
 	for len(events) >= syscall.SizeofInotifyEvent {
 		// An event is wd, mask, cookie, and the length of the name after it.
@@ -140,7 +147,7 @@ func (w *watch) about(events []byte) (changed, gone bool) {
 		end := syscall.SizeofInotifyEvent + int(binary.NativeEndian.Uint32(events[12:]))
 		name := strings.TrimRight(string(events[syscall.SizeofInotifyEvent:end]), "\x00")
 		switch {
-		case mask&(syscall.IN_DELETE_SELF|syscall.IN_MOVE_SELF|syscall.IN_IGNORED) != 0, id == w.above && name == w.name:
+		case mask&(syscall.IN_DELETE_SELF|syscall.IN_MOVE_SELF|syscall.IN_IGNORED|syscall.IN_Q_OVERFLOW) != 0, id == w.above && name == w.name:
 			return false, true
 		case id != w.above:
 			changed = true
