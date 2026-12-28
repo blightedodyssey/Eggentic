@@ -172,3 +172,35 @@ func TestFind(t *testing.T) {
 		t.Errorf("both: %s, %v", name, err)
 	}
 }
+
+func TestReady(t *testing.T) {
+	dir := short(t)
+	t.Setenv("PATH", dir+":/usr/bin:/bin")
+	program := func(name, text string) {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("#!/bin/sh\n"+text), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	says := func(active, clients string) {
+		program("hyprctl", "[ $1 = clients ] && echo '"+clients+"' || echo '"+active+"'\n")
+	}
+	says(`{}`, `[]`)
+	if err := ready(9); err == nil || !strings.Contains(err.Error(), "alacritty") {
+		t.Error("without a terminal:", err)
+	}
+	program("alacritty", "")
+	const alone, grouped = `{"address":"0x1","grouped":[],"workspace":{"id":1}}`, `{"address":"0x2","grouped":["0x2","0x3"],"workspace":{"id":2}}`
+	for _, x := range []struct{ active, clients, want string }{
+		{`{}`, `[]`, ""},
+		{alone, `[` + alone + `,` + grouped + `]`, ""},
+		{`{}`, `[` + grouped + `]`, ""},
+		{grouped, `[` + alone + `,` + grouped + `]`, "in a group"},
+		{alone, `[` + alone + `,{"address":"0x4","workspace":{"id":9}}]`, "on workspace 9"},
+		{alone, `no`, "hyprctl clients"},
+	} {
+		says(x.active, x.clients)
+		if err := ready(9); (err == nil) != (x.want == "") || err != nil && !strings.Contains(err.Error(), x.want) {
+			t.Errorf("%s of %s: %v", x.active, x.clients, err)
+		}
+	}
+}
