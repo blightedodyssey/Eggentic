@@ -92,6 +92,19 @@ function clampCount(n) {
   return Math.min(99, Math.floor(num))
 }
 
+function countActionable(items) {
+  if (!Array.isArray(items)) return 0
+  var n = 0
+  for (var i = 0; i < items.length; i++) {
+    var it = items[i]
+    if (!it || typeof it !== "object") continue
+    if (it.isApproval === true || normalizeState(it.observedState || it.state) === "blocked") {
+      n++
+    }
+  }
+  return clampCount(n)
+}
+
 function fixtureItems() {
   return sanitizeItems([
     {
@@ -294,6 +307,7 @@ if (typeof module !== "undefined" && module.exports) {
     sanitizeItems: sanitizeItems,
     stateLabelKey: stateLabelKey,
     clampCount: clampCount,
+    countActionable: countActionable,
     fixtureItems: fixtureItems,
     canFocusItem: canFocusItem,
     buildClientFrame: buildClientFrame,

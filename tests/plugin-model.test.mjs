@@ -184,3 +184,15 @@ test('parseIpcFrame rejects oversized, malformed, mismatched, unknown-field, and
   })
   assert.equal(Model.parseIpcFrame(huge).ok, false)
 })
+
+test('countActionable counts blocked and trusted approval items only', () => {
+  const items = Model.sanitizeItems([
+    { id: '1', observedState: 'blocked', trustedStructuredApproval: false },
+    { id: '2', observedState: 'working', trustedStructuredApproval: false },
+    { id: '3', observedState: 'idle', trustedStructuredApproval: true },
+    { id: '4', observedState: 'done', trustedStructuredApproval: false },
+  ])
+  assert.equal(Model.countActionable(items), 2)
+  assert.equal(Model.countActionable([]), 0)
+  assert.equal(Model.countActionable(null), 0)
+})

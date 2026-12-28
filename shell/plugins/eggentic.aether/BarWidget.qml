@@ -1,4 +1,6 @@
 import QtQuick
+import Quickshell
+import Quickshell.Io
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
@@ -6,6 +8,7 @@ import "Model.js" as Model
 
 // Isolated AETHER pilot bar widget.
 // - No polling loop, timer, or background process at idle.
+// - On-demand read-only aether.ipc.v1 Unix-socket snapshot fetch (when in a live bar).
 // - Popup panel is created on demand only when clicked in a live bar.
 // - Dynamic text passed to shared tooltip sinks is neutralized through Model.js.
 BarWidget {
@@ -22,12 +25,26 @@ BarWidget {
   property string activeVerb: "do"
   property string previewSummary: ""
   property bool popupOpen: false
+  property bool liveIpcEnabled: true
+  property var queueItems: Model.fixtureItems()
+  property int snapshotEpoch: 0
 
   readonly property int clampedPending: Model.clampCount(pendingCount)
   readonly property bool opened: popupOpen
+  readonly property string ipcSocketPath: {
+    var rt = Quickshell.env("XDG_RUNTIME_DIR") || ""
+    return rt !== "" ? (rt + "/aether/aether.sock") : ""
+  }
+
+  function requestSnapshot() {
+    if (!root.liveIpcEnabled || root.bar === null || root.ipcSocketPath === "") return
+    ipcSocket.connected = false
+    ipcSocket.connected = true
+  }
 
   function open() {
     popupOpen = true
+    requestSnapshot()
   }
 
   function close() {
@@ -36,6 +53,69 @@ BarWidget {
 
   function togglePanel() {
     popupOpen = !popupOpen
+    if (popupOpen) requestSnapshot()
+  }
+
+  Component.onCompleted: {
+    if (root.bar !== null && root.liveIpcEnabled) {
+      requestSnapshot()
+    }
+  }
+
+  // One-shot read-only aether.ipc.v1 client: connects on demand, completes
+  // hello -> hello_ack -> get_snapshot -> queue_snapshot, then disconnects so
+  // idle widgets hold zero open sockets, timers, or polling loops.
+  Socket {
+    id: ipcSocket
+    path: root.ipcSocketPath
+    connected: false
+
+    onConnectedChanged: {
+      if (connected) {
+        var hello = Model.buildClientFrame("hello")
+        if (hello !== null) {
+          write(hello)
+          flush()
+        } else {
+          connected = false
+        }
+      }
+    }
+
+    parser: SplitParser {
+      splitMarker: "\n"
+      onRead: function(line) {
+        var frame = Model.parseIpcFrame(String(line))
+        if (!frame.ok) {
+          root.queueStale = true
+          ipcSocket.connected = false
+          return
+        }
+        if (frame.kind === "hello_ack" && frame.readOnly === true) {
+          var req = Model.buildClientFrame("get_snapshot")
+          if (req !== null) {
+            ipcSocket.write(req)
+            ipcSocket.flush()
+          } else {
+            ipcSocket.connected = false
+          }
+          return
+        }
+        if (frame.kind === "queue_snapshot") {
+          root.queueItems = frame.items
+          root.snapshotEpoch = frame.epoch
+          root.queueStale = frame.stale
+          root.pendingCount = Model.countActionable(frame.items)
+          root.previewSummary = frame.items.length > 0 ? frame.items[0].summary : ""
+          ipcSocket.connected = false
+          return
+        }
+        if (frame.kind === "error") {
+          root.queueStale = true
+          ipcSocket.connected = false
+        }
+      }
+    }
   }
 
   Commons.Translations {
@@ -109,8 +189,9 @@ BarWidget {
             queueStale: root.queueStale
             focusEnabled: root.focusEnabled
             hasPriorWindow: root.hasPriorWindow
+            items: root.queueItems
             onVerbChosen: function(v) { root.activeVerb = v }
-            onRefreshRequested: root.queueStale = false
+            onRefreshRequested: root.requestSnapshot()
           }
         }
       }
