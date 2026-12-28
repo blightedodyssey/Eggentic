@@ -7,7 +7,7 @@
 ## Current state
 
 - **Branch:** `antigravity/pilot-p1` (branched from `master` at `3ffa64c`; synced to `origin/antigravity/pilot-p1`)
-- **Latest implementation commit:** Step 5 `U4` live QML IPC bridge (*Wire BarWidget.qml to live read-only aether.ipc.v1 Unix socket*; prior commit `0a62648`)
+- **Latest implementation commit:** Guardrails, repo `AGENTS.md`, and local deploy/smoke scripts (`379baa7`, following `a6607cc` live QML IPC bridge and `0a62648` `Model.js` parser)
 - **Completed & verified:**
   - Disposable profile backup, SHA-256 parity verification, and user-drift diff refusal (`internal/profile`, 2/2 tests + fresh Step 3 CLI rehearsal)
   - Single stdlib-only Go coordinator (`cmd/aether`, `internal/cmdexec`, `internal/queue`, `internal/live`, `internal/ipc`, `internal/workspace`, `internal/preview`, `internal/doctor`, `internal/playback`)
@@ -23,9 +23,15 @@
   - Preview-only palette (`themes/eggentic-aether-preview/colors.toml`: 0 color/contrast issues via `omarchy agent look theme`; documented `1536x1024 < 1920x1080` wallpaper size note retained)
   - Read-only live Stage 0 host baseline: `aether doctor` verified `hyprland_compositor [ok]` (`1` HiDPI monitor at `2x` scale); confirmed all 5 candidate shortcuts (`Super+A`, `Super+L`, `Super+D`, `Right Alt`, `Super+Tab`) are already owned on the host; confirmed an existing personal `aether` theme is present (never overwrite); verified `omarchy-launch-tui --app-id` pass-through; confirmed default `herdr` daemon remained unstarted
   - Independent C1 / P2 playback interruption pilot (`internal/playback` + `aether measure`, microphone OFF): `go test -race` 5/5 PASS; live `aether measure --live --trials 20` on `output-1 (built-in-analog)` (`PipeWire`) recorded software stop min `1.04` / p50 `1.16` / p95 `1.44` / max `1.53 ms`, `0` sentence-2 plays, `0` post-mute replays across disconnect/reconnect/lock, crash-to-text-only PASS; acoustic silence latency honestly marked `UNVERIFIED` (keep text-only fallback)
-  - Step 5 `U5` public release redaction & PR hygiene audit: verified `git diff master` free of private paths, hostnames, IPs, and secrets; verified all commit identities pinned to `blightedodyssey <132093976+blightedodyssey@users.noreply.github.com>`; verified root `HANDOFF.md` untouched; verified all single logic files `<= 500` lines, zero external Go/Node dependencies, and all relative Markdown links resolve
+  - Step 5 `U5` public release redaction, PR hygiene, CI, and local deployment:
+    - Automated guardrail (`scripts/check.sh`) wired into `.github/workflows/ci.yml` and `.githooks/pre-commit` (`core.hooksPath = .githooks`), verifying Go race tests, all 4 CLI matrices, Node plugin tests, `omarchy plugin validate`, zero external Go deps, 500-line logic-file cap, QML `PlainText` guard, public redaction audit, and relative Markdown links (`9/9` checks PASS).
+    - Repo navigation pointer (`AGENTS.md`), `.gitignore`, one-command local deploy (`scripts/deploy-local.sh`), and live IPC/journal smoke check (`scripts/smoke-live-ipc.sh`).
+    - Authorized local host deployment completed & verified: `~/.local/bin/eggentic-aether` (leaves `/usr/bin/aether` untouched), `~/.config/omarchy/plugins/eggentic.aether` on the Omarchy bar (`shell.json.bak.eggentic` backed up with SHA-256 parity), and `eggentic-aether.service` user unit serving read-only `aether.ipc.v1` on `$XDG_RUNTIME_DIR/aether/aether.sock` (`700`/`600`, `SMOKE_LIVE_IPC_PASS`).
+    - Branch `antigravity/pilot-p1` pushed to `origin/antigravity/pilot-p1` (`master` and root `HANDOFF.md` untouched).
 - **Next scope:**
-  1. **Optional post-pilot extensions (require separate authorization):** P2 external acoustic / multi-output (Bluetooth/USB/HDMI) latency verification before lifting the text-only speech fallback, C2 microphone capture / voice commands, and live Obsidian vault writes.
+  1. **PR / merge when ready:** Open a PR from `antigravity/pilot-p1` -> `master` (never push directly to `master`).
+  2. **Optional live Herdr event feed:** Point `eggentic-aether.service` at `--herdr-socket <path>` when running a live Herdr daemon instead of the default fixture snapshot.
+  3. **Optional post-pilot extensions (require separate authorization):** P2 external acoustic / multi-output (Bluetooth/USB/HDMI) latency verification before lifting the text-only speech fallback, C2 microphone capture / voice commands, and live Obsidian vault writes.
 
 ## Exact next steps
 
@@ -37,13 +43,8 @@ Run at the repository root on branch `antigravity/pilot-p1`:
 git status -sb
 git log -3 --oneline
 git fetch origin
-go test -race -count=1 ./...
-go run ./cmd/aether preview
-go run ./cmd/aether restore
-go run ./cmd/aether replay
-go run ./cmd/aether measure
-node --test tests/plugin-model.test.mjs
-omarchy plugin validate shell/plugins/eggentic.aether
+./scripts/check.sh          # runs all 9 deterministic guardrails (also wired to pre-commit & CI)
+./scripts/smoke-live-ipc.sh # optional: verifies live socket perms, handshake, and omarchy-shell journal
 ```
 
 Confirm no unexpected changes exist on `master` or parallel remote branches before editing.
@@ -90,14 +91,14 @@ After `F1`–`F5` pass `go test -race -count=1 ./...` and P1/Stage 2 regression 
    - Authorized rehearsal completed on empty unused Hyprland workspace `9` (`dry-run` -> `--apply` -> `--undo` -> second `--undo` no-op, active `ws=3` and 4 user windows verified unchanged) and recorded redacted in [docs/pilot-p1-results.md](pilot-p1-results.md). Caught and fixed `captureUndoRecord` workspace scoping (`TestUndoScopesStrictlyToTargetWorkspaceAndTouchedWindows`).
 3. **`U3` · Build `aether preview` (6th of 6 coordinator commands — Authorization Contract) (Completed):**
    - Implemented `internal/preview` (`proposal.go`, `authorizer.go`, `matrix.go`, `preview_test.go`) + `cmd/aether/preview.go` (`aether preview [--file FILE] [--json | --markdown]`) enforcing strict JSON decoding, plain-text sanitization, canonical digests, trusted-surface-only one-shot consent tokens, and the 16-case permission acceptance matrix (`PERM-01`..`PERM-16` 16/16 PASS, `permission_safe=true`).
-4. **`U4` · Herdr `events.subscribe` stream + local Unix socket IPC (`$XDG_RUNTIME_DIR/aether/`) + plugin parser (Completed):**
-   - Implemented `internal/ipc` (`protocol.go`, `server.go`, `ipc_test.go`), `internal/live/events.go` (+ `events_test.go`), manual-start `aether serve` (`cmd/aether/serve.go`), and plugin-side `Model.js` `buildClientFrame` + `parseIpcFrame` (`shell/plugins/eggentic.aether/Model.js`, `tests/plugin-model.test.mjs`): private `0700` dir / `0600` socket, `SO_PEERCRED` UID verification, 64 KiB bounded `aether.ipc.v1` frames, read-only sanitized `queue_snapshot` export (rejecting forged consent/action messages), `inventory -> events.subscribe -> reconcile` + thin event re-read + disconnect-to-stale (`go test -race -count=1 ./...` 10/10 packages PASS, `node --test tests/plugin-model.test.mjs` 10/10 PASS, `omarchy plugin validate` PASS, live Go->Node Unix-socket interop PASS).
-5. **`U5` · Branch push, P2 optional follow-up, and PR hygiene (Audit Completed; Push Awaiting Authorization):**
-   - Public release redaction audit (`git diff master`), commit-identity check, Markdown link check, zero-dependency check, and `<= 500` line-cap check all PASS. Ready to push `antigravity/pilot-p1` to `origin/antigravity/pilot-p1` once authorized (never push directly to `master`); optional P2 external acoustic / multi-output (Bluetooth/USB/HDMI) checks remain unverified so feedback stays text-only.
+4. **`U4` · Herdr `events.subscribe` stream + local Unix socket IPC (`$XDG_RUNTIME_DIR/aether/`) + plugin parser & live QML bridge (Completed):**
+   - Implemented `internal/ipc` (`protocol.go`, `server.go`, `ipc_test.go`), `internal/live/events.go` (+ `events_test.go`), `aether serve` (`cmd/aether/serve.go`), `Model.js` `buildClientFrame` + `parseIpcFrame` + `countActionable` (`shell/plugins/eggentic.aether/Model.js`, `tests/plugin-model.test.mjs`), and on-demand zero-polling `Socket` + `SplitParser` client in `BarWidget.qml`: private `0700` dir / `0600` socket, `SO_PEERCRED` UID verification, 64 KiB bounded `aether.ipc.v1` frames, read-only sanitized `queue_snapshot` export (rejecting forged consent/action messages), `inventory -> events.subscribe -> reconcile` + thin event re-read + disconnect-to-stale (`go test -race -count=1 ./...` 10/10 packages PASS, `node --test tests/plugin-model.test.mjs` 11/11 PASS, `omarchy plugin validate` PASS, `omarchy agent look plugin` PASS with `0` warnings, live Go->Node Unix-socket interop PASS).
+5. **`U5` · Guardrails, local deployment, and branch push (Completed):**
+   - Automated all redaction, link, line-cap, zero-dependency, `PlainText`, Go race, CLI matrix, and plugin validation checks in `scripts/check.sh` + `.github/workflows/ci.yml` + `.githooks/pre-commit`; added repo `AGENTS.md`, `scripts/deploy-local.sh`, and `scripts/smoke-live-ipc.sh`; deployed locally (`~/.local/bin/eggentic-aether`, `~/.config/omarchy/plugins/eggentic.aether`, `eggentic-aether.service`) and pushed `antigravity/pilot-p1` to `origin/antigravity/pilot-p1` (never pushing directly to `master`). Optional P2 external acoustic / multi-output (Bluetooth/USB/HDMI) checks remain unverified so feedback stays text-only.
 
 ## Boundaries & invariants to preserve
 
-- **Out of scope until separately authorized:** C2 microphone capture / voice commands, live Obsidian vault writes, applying `themes/eggentic-aether-preview` to personal apps, overwriting any existing theme (personal `aether` theme exists on host), background systemd services, package installation, or pushing directly to `master`.
+- **Out of scope until separately authorized:** C2 microphone capture / voice commands, live Obsidian vault writes, applying `themes/eggentic-aether-preview` to personal apps, overwriting any existing theme (personal `aether` theme exists on host), package installation, or pushing directly to `master`. (User systemd service `eggentic-aether.service` for read-only local IPC was explicitly authorized and deployed on the host.)
 - **Commit identity:** Repo-local git identity is pinned to `blightedodyssey <132093976+blightedodyssey@users.noreply.github.com>`.
 - **Code, shortcut & audio invariants:**
   - `blocked` never implies approval (`TrustedStructuredApproval == true` required).
