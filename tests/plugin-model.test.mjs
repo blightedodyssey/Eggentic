@@ -259,9 +259,10 @@ test('parseIpcFrame shows all items, those that need the person first, and count
   assert.equal(mixed.items.length, 14)
   assert.deepEqual(mixed.items.slice(0, 3).map((it) => it.id), ['b1', 'ok', 'w0'])
   assert.equal(parse(Array.from({ length: 20 }, (_, i) => item(`b${i}`, 'blocked'))).actionable, 20)
-  // Of two with one name the first counts, and "constructor" is a name like any other.
+  // Two with one name both show, and "constructor" is a name like any other.
   const twice = parse([item('a', 'idle'), item('constructor', 'blocked'), item('a', 'blocked')])
-  assert.deepEqual([twice.actionable, twice.items.map(x => x.id)], [1, ['constructor', 'a']])
+  assert.deepEqual([twice.actionable, twice.items.map(x => x.id)], [2, ['constructor', 'a', 'a']])
+  assert.equal(new Set(twice.items.map(x => x.key)).size, 3)
   assert.equal(parse([]).items.length, 0)
 })
 

@@ -188,7 +188,7 @@ Column {
       // between press and release would lose the click.
       model: ScriptModel {
         values: root.items
-        objectProp: "id"
+        objectProp: "key"
       }
 
       Rectangle {

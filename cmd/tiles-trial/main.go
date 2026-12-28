@@ -153,7 +153,7 @@ func trial(app string, elsewhere int, keep bool, only []string) (rep pilot.Matri
 			fmt.Fprintf(os.Stderr, "%s %s: %s\n", c.ID, c.Name, how)
 		}
 	}, only...)
-	if len(only) == 0 && !d.stopped.Load() {
+	if rep.FocusSafe && !d.stopped.Load() { // Otherwise something can still be open.
 		if err = d.click(); err == nil {
 			fmt.Fprintln(os.Stderr, "A click on a card, and one on Back: pass")
 		}
