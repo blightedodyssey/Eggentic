@@ -13,6 +13,7 @@
 |---|---|---|
 | Disposable profile recovery | **PASS (rehearsed)** | `go test -v ./internal/profile` (2/2 pass) + `aether profile backup/verify/restore` round-trip on stock `shell.json` verified SHA-256 parity and user-drift diff refusal |
 | P1 · Find and return (fixtures) | **PASS (20/20)** | `go test -v ./internal/pilot` and `go run ./cmd/aether replay` — 0 failures, 0 unintended launches/approvals/submits |
+| P1 · Find and return (tiles of the agent app) | **PASS (20/20) in a test desktop / PENDING (host)** | `go test ./internal/pilot` on made-up windows, and `go run ./cmd/tiles-trial` with the real app in real windows under sway: 0 failures, nothing typed into an agent |
 | End-to-end blocked -> Back -> stale replay | **PASS (fixtures)** | `go run ./cmd/aether focus` — verified `blocked` is not approval, exact `Back` return, and stale ID replay rejected after reconnect |
 | Plugin manifest & UI safety | **PASS** | `omarchy plugin validate shell/plugins/eggentic.aether` + `node --test tests/plugin-model.test.mjs` (6/6 pass: markup neutralization, length/count caps, non-approval label, stale blocking) |
 | Bar widget & panel QML checks | **PASS (live Wayland + offscreen)** | Live `omarchy agent look plugin` at `2x` scale rendered idle (`70x30`), pending (`129x30`, markup-shaped tooltip input), and stale (`137x30`) with zero QML errors; live layer-shell `KeyboardPanel` open/close check caught and fixed a `strings: strings` self-binding bug in `BarWidget.qml` and upgraded the popup to `KeyboardPanel` + `PanelKeyCatcher` (Escape + click-outside dismissal) with `0` plugin warnings |
@@ -68,6 +69,45 @@ All 20 cases ran through the real Go reducer (`internal/queue`) and deterministi
 | `P1-18` Explicit client choice focuses pair | `detached_or_reconnected` | `focused` (c=cli-alpha-2 w=win-alpha-2 p=pane-a1) | `focused` (c=cli-alpha-2 w=win-alpha-2 p=pane-a1) | L:0 A:0 S:0 | PASS |
 | `P1-19` Fresh reconnect snapshot restores focus | `detached_or_reconnected` | `focused` (c=cli-alpha-reconn w=win-alpha p=pane-a1) | `focused` (c=cli-alpha-reconn w=win-alpha p=pane-a1) | L:0 A:0 S:0 | PASS |
 | `P1-20` Focus verify mismatch restores prior | `detached_or_reconnected` | `verify_failed` (c=cli-alpha w=win-alpha p=pane-other) | `verify_failed` (c=cli-alpha w=win-alpha p=pane-other) | L:0 A:0 S:0 | PASS |
+
+## P1 · The same 20 cases for tiles of the agent app
+
+Run on 2026-12-28 with `cmd/tiles-trial` against the real app (`Hack.s-new`, branch `claude/show-a-tile`) in real terminal windows. **Not on the host yet:** this was a test desktop with sway, and a stand-in for `hyprctl` that talks to it. Hyprland itself is still to come.
+
+- Every case opens its own windows and closes them again. The agents are stand-ins that write down all they are given: it was nothing in every case. No account and no model took part.
+- Four apps that were broken on purpose fail: one that says it went to a tile and didn't (11 cases), two that guess their window when they can't know it (`T-10`), and one that lets itself be moved while a box is open (`T-17`).
+
+To run it on the host, with the agent app installed:
+
+```bash
+go run ./cmd/tiles-trial             # about two minutes; hands off keyboard and mouse
+go run ./cmd/tiles-trial -only T-04  # one case again
+```
+
+It opens floating windows on the current workspace and one on workspace 9 (`-workspace` for another). It gives the app a runtime folder, a home and settings of its own under `/tmp`, so the person's windows, settings and sessions are not touched and the bar doesn't hear of it. Ctrl+C closes what is open.
+
+| Case | Category | Expected | Observed | Side Effects | Result |
+|---|---|---|---|---|---|
+| `T-01` A waiting agent in the second tile | `normal_and_back` | `focused` (c=site w=site p=site/2) | `focused` (c=site w=site p=site/2) | L:0 A:0 S:0 | PASS |
+| `T-02` Back to the window from before | `normal_and_back` | `returned` (w=before) | `returned` (w=before) | L:0 A:0 S:0 | PASS |
+| `T-03` News from an agent never moves anybody | `normal_and_back` | `rejected` (focus-unchanged) | `rejected` (focus-unchanged) | L:0 A:0 S:0 | PASS |
+| `T-04` Back never opens a closed window again | `normal_and_back` | `prior_closed` (focus-unchanged) | `prior_closed` (focus-unchanged) | L:0 A:0 S:0 | PASS |
+| `T-05` Going to a question answers nothing | `normal_and_back` | `focused` (c=site w=site p=site/2) | `focused` (c=site w=site p=site/2) | L:0 A:0 S:0 | PASS |
+| `T-06` The same agent in two projects | `duplicate_names` | `choose` (choices=2) | `choose` (choices=2) | L:0 A:0 S:0 | PASS |
+| `T-07` The project tells them apart | `duplicate_names` | `focused` (c=shop w=shop p=shop/2) | `focused` (c=shop w=shop p=shop/2) | L:0 A:0 S:0 | PASS |
+| `T-08` Two windows of one project | `duplicate_names` | `choose` (choices=2) | `choose` (choices=2) | L:0 A:0 S:0 | PASS |
+| `T-09` The card tells them apart | `duplicate_names` | `focused` (c=second w=second p=second/2) | `focused` (c=second w=second p=second/2) | L:0 A:0 S:0 | PASS |
+| `T-10` Two windows of one terminal that look the same | `duplicate_names` | `detached` (p=second/2) | `detached` (p=second/2) | L:0 A:0 S:0 | PASS |
+| `T-11` The connection to the apps is lost | `stale_or_reused_ids` | `refresh` (focus-unchanged) | `refresh` (focus-unchanged) | L:0 A:0 S:0 | PASS |
+| `T-12` The agent was started again since | `stale_or_reused_ids` | `stale` (focus-unchanged) | `stale` (focus-unchanged) | L:0 A:0 S:0 | PASS |
+| `T-13` The same news twice counts once | `stale_or_reused_ids` | `focused` (c=site w=site p=site/2) | `focused` (c=site w=site p=site/2) | L:0 A:0 S:0 | PASS |
+| `T-14` Its window was closed and opened again | `stale_or_reused_ids` | `focused` (c=again w=again p=again/2) | `focused` (c=again w=again p=again/2) | L:0 A:0 S:0 | PASS |
+| `T-15` Nothing but going there is possible | `stale_or_reused_ids` | `rejected` (focus-unchanged) | `rejected` (focus-unchanged) | L:0 A:0 S:0 | PASS |
+| `T-16` The app runs in no window | `detached_or_reconnected` | `detached` (p=site/2) | `detached` (p=site/2) | L:0 A:0 S:0 | PASS |
+| `T-17` A box is open over the tiles | `detached_or_reconnected` | `unavailable` (p=site/2) | `unavailable` (p=site/2) | L:0 A:0 S:0 | PASS |
+| `T-18` The window is on another workspace | `detached_or_reconnected` | `returned` (w=before) | `returned` (w=before) | L:0 A:0 S:0 | PASS |
+| `T-19` The service was started again | `detached_or_reconnected` | `focused` (c=site w=site p=site/2) | `focused` (c=site w=site p=site/2) | L:0 A:0 S:0 | PASS |
+| `T-20` The agent is started again on the way there | `detached_or_reconnected` | `verify_failed` (focus-unchanged) | `verify_failed` (focus-unchanged) | L:0 A:0 S:0 | PASS |
 
 ## P1 · Live disposable Hyprland + Herdr focus trial
 
