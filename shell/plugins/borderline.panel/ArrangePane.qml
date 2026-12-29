@@ -2,6 +2,7 @@ import QtQuick
 import qs.Commons
 import qs.Commons as Commons
 import "ArrangeModel.js" as Arrange
+import "Look.js" as Look
 
 // The Arrange view: move, pin and restore the windows of one space. Each wish
 // first shows as a draft on the miniature, and only Apply makes it happen.
@@ -124,9 +125,9 @@ Column {
     width: parent.width
     height: visible ? noteLabel.implicitHeight + Style.space(12) : 0
     radius: Style.space(8)
-    color: offline || link.noteBad ? "#33261E" : "transparent"
+    color: offline || link.noteBad ? Look.orangeSurface(Commons.Color.popups) : "transparent"
     border.width: 1
-    border.color: offline || link.noteBad ? "#F4B886" : (Commons.Color.popups.border || "#2A3252")
+    border.color: offline || link.noteBad ? Look.orange(Commons.Color.popups) : Look.line(Commons.Color.popups)
 
     PlainText {
       id: noteLabel
@@ -137,7 +138,7 @@ Column {
       wrapMode: Text.WordWrap
       text: (parent.offline ? root.strings.t(root.scene === null ? "arrange.offline" : "arrange.offline_outdated") : "")
         + (parent.offline && link.note !== null ? " " : "") + root.say(link.note)
-      color: parent.offline || link.noteBad ? "#F5F5FF" : Commons.Color.popups.text
+      color: Commons.Color.popups.text
       font.family: Style.font.family
       font.pixelSize: Style.font.body
     }
@@ -149,7 +150,7 @@ Column {
     wrapMode: Text.WordWrap
     text: root.scene === null ? (link.serviceState === "loading" ? root.strings.t("arrange.loading") : "")
       : root.windows.length === 0 ? root.strings.t("arrange.empty") : ""
-    color: Commons.Color.popups.textMuted || "#AEB7D0"
+    color: Look.quiet(Commons.Color.popups)
     font.family: Style.font.family
     font.pixelSize: Style.font.body
   }
@@ -175,9 +176,9 @@ Column {
     width: parent.width
     height: visible ? draftCol.implicitHeight + Style.space(16) : 0
     radius: Style.space(8)
-    color: Commons.Color.popups.surface || "#1F2640"
+    color: Look.surface(Commons.Color.popups)
     border.width: 1
-    border.color: Commons.Color.accent || "#BCAFFF"
+    border.color: Commons.Color.accent
 
     Column {
       id: draftCol
@@ -196,7 +197,7 @@ Column {
           width: draftCol.width
           wrapMode: Text.WordWrap
           text: root.say(modelData)
-          color: index === 0 ? Commons.Color.popups.text : (Commons.Color.popups.textMuted || "#AEB7D0")
+          color: index === 0 ? Commons.Color.popups.text : Look.quiet(Commons.Color.popups)
           font.family: Style.font.family
           font.pixelSize: index === 0 ? Style.font.body : Math.max(10, Style.font.body - 1)
           font.bold: index === 0
@@ -269,7 +270,7 @@ Column {
     width: parent.width
     wrapMode: Text.WordWrap
     text: root.strings.t("arrange.keys")
-    color: Commons.Color.popups.textMuted || "#AEB7D0"
+    color: Look.quiet(Commons.Color.popups)
     font.family: Style.font.family
     font.pixelSize: Math.max(10, Style.font.body - 2)
   }

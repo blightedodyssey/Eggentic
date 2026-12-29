@@ -2,6 +2,7 @@ import QtQuick
 import qs.Commons
 import qs.Commons as Commons
 import "MakeModel.js" as Make
+import "Look.js" as Look
 
 // One field of a draft, with what is wrong with it.
 Column {
@@ -126,7 +127,7 @@ Column {
       required property var modelData
       width: root.width
       quiet: true
-      color: modelData.stops ? "#F4B886" : (Commons.Color.popups.textMuted || "#AEB7D0")
+      color: modelData.stops ? Look.orange(Commons.Color.popups) : Look.quiet(Commons.Color.popups)
       text: (modelData.stops ? "\u26A0 " : "") + modelData.text
     }
   }

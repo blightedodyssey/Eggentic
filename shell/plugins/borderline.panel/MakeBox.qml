@@ -1,6 +1,7 @@
 import QtQuick
 import qs.Commons
 import qs.Commons as Commons
+import "Look.js" as Look
 
 // A framed text: a warning, a file, a command.
 Rectangle {
@@ -12,9 +13,9 @@ Rectangle {
 
   height: label.implicitHeight + Style.space(12)
   radius: Style.space(8)
-  color: warns ? "#33261E" : (Commons.Color.popups.surface || "#1F2640")
+  color: warns ? Look.orangeSurface(Commons.Color.popups) : Look.surface(Commons.Color.popups)
   border.width: 1
-  border.color: warns ? "#F4B886" : (Commons.Color.popups.border || "#2A3252")
+  border.color: warns ? Look.orange(Commons.Color.popups) : Look.line(Commons.Color.popups)
 
   MakeLabel {
     id: label
@@ -23,7 +24,7 @@ Rectangle {
     anchors.verticalCenter: parent.verticalCenter
     anchors.margins: Style.space(6)
     text: root.text
-    color: root.warns ? "#F5F5FF" : Commons.Color.popups.text
+    color: Commons.Color.popups.text
     font.family: root.mono ? "monospace" : Style.font.family
     font.pixelSize: root.mono ? Math.max(10, Style.font.body - 2) : Style.font.body
   }

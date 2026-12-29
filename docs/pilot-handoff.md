@@ -41,7 +41,7 @@
     - A window that closed or crashed takes its cards with it. One that is still there but can't be read makes the list stale, and is tried again after 1, 5 and then every 30 seconds.
     - `trusted_structured_approval` counts only together with `blocked`. The card shows it. Nothing in the panel can answer it.
     - The widget keeps one connection open while the bar lives. The panel scrolls, shows all cards, and names its `focusTarget`: without that, no key reached it on Omarchy `4.0`.
-  - Going to an agent's tile (`internal/tiles`): the way to a tile of the agent app and back, with the same reducer as for Herdr panes. "Focus pane" and "Back" in the panel use it, and are **switched off** until the 20 tile cases pass on the host with the person there. Then `omarchy bar set borderline.panel focusEnabled true --json` switches them on, and `false` off again.
+  - Going to an agent's tile (`internal/tiles`): the way to a tile of the agent app and back, with the same reducer as for Herdr panes. "Go to it" and "Back" in the panel use it, and are **switched off** until the 20 tile cases pass on the host with the person there. Then `omarchy bar set borderline.panel focusEnabled true --json` switches them on, and `false` off again.
     - A click runs a command, `borderline-panel show CARD` or `borderline-panel back`. The service's socket still only tells, and refuses everything that acts. The card's ID says which run of the agent it was, so an old card leads nowhere.
     - The panel closes before the command runs, because no window gets the keyboard while the panel has it. If it leads nowhere, the panel comes back and says why.
     - The window for "Back" is kept in `$XDG_RUNTIME_DIR/borderline/back.json` between clicks.
