@@ -18,7 +18,7 @@ func TestKeyWithoutAKnownForm(t *testing.T) {
 			t.Errorf("%s was saved", what)
 		}
 	}
-	for _, key := range []string{plainKey, strings.ToUpper(plainKey[2:]), "Zq8" + "vK3mN7pR2tX5wY9bC"} {
+	for _, key := range []string{plainKey, strings.ToUpper(plainKey), "Zq8" + "vK3mN7pR2tX5wY9bC"} {
 		d := weather()
 		d.API.Key = key
 		refused("a key in the place of its name", d)
@@ -35,7 +35,7 @@ func TestKeyWithoutAKnownForm(t *testing.T) {
 	for _, args := range [][]string{
 		{"--key", plainKey}, {"--pwd", "hunter22"}, {"--api-key", "hunter-two"}, {"--password", "12345678"}, {"--API_KEY", "abc123456"},
 		{"--header", "X-Key: " + plainKey}, {"--header", "Authorization: Basic dXNlcjpodW50ZXIyMg=="}, {"--header=Cookie: sid=" + plainKey},
-		{"WEATHER_KEY=" + plainKey}, {"-c", "serve --token hunter-two"}, {"https://example.com/?api_key=" + plainKey}, {"https://me:hunter22@example.com"},
+		{"WEATHER_KEY=" + plainKey}, {"-c", "serve --token hunter-two"}, {"https://example.com/?api_key=" + plainKey}, {"https://me:hunter22@example.com"}, {"run", "github_pat_short"},
 	} {
 		refused(strings.Join(args, " "), Draft{Kind: KindCLI, Name: "x", CLI: &CLI{Program: "true", Args: args}})
 		refused(strings.Join(args, " "), Draft{Kind: KindMCP, Name: "x", MCP: &MCP{Program: "true", Args: args}})
@@ -51,7 +51,7 @@ func TestTextsAboutKeysAreSaved(t *testing.T) {
 	for _, line := range []string{
 		"The service uses bearer authentication.", "Send Authorization: Bearer YOUR_TOKEN_HERE with it.", "Reads tokens: input and output per day.",
 		"token=$GITHUB_TOKEN2", "api-key: https://console.example.com/v2/keys", "Never commit a file with -----BEGIN CERTIFICATE-----",
-		"Refuse text with a github_pat_ prefix.", "The key is in credential=~/.config/tool/key1.json",
+		"Refuse text with a github_pat_ prefix.", "The key is in credential=~/.config/tool/key1.json", "It reads token=/run/secrets/token1 first.",
 	} {
 		if d.Skill.Steps += "\n" + line; d.keyIn() != "" {
 			t.Fatalf("%q counts as a key", line)
@@ -120,6 +120,12 @@ func TestHomeIsNoProject(t *testing.T) {
 		if !stops(try(at), "project") {
 			t.Errorf("%s counts as a project", at)
 		}
+	}
+	// The draft keeps what was typed, so that the finding makes sense.
+	raw := []byte(`{"kind":"mcp","name":"other","about":"x","project":"` + filepath.Join(real, "notes") + `","mcp":{"program":"true"}}`)
+	var a Answer
+	if err := b.do(Request{Do: "save", Draft: raw}, &a); err != nil || a.Item.Draft.Project != filepath.Join(real, "notes") {
+		t.Errorf("the project became %+v (%v)", a.Item, err)
 	}
 	if list := try(filepath.Join(real, "app")); stopped(list) {
 		t.Errorf("a git project in home is refused: %+v", list)
