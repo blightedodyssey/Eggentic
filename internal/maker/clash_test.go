@@ -104,8 +104,10 @@ func TestNameThatBecomesFree(t *testing.T) {
 	b.places.askers = []asker{b.agent("Has", "[ -e '"+flag+"' ]\n")}
 	d := weather()
 	b.save(d)
-	if b.review(ActionPublish, d.Key(), 0).Ready {
-		t.Fatal("the name is taken")
+	for range 2 { // It is asked again each time, and never taken for free.
+		if b.review(ActionPublish, d.Key(), 0).Ready {
+			t.Fatal("the name is taken")
+		}
 	}
 	if err := os.Remove(flag); err != nil {
 		t.Fatal(err)

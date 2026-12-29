@@ -1,6 +1,7 @@
 package maker
 
 import (
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -96,7 +97,11 @@ func TestHomeIsNoProject(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("HOME", b.home)
+	link := filepath.Join(real, "link")
+	if err := os.Symlink(real, link); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("HOME", link)
 	mustMkdir(t, real, "notes")
 	mustMkdir(t, real, "app/.git/refs")
 	mustWrite(t, filepath.Join(real, "app/.git/HEAD"))
@@ -111,7 +116,7 @@ func TestHomeIsNoProject(t *testing.T) {
 	// Some keep their settings in git, and then home is the project around it.
 	mustMkdir(t, real, ".git")
 	mustWrite(t, filepath.Join(real, ".git/HEAD"))
-	for _, at := range []string{"/", b.home, real, filepath.Join(real, "notes")} {
+	for _, at := range []string{"/", link, real, filepath.Join(real, "notes")} {
 		if !stops(try(at), "project") {
 			t.Errorf("%s counts as a project", at)
 		}
