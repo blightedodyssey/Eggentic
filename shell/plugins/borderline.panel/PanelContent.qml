@@ -20,11 +20,14 @@ Column {
   // Already sanitized by Model.parseIpcFrame. Doing it again would drop the
   // trusted-approval mark.
   property var items: []
+  // Talks to Make's program, see MakeLink.qml.
+  property var makeLink: null
 
   signal verbChosen(string verb)
   signal focusRequested(string itemId)
   signal backRequested()
   signal refreshRequested()
+  signal closeRequested()
   signal keyboardNeeded()
 
   readonly property bool canGoBack: focusEnabled && hasPriorWindow
@@ -33,6 +36,18 @@ Column {
   readonly property string emptyKey: Model.emptyKey(serviceState, queueStale)
 
   focus: true
+  // The panel gives its keyboard here each time it opens. With a form of Make on
+  // show it goes on to the first field, or a "1" would lead away from the form.
+  onActiveFocusChanged: Qt.callLater(root.passOn)
+
+  function passOn() {
+    if (root.activeFocus) root.beginMake()
+  }
+
+  function beginMake() {
+    if (make.item !== null) make.item.begin()
+  }
+
   Keys.onPressed: function(event) {
     if (arrange.item !== null && arrange.item.key(event)) {
       event.accepted = true
@@ -332,8 +347,22 @@ Column {
     }
   }
 
+  Loader {
+    id: make
+    active: root.currentVerb === "make" && root.makeLink !== null
+    visible: active
+    width: parent.width
+    onLoaded: Qt.callLater(root.beginMake) // Chosen while the panel is open.
+    sourceComponent: Component {
+      MakeContent {
+        link: root.makeLink
+        onCloseRequested: root.closeRequested()
+      }
+    }
+  }
+
   PlainText {
-    visible: root.currentVerb === "make"
+    visible: root.currentVerb === "make" && root.makeLink === null
     width: parent.width
     wrapMode: Text.WordWrap
     text: root.strings.t("make.placeholder")

@@ -207,6 +207,12 @@ BarWidget {
     }
   }
 
+  // Runs Make's own program while its tab is on show, and no longer.
+  MakeLink {
+    id: maker
+    wanted: root.popupOpen && root.bar !== null && Model.normalizeVerb(root.activeVerb) === "make"
+  }
+
   Commons.Translations {
     id: tr
     directory: Qt.resolvedUrl("i18n")
@@ -268,11 +274,13 @@ BarWidget {
         owner: root
         open: root.popupOpen
         focusTarget: content
-        contentWidth: popup.fittedContentWidth(Style.space(380))
+        contentWidth: popup.fittedContentWidth(Style.space(maker.wanted ? 560 : 380))
         contentHeight: popup.fittedContentHeight(content.implicitHeight)
 
         PanelKeyCatcher {
           anchors.fill: parent
+          // Make has places to type in and moves between them by itself.
+          blocked: maker.wanted
           onCloseRequested: root.close()
           onMoveRequested: function(dx, dy) { scroller.scrollBy(dy * Style.space(60)) }
 
@@ -303,10 +311,12 @@ BarWidget {
               hasPriorWindow: root.hasPriorWindow
               notice: root.notice
               items: root.queueItems
+              makeLink: maker
               onVerbChosen: function(v) { root.activeVerb = v }
               onRefreshRequested: root.requestSnapshotEverywhere()
               onFocusRequested: function(itemId) { root.go(["show", itemId]) }
               onBackRequested: root.go(["back"])
+              onCloseRequested: root.close()
               // Windows that were moved got the keyboard. A panel that yields and
               // comes back asks for it again.
               onKeyboardNeeded: {

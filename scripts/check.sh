@@ -9,6 +9,8 @@ go test -race -count=1 ./...
 
 echo "[2/9] Coordinator acceptance matrices"
 go run ./cmd/borderline-panel preview >/dev/null
+go run ./cmd/borderline-panel make >/dev/null
+node --test tests/make-model.test.mjs
 go run ./cmd/borderline-panel restore >/dev/null
 go run ./cmd/borderline-panel replay >/dev/null
 go run ./cmd/borderline-panel measure >/dev/null

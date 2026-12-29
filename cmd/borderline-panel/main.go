@@ -35,6 +35,10 @@ func main() {
 		runServe(os.Args[2:])
 	case "show", "back":
 		runClick(os.Args[1:])
+	case "make":
+		runMake(os.Args[2:])
+	case "tool":
+		runTool(os.Args[2:])
 	case "profile":
 		runProfile(os.Args[2:])
 	case "measure":
@@ -64,6 +68,9 @@ Usage:
                                                  Manual-start read-only Unix-socket IPC server (borderline.ipc.v1)
   borderline-panel show CARD                               What the panel's "Focus pane" runs: go to the agent on that card
   borderline-panel back                                    What its "Back" runs: go to the window that the last show left
+  borderline-panel make [--panel | --json | --markdown]    Run the 18-case isolation matrix of Make, or answer the panel
+  borderline-panel tool serve mcp/NAME | api/NAME          Offer a published connection or action to an agent (MCP over stdio)
+  borderline-panel tool run NAME                           Run a published CLI profile
   borderline-panel profile backup  --profile DIR --backup DIR
   borderline-panel profile verify  --profile DIR --backup DIR
   borderline-panel profile restore --profile DIR --backup DIR
