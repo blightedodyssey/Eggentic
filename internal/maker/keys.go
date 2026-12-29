@@ -74,12 +74,17 @@ func looksLikeKey(s string) bool {
 
 // keyInWords is the name under which the words of a command hold a key, or "":
 // --api-key VALUE, --token=VALUE, API_KEY=VALUE or X-Api-Key: VALUE. One word
-// can hold others, as for sh -c.
-func keyInWords(words []string) string {
+// can hold others, as for sh -c. With prompts, a word that is a sentence is
+// left to looksLikeKey, because a person may well write about keys in it.
+func keyInWords(words []string, prompts bool) string {
 	for i, w := range words {
 		w = carrier.ReplaceAllString(w, "")
 		if strings.HasPrefix(w, "-") && i+1 < len(words) && !strings.HasPrefix(words[i+1], "-") && given(w, words[i+1]) {
 			return w
+		}
+		parts := strings.Fields(w)
+		if prompts && isSentence(parts) {
+			continue
 		}
 		for _, m := range pair.FindAllStringSubmatch(w, -1) {
 			if given(m[1], m[2]) {
@@ -100,13 +105,20 @@ func keyInWords(words []string) string {
 				}
 			}
 		}
-		if parts := strings.Fields(w); len(parts) > 1 {
-			if name := keyInWords(parts); name != "" {
+		if len(parts) > 1 {
+			if name := keyInWords(parts, prompts); name != "" {
 				return name
 			}
 		}
 	}
 	return ""
+}
+
+// isSentence reports whether words are written for a reader, and are neither a
+// command with options nor a header.
+func isSentence(words []string) bool {
+	return len(words) > 2 && !strings.ContainsAny(words[0], ":=") &&
+		!slices.ContainsFunc(words, func(w string) bool { return strings.HasPrefix(w, "-") })
 }
 
 // given reports whether a value with this name looks like a key.
@@ -169,19 +181,25 @@ func (d Draft) keyIn() string {
 		m.Offer = nil
 		d.MCP = &m
 		names = m.Pass
-		if keyInWords(m.Args) != "" {
+		if keyInWords(m.Args, false) != "" {
 			return "args"
 		}
+		if keyInWords([]string{m.URL}, false) != "" {
+			return "url"
+		}
 	case d.CLI != nil:
-		if keyInWords(d.CLI.Args) != "" {
+		if keyInWords(d.CLI.Args, true) != "" {
 			return "args"
 		}
 	case d.API != nil:
 		names = []string{d.API.Key}
 		for _, in := range d.API.Inputs {
-			if looksLikeKey(in.Name + "=" + in.Sample) {
+			if looksLikeKey(in.Name+"="+in.Sample) || perhaps.MatchString(in.Name) && given(in.Name, in.Sample) {
 				return "sample"
 			}
+		}
+		if keyInWords([]string{d.API.Origin + d.API.Path}, false) != "" {
+			return "path"
 		}
 	}
 	for _, n := range names {
