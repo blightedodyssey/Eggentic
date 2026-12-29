@@ -175,7 +175,7 @@ func TestFind(t *testing.T) {
 
 func TestReady(t *testing.T) {
 	dir := short(t)
-	t.Setenv("PATH", dir+":/usr/bin:/bin")
+	t.Setenv("PATH", dir) // Without the programs of this computer, which can have a terminal.
 	program := func(name, text string) {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte("#!/bin/sh\n"+text), 0o700); err != nil {
 			t.Fatal(err)
