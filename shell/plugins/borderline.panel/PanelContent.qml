@@ -3,6 +3,7 @@ import Quickshell
 import qs.Commons
 import qs.Commons as Commons
 import "Model.js" as Model
+import "Look.js" as Look
 
 // Single Border-line pilot panel surface: three verbs (Do / Make / Arrange) and an
 // explicit, non-approval-assuming review queue.
@@ -85,10 +86,12 @@ Column {
       font.bold: true
     }
 
+    // About the cards. The other two tabs do change things, after a yes.
     Rectangle {
+      visible: root.currentVerb === "do"
       anchors.verticalCenter: parent.verticalCenter
       radius: Style.space(8)
-      color: Commons.Color.popups.surface || "#1F2640"
+      color: Look.surface(Commons.Color.popups)
       width: badgeText.implicitWidth + Style.space(12)
       height: badgeText.implicitHeight + Style.space(4)
 
@@ -98,7 +101,7 @@ Column {
         text: root.focusEnabled
           ? root.strings.t("panel.scope_badge")
           : root.strings.t("panel.informational_badge")
-        color: Commons.Color.popups.textMuted || "#AEB7D0"
+        color: Look.quiet(Commons.Color.popups)
         font.family: Style.font.family
         font.pixelSize: Math.max(10, Style.font.body - 2)
       }
@@ -120,9 +123,9 @@ Column {
         radius: Style.space(8)
         height: Style.space(28)
         width: verbLabel.implicitWidth + Style.space(20)
-        color: selected ? (Commons.Color.accent || "#BCAFFF") : "transparent"
+        color: selected ? Commons.Color.accent : "transparent"
         border.width: 1
-        border.color: selected ? (Commons.Color.accent || "#BCAFFF") : (Commons.Color.popups.border || "#2A3252")
+        border.color: selected ? Commons.Color.accent : Look.line(Commons.Color.popups)
 
         Behavior on opacity {
           NumberAnimation {
@@ -135,7 +138,7 @@ Column {
           id: verbLabel
           anchors.centerIn: parent
           text: root.strings.t("verb." + modelData)
-          color: selected ? (Commons.Color.background || "#151A2C") : Commons.Color.popups.text
+          color: selected ? Look.on(Commons.Color.accent, Commons.Color.popups) : Commons.Color.popups.text
           font.family: Style.font.family
           font.pixelSize: Style.font.body
           font.bold: selected
@@ -156,9 +159,9 @@ Column {
     width: parent.width
     height: visible ? bannerLabel.implicitHeight + Style.space(12) : 0
     radius: Style.space(8)
-    color: "#33261E"
+    color: Look.orangeSurface(Commons.Color.popups)
     border.width: 1
-    border.color: "#F4B886"
+    border.color: Look.orange(Commons.Color.popups)
 
     PlainText {
       id: bannerLabel
@@ -168,7 +171,7 @@ Column {
       anchors.margins: Style.space(6)
       wrapMode: Text.WordWrap
       text: root.bannerKey !== "" ? root.strings.t(root.bannerKey) : ""
-      color: "#F5F5FF"
+      color: Commons.Color.popups.text
       font.family: Style.font.family
       font.pixelSize: Style.font.body
     }
@@ -194,7 +197,7 @@ Column {
       visible: root.items.length === 0 && root.emptyKey !== ""
       width: parent.width
       text: root.emptyKey !== "" ? root.strings.t(root.emptyKey) : ""
-      color: Commons.Color.popups.textMuted || "#AEB7D0"
+      color: Look.quiet(Commons.Color.popups)
       font.family: Style.font.family
       font.pixelSize: Style.font.body
     }
@@ -212,11 +215,11 @@ Column {
         width: parent.width
         height: cardCol.implicitHeight + Style.space(16)
         radius: Style.space(10)
-        color: Commons.Color.popups.surface || "#1F2640"
-        border.width: 1
+        color: Look.surface(Commons.Color.popups)
+        border.width: modelData.isApproval ? 2 : 1
         border.color: modelData.isApproval
-          ? (Commons.Color.accent || "#BCAFFF")
-          : (Commons.Color.popups.border || "#2A3252")
+          ? Look.orange(Commons.Color.popups)
+          : Look.line(Commons.Color.popups)
 
         Column {
           id: cardCol
@@ -240,7 +243,7 @@ Column {
             wrapMode: Text.WordWrap
             maximumLineCount: 2
             text: root.strings.t(Model.stateLabelKey(modelData)) + " · " + modelData.source
-            color: Commons.Color.popups.textMuted || "#AEB7D0"
+            color: Look.quiet(Commons.Color.popups)
             font.family: Style.font.family
             font.pixelSize: Math.max(10, Style.font.body - 2)
           }
@@ -257,6 +260,7 @@ Column {
           }
 
           Row {
+            visible: root.focusEnabled
             spacing: Style.space(8)
 
             Rectangle {
@@ -264,16 +268,16 @@ Column {
               radius: Style.space(8)
               height: Style.space(26)
               width: focusLbl.implicitWidth + Style.space(16)
-              color: enabledAction ? (Commons.Color.accent || "#BCAFFF") : "transparent"
+              color: enabledAction ? Commons.Color.accent : "transparent"
               border.width: 1
-              border.color: enabledAction ? (Commons.Color.accent || "#BCAFFF") : (Commons.Color.popups.border || "#2A3252")
+              border.color: enabledAction ? Commons.Color.accent : Look.line(Commons.Color.popups)
               opacity: enabledAction ? 1.0 : 0.72
 
               PlainText {
                 id: focusLbl
                 anchors.centerIn: parent
                 text: root.strings.t("action.focus")
-                color: parent.enabledAction ? (Commons.Color.background || "#151A2C") : (Commons.Color.popups.textMuted || "#AEB7D0")
+                color: parent.enabledAction ? Look.on(Commons.Color.accent, Commons.Color.popups) : Look.quiet(Commons.Color.popups)
                 font.family: Style.font.family
                 font.pixelSize: Math.max(10, Style.font.body - 1)
                 font.bold: parent.enabledAction
@@ -296,13 +300,14 @@ Column {
       spacing: Style.space(8)
 
       Rectangle {
+        visible: root.focusEnabled
         radius: Style.space(8)
         height: Style.space(26)
         width: backLbl.implicitWidth + Style.space(16)
         opacity: root.canGoBack ? 1.0 : 0.45
         color: "transparent"
         border.width: 1
-        border.color: Commons.Color.popups.border || "#2A3252"
+        border.color: Look.line(Commons.Color.popups)
 
         PlainText {
           id: backLbl
@@ -327,7 +332,7 @@ Column {
         width: refreshLbl.implicitWidth + Style.space(16)
         color: "transparent"
         border.width: 1
-        border.color: Commons.Color.popups.border || "#2A3252"
+        border.color: Look.line(Commons.Color.popups)
 
         PlainText {
           id: refreshLbl
@@ -366,7 +371,7 @@ Column {
     width: parent.width
     wrapMode: Text.WordWrap
     text: root.strings.t("make.placeholder")
-    color: Commons.Color.popups.textMuted || "#AEB7D0"
+    color: Look.quiet(Commons.Color.popups)
     font.family: Style.font.family
     font.pixelSize: Style.font.body
   }

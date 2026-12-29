@@ -95,7 +95,7 @@ BarWidget {
     popupOpen = false
   }
 
-  // A click on "Focus pane" or "Back". It is a command of its own, because the
+  // A click on "Go to it" or "Back". It is a command of its own, because the
   // service's socket only tells and never acts. The panel closes first: while it
   // has the keyboard, no window can get it.
   function go(args) {

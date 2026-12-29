@@ -9,7 +9,7 @@ import (
 	"github.com/blightedodyssey/Eggentic/internal/tiles"
 )
 
-// runClick is what the panel runs for a click on "Focus pane" or "Back". It is
+// runClick is what the panel runs for a click on "Go to it" or "Back". It is
 // a command of its own, so that the service's socket stays read-only.
 func runClick(args []string) {
 	socket, err := ipc.DefaultSocketPath()

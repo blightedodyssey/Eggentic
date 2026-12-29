@@ -66,7 +66,7 @@ Usage:
                                                  Run 16-case permission acceptance matrix or validate a JSON proposal
   borderline-panel serve [--socket PATH] [--sources DIR | --herdr-socket PATH --app-id ID]
                                                  Manual-start read-only Unix-socket IPC server (borderline.ipc.v1)
-  borderline-panel show CARD                               What the panel's "Focus pane" runs: go to the agent on that card
+  borderline-panel show CARD                               What the panel's "Go to it" runs: go to the agent on that card
   borderline-panel back                                    What its "Back" runs: go to the window that the last show left
   borderline-panel make [--panel | --json | --markdown]    Run the 18-case isolation matrix of Make, or answer the panel
   borderline-panel tool serve mcp/NAME | api/NAME          Offer a published connection or action to an agent (MCP over stdio)

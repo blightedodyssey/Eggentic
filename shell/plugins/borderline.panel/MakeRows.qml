@@ -2,6 +2,7 @@ import QtQuick
 import qs.Commons
 import qs.Commons as Commons
 import "MakeModel.js" as Make
+import "Look.js" as Look
 
 // A list of small forms: the inputs of an action, or the rows of a view.
 Column {
@@ -42,7 +43,7 @@ Column {
       radius: Style.space(8)
       color: "transparent"
       border.width: 1
-      border.color: Commons.Color.popups.border || "#2A3252"
+      border.color: Look.line(Commons.Color.popups)
 
       Column {
         id: cells

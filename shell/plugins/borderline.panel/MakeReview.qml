@@ -2,6 +2,7 @@ import QtQuick
 import qs.Commons
 import qs.Commons as Commons
 import "MakeModel.js" as Make
+import "Look.js" as Look
 
 // Everything that a yes would do, and the only button that says it.
 Column {
@@ -37,7 +38,7 @@ Column {
     MakeLabel {
       required property var modelData
       width: root.width
-      color: modelData.stops ? "#F4B886" : Commons.Color.popups.text
+      color: modelData.stops ? Look.orangeText(Commons.Color.popups) : Commons.Color.popups.text
       text: (modelData.stops ? "\u26A0 " : "") + modelData.text
     }
   }
@@ -111,7 +112,7 @@ Column {
         required property var modelData
         width: root.width
         quiet: true
-        color: modelData.pass ? (Commons.Color.popups.textMuted || "#AEB7D0") : "#F4B886"
+        color: modelData.pass ? Look.quiet(Commons.Color.popups) : Look.orangeText(Commons.Color.popups)
         text: modelData.pass ? "\u2713 " + modelData.name + ": " + modelData.got
           : "\u26A0 " + root.strings.t("make.case.failed").arg(modelData.name).arg(modelData.want).arg(modelData.got)
       }

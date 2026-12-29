@@ -1,6 +1,7 @@
 import QtQuick
 import qs.Commons
 import qs.Commons as Commons
+import "Look.js" as Look
 
 // A miniature of one space. Drag a window to move it: a tile onto another tile,
 // a floating one to any place. While there is a draft, the windows are where
@@ -28,9 +29,9 @@ Rectangle {
 
   height: Math.round(width / Math.max(0.5, Math.min(4, aspect)))
   radius: Style.space(8)
-  color: Commons.Color.background || "#151A2C"
+  color: Commons.Color.background
   border.width: 1
-  border.color: Commons.Color.popups.border || "#2A3252"
+  border.color: Look.line(Commons.Color.popups)
   clip: true
 
   Item {
@@ -50,7 +51,7 @@ Rectangle {
         color: "transparent"
         radius: Style.space(4)
         border.width: 1
-        border.color: Commons.Color.popups.textMuted || "#AEB7D0"
+        border.color: Look.quiet(Commons.Color.popups)
         opacity: 0.35
       }
     }
@@ -71,10 +72,10 @@ Rectangle {
         width: Math.max(Style.space(10), modelData.place.w * area.width - 2)
         height: Math.max(Style.space(10), modelData.place.h * area.height - 2)
         radius: Style.space(4)
-        color: Commons.Color.popups.surface || "#1F2640"
+        color: Look.surface(Commons.Color.popups)
         opacity: modelData.leaving ? 0.35 : modelData.floating ? 0.92 : 1
         border.width: isChosen ? 2 : 1
-        border.color: isChosen ? (Commons.Color.accent || "#BCAFFF") : (Commons.Color.popups.border || "#2A3252")
+        border.color: isChosen ? Commons.Color.accent : Look.line(Commons.Color.popups)
 
         Column {
           anchors.left: parent.left
@@ -101,7 +102,7 @@ Rectangle {
               : tile.modelData.fullscreen ? root.strings.t("arrange.mark.fullscreen")
               : tile.modelData.grouped ? root.strings.t("arrange.mark.grouped")
               : tile.modelData.floating ? root.strings.t("arrange.mark.floating") : ""
-            color: Commons.Color.popups.textMuted || "#AEB7D0"
+            color: Look.quiet(Commons.Color.popups)
             font.family: Style.font.family
             font.pixelSize: Math.max(9, Style.font.body - 4)
           }

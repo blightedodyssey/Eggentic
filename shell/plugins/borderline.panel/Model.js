@@ -141,7 +141,7 @@ function canFocusItem(item, queueStale, focusEnabled) {
   return item.id !== ""
 }
 
-// What the command behind "Focus pane" and "Back" printed. Without a readable
+// What the command behind "Go to it" and "Back" printed. Without a readable
 // answer it didn't go anywhere, and whether there is a way back is as before.
 function parseClick(text) {
   var result = null
