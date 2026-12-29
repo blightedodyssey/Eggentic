@@ -8,12 +8,13 @@ o.window("^org\\.omarchy\\.borderline$", { workspace = "@WORKSPACE@" })
 
 -- Goes to the window if it is open, wherever it is, and opens it otherwise. The
 -- whole name counts, so that no window with that name in its title is taken.
-o.bind("SUPER + B", "Border-line", "omarchy-launch-or-focus '^org\\.omarchy\\.borderline$' 'omarchy-launch-tui borderline'")
+-- It starts in the home folder, where the app shows the list of projects.
+o.bind("SUPER + B", "Border-line", "cd; omarchy-launch-or-focus '^org\\.omarchy\\.borderline$' 'omarchy-launch-tui borderline'")
 o.bind("SUPER + Y", "Border-line's panel in the bar", { panel = "@PANEL@" })
 
 -- At login it opens in the background, after the desktop is up. Without a
 -- project it shows the list of projects and starts no agent. It doesn't open
 -- when Super+B was faster.
 hl.on("hyprland.start", function()
-  hl.exec_cmd("sleep 3; pgrep -f '[o]rg.omarchy.borderline' || exec omarchy-launch-tui borderline", { workspace = "@WORKSPACE@ silent" })
+  hl.exec_cmd("cd; sleep 3; pgrep -f '[o]rg.omarchy.borderline' || exec omarchy-launch-tui borderline", { workspace = "@WORKSPACE@ silent" })
 end)
