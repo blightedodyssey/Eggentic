@@ -307,6 +307,12 @@ BarWidget {
               onRefreshRequested: root.requestSnapshotEverywhere()
               onFocusRequested: function(itemId) { root.go(["show", itemId]) }
               onBackRequested: root.go(["back"])
+              // Windows that were moved got the keyboard. A panel that yields and
+              // comes back asks for it again.
+              onKeyboardNeeded: {
+                popup.yielding = true
+                popup.yielding = false
+              }
             }
           }
         }

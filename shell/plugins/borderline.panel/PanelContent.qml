@@ -25,6 +25,7 @@ Column {
   signal focusRequested(string itemId)
   signal backRequested()
   signal refreshRequested()
+  signal keyboardNeeded()
 
   readonly property bool canGoBack: focusEnabled && hasPriorWindow
   readonly property string currentVerb: Model.normalizeVerb(activeVerb)
@@ -33,7 +34,9 @@ Column {
 
   focus: true
   Keys.onPressed: function(event) {
-    if (event.key === Qt.Key_1) {
+    if (arrange.item !== null && arrange.item.key(event)) {
+      event.accepted = true
+    } else if (event.key === Qt.Key_1) {
       root.verbChosen("do")
       event.accepted = true
     } else if (event.key === Qt.Key_2) {
@@ -43,6 +46,7 @@ Column {
       root.verbChosen("arrange")
       event.accepted = true
     } else if (event.key === Qt.Key_R) {
+      if (arrange.item !== null) arrange.item.refresh()
       root.refreshRequested()
       event.accepted = true
     } else if (event.key === Qt.Key_B && root.canGoBack) {
@@ -165,7 +169,7 @@ Column {
     font.pixelSize: Style.font.body
   }
 
-  // Verb content: Do (review queue), Make (deferred), Arrange (deferred).
+  // Verb content: Do (review queue), Make (deferred), Arrange (ArrangePane.qml).
   Column {
     visible: root.currentVerb === "do"
     width: parent.width
@@ -338,13 +342,18 @@ Column {
     font.pixelSize: Style.font.body
   }
 
-  PlainText {
-    visible: root.currentVerb === "arrange"
+  // With a socket of its own, so it is there only while it is shown.
+  Loader {
+    id: arrange
+    active: root.currentVerb === "arrange"
+    visible: active
     width: parent.width
-    wrapMode: Text.WordWrap
-    text: root.strings.t("arrange.placeholder")
-    color: Commons.Color.popups.textMuted || "#AEB7D0"
-    font.family: Style.font.family
-    font.pixelSize: Style.font.body
+    sourceComponent: Component {
+      ArrangePane {
+        width: arrange.width
+        strings: root.strings
+        onKeyboardNeeded: root.keyboardNeeded()
+      }
+    }
   }
 }

@@ -14,7 +14,7 @@ go run ./cmd/borderline-panel replay >/dev/null
 go run ./cmd/borderline-panel measure >/dev/null
 
 echo "[3/9] Plugin model tests"
-node --test tests/plugin-model.test.mjs
+node --test tests/plugin-model.test.mjs tests/arrange-model.test.mjs
 
 echo "[4/9] Omarchy plugin validation"
 if command -v omarchy >/dev/null 2>&1; then

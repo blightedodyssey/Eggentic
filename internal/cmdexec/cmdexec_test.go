@@ -2,6 +2,11 @@ package cmdexec
 
 import (
 	"context"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -45,5 +50,30 @@ func TestIsHyprAddress(t *testing.T) {
 		if IsHyprAddress(v) {
 			t.Errorf("expected invalid Hyprland address %q to be rejected", v)
 		}
+	}
+}
+
+// Omarchy's helpers are scripts that run hyprctl, and that one can hang.
+func TestAHelperThatLeavesAChildBehind(t *testing.T) {
+	pidFile := filepath.Join(t.TempDir(), "pid")
+	_, err := RunWithTimeout(nil, 300*time.Millisecond, "bash", "-c", `(echo $BASHPID >"$0"; exec sleep 60) | cat; echo late`, pidFile)
+	if err == nil {
+		t.Fatal("it ended well, although it had to be stopped")
+	}
+	raw, err := os.ReadFile(pidFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pid, err := strconv.Atoi(strings.TrimSpace(string(raw)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Nobody may have collected a child that has ended, and that one still takes signals.
+	stat, err := os.ReadFile(filepath.Join("/proc", strconv.Itoa(pid), "stat"))
+	if err != nil || strings.Contains(string(stat), ") Z ") {
+		t.Fatalf("it waited until the child had ended: %q, %v", stat, err)
+	}
+	if err := syscall.Kill(pid, syscall.SIGKILL); err != nil {
+		t.Fatal(err)
 	}
 }

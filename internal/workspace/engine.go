@@ -19,6 +19,9 @@ type ApplyOptions struct {
 	WaitForDelayed bool
 	WaitDeadline   time.Duration
 	PollInterval   time.Duration
+	// Continue goes on with the restore before it, for windows that came late.
+	// One Undo then takes back both.
+	Continue bool
 }
 
 type undoWindowState struct {
@@ -28,6 +31,9 @@ type undoWindowState struct {
 	Floating    bool      `json:"floating"`
 	Rect        PixelRect `json:"rect"`
 	ScrollIndex int       `json:"scroll_index,omitempty"`
+	Ref         string    `json:"ref,omitempty"` // OpenWindow.Ref. Older records have none.
+	Pinned      bool      `json:"pinned,omitempty"`
+	Area        PixelRect `json:"area,omitzero"` // Work area of its monitor.
 }
 
 type undoRecord struct {
@@ -36,6 +42,12 @@ type undoRecord struct {
 	PriorMode     Mode              `json:"prior_mode"`
 	Windows       []undoWindowState `json:"windows"`
 	ScrollOrder   []string          `json:"scroll_order,omitempty"`
+	// What the change left behind. Whatever is different by the time of the
+	// Undo was done by hand, and stays. Older records don't have it.
+	After     []undoWindowState `json:"after,omitempty"`
+	ModeAfter Mode              `json:"mode_after,omitempty"`
+	// Entries of After that stay, although the windows are elsewhere by now.
+	kept []undoWindowState
 }
 
 // Engine plans, applies, and single-step-undoes workspace continuity restores
@@ -123,69 +135,74 @@ func (e *Engine) Apply(snap LayoutSnapshot, opts ApplyOptions) (RestoreResult, e
 		return RestoreResult{}, errors.New("no active monitors reported by compositor")
 	}
 
-	windows, timedOutRoles, err := e.waitForExpectedWindows(snap, opts)
+	windows, timedOutRoles, err := e.waitForExpectedWindows(snap, monitors, opts)
 	if err != nil {
 		return RestoreResult{}, err
 	}
 
-	priorMode, err := e.adapter.WorkspaceMode(snap.WorkspaceID)
-	if err != nil {
+	priorMode, modeErr := e.adapter.WorkspaceMode(snap.WorkspaceID)
+	if modeErr != nil {
 		priorMode = ModeTiling
 	}
+	desk, _ := e.adapter.(Desk)
 
 	plan := buildPlan(snap, monitors, windows, timedOutRoles)
 
 	// Record single Undo snapshot BEFORE mutating any workspace state,
 	// scoped strictly to windows on snap.WorkspaceID or touched by plan.Actions.
 	rec := captureUndoRecord(snap.WorkspaceID, priorMode, windows, plan.Actions)
-
-	if err := e.adapter.SetWorkspaceMode(snap.WorkspaceID, snap.Mode); err != nil {
-		return RestoreResult{Plan: plan}, fmt.Errorf("set workspace mode: %w", err)
+	rec.ModeAfter = snap.Mode
+	noteAreas(rec.Windows, monitors)
+	if opts.Continue && e.lastUndo != nil {
+		rec = e.lastUndo.with(rec, monitors, windows)
 	}
 
+	// The Undo comes first, so that even a restore that fails halfway has one.
+	// The record replaces any prior Undo per Restore Rules.
+	before, _ := e.undoRecord()
 	var warnings []string
-	for _, act := range plan.Actions {
-		switch act.Kind {
-		case ActionReuse:
-			if act.WindowID != "" {
-				if err := e.adapter.MoveWindowToWorkspace(act.WindowID, snap.WorkspaceID); err != nil {
-					return RestoreResult{Plan: plan, Warnings: warnings}, fmt.Errorf("move window %s: %w", act.WindowID, err)
+	undoAvailable := true
+	if err := e.keepUndo(rec); err != nil {
+		warnings = append(warnings, err.Error())
+		undoAvailable = false
+	}
+	// A Desk remembers the mode, so it is only set when it changes.
+	if desk == nil || modeErr != nil || priorMode != snap.Mode {
+		if err := e.adapter.SetWorkspaceMode(snap.WorkspaceID, snap.Mode); err != nil {
+			err = e.modeError(snap.WorkspaceID, priorMode, fmt.Errorf("set workspace mode: %w", err))
+			if errors.Is(err, ErrModeRefused) { // So only the Undo from before counts, if any.
+				if before != nil {
+					err = errors.Join(err, e.keepUndo(*before))
+				} else {
+					e.lastUndo = nil
+					err = errors.Join(err, removeUndoRecord(e.undoPath))
 				}
+				undoAvailable = e.HasUndo()
 			}
-		case ActionPlaceFloat:
-			if act.WindowID != "" && act.TargetRect != nil {
-				if err := e.adapter.PlaceFloating(act.WindowID, act.MonitorID, *act.TargetRect); err != nil {
-					return RestoreResult{Plan: plan, Warnings: warnings}, fmt.Errorf("place floating %s: %w", act.WindowID, err)
-				}
-			}
-		case ActionResizeTile:
-			if act.WindowID != "" && act.TileRatio > 0 {
-				if err := e.adapter.SetTileRatio(act.WindowID, act.TileRatio); err != nil {
-					// Tiling split ratios are best-effort; record warning instead of failing restore.
-					warnings = append(warnings, fmt.Sprintf("best-effort tile ratio skipped for %s: %v", act.WindowID, err))
-				}
-			}
-		case ActionOrderScroll:
-			if len(act.ScrollOrder) > 0 {
-				if err := e.adapter.SetScrollOrder(snap.WorkspaceID, act.ScrollOrder); err != nil {
-					return RestoreResult{Plan: plan, Warnings: warnings}, fmt.Errorf("set scroll order: %w", err)
-				}
-			}
+			return RestoreResult{Plan: plan, Warnings: warnings, UndoAvailable: undoAvailable}, err
 		}
 	}
+	for _, act := range plan.Actions {
+		err := e.run(act, snap.WorkspaceID, windows)
+		if err == nil {
+			continue
+		}
+		// Tiling split ratios are best-effort, and a window that closed just
+		// now is no reason to leave the others halfway.
+		if act.Kind == ActionResizeTile || (desk != nil && errors.Is(err, ErrWindowNotFound)) {
+			warnings = append(warnings, err.Error())
+			continue
+		}
+		return RestoreResult{Plan: plan, Warnings: warnings, UndoAvailable: undoAvailable}, err
+	}
 
-	// Store single Undo record (replaces any prior Undo per Restore Rules).
-	e.lastUndo = &rec
-	undoAvailable := true
-	if e.undoPath != "" {
-		if err := saveUndoRecord(e.undoPath, rec); err != nil {
-			warnings = append(warnings, fmt.Sprintf("persist undo state failed: %v", err))
-			undoAvailable = false
+	if desk != nil {
+		if err := e.noteAfter(rec); err != nil {
+			warnings = append(warnings, err.Error())
 		}
 	}
 
 	return RestoreResult{
-		DryRun:        false,
 		Applied:       true,
 		UndoAvailable: undoAvailable,
 		Plan:          plan,
@@ -194,93 +211,66 @@ func (e *Engine) Apply(snap LayoutSnapshot, opts ApplyOptions) (RestoreResult, e
 	}, nil
 }
 
-// Undo reverts the single last applied layout change. Windows closed since
-// Apply are skipped without reopening; unexpected windows are never closed.
-func (e *Engine) Undo() (UndoResult, error) {
-	if e.adapter == nil {
-		return UndoResult{}, errors.New("workspace adapter is required")
-	}
-	rec := e.lastUndo
-	if rec == nil && e.undoPath != "" {
-		loaded, err := loadUndoRecord(e.undoPath)
-		if err != nil {
-			return UndoResult{}, err
-		}
-		rec = loaded
-	}
-	if rec == nil {
-		return UndoResult{
-			Undone: false,
-			Reason: "no prior layout change recorded for Undo",
-		}, nil
-	}
+// ErrModeRefused reports that a workspace kept its layout, and that nothing
+// else was changed either.
+var ErrModeRefused = errors.New("the workspace keeps its layout")
 
-	liveWindows, err := e.adapter.Windows()
-	if err != nil {
-		return UndoResult{}, fmt.Errorf("list windows for undo: %w", err)
+func (e *Engine) modeError(workspaceID int, was Mode, err error) error {
+	if now, readErr := e.adapter.WorkspaceMode(workspaceID); readErr == nil && now == was {
+		return fmt.Errorf("%w: %w", ErrModeRefused, err)
 	}
-	liveSet := make(map[string]bool, len(liveWindows))
-	for _, w := range liveWindows {
-		liveSet[w.WindowID] = true
-	}
-
-	if err := e.adapter.SetWorkspaceMode(rec.WorkspaceID, rec.PriorMode); err != nil {
-		return UndoResult{}, fmt.Errorf("restore prior mode: %w", err)
-	}
-
-	// Consume the single Undo record once reversion has begun (one-shot).
-	e.lastUndo = nil
-	if err := removeUndoRecord(e.undoPath); err != nil {
-		return UndoResult{}, err
-	}
-
-	restored := 0
-	skipped := 0
-	for _, prev := range rec.Windows {
-		if !liveSet[prev.WindowID] {
-			skipped++
-			continue
-		}
-		if err := e.adapter.MoveWindowToWorkspace(prev.WindowID, prev.WorkspaceID); err != nil {
-			skipped++
-			continue
-		}
-		if prev.Floating && prev.Rect.W > 0 && prev.Rect.H > 0 {
-			if err := e.adapter.PlaceFloating(prev.WindowID, prev.MonitorID, prev.Rect); err != nil {
-				skipped++
-				continue
-			}
-		}
-		restored++
-	}
-	if rec.PriorMode == ModeScrolling && len(rec.ScrollOrder) > 0 {
-		var surviving []string
-		for _, id := range rec.ScrollOrder {
-			if liveSet[id] {
-				surviving = append(surviving, id)
-			}
-		}
-		if len(surviving) > 0 {
-			_ = e.adapter.SetScrollOrder(rec.WorkspaceID, surviving)
-		}
-	}
-
-	return UndoResult{
-		Undone:          true,
-		RestoredMode:    rec.PriorMode,
-		RestoredWindows: restored,
-		SkippedClosed:   skipped,
-		Reason:          "reverted last workspace layout change",
-		SideEffects:     SideEffectCounts{},
-	}, nil
+	return err
 }
 
-func (e *Engine) waitForExpectedWindows(snap LayoutSnapshot, opts ApplyOptions) ([]OpenWindow, map[string]bool, error) {
+// run does one step of a restore.
+func (e *Engine) run(act PlannedAction, workspaceID int, windows []OpenWindow) error {
+	desk, _ := e.adapter.(Desk)
+	switch act.Kind {
+	case ActionReuse:
+		if desk != nil {
+			w, _ := findWindow(windows, act.WindowID)
+			return bringTo(desk, w, workspaceID)
+		}
+		if act.WindowID != "" {
+			if err := e.adapter.MoveWindowToWorkspace(act.WindowID, workspaceID); err != nil {
+				return fmt.Errorf("move window %s: %w", act.WindowID, err)
+			}
+		}
+	case ActionPlaceFloat:
+		if act.WindowID != "" && act.TargetRect != nil {
+			if err := e.adapter.PlaceFloating(act.WindowID, act.MonitorID, *act.TargetRect); err != nil {
+				return fmt.Errorf("place floating %s: %w", act.WindowID, err)
+			}
+		}
+	case ActionResizeTile:
+		if act.WindowID != "" && act.TileRatio > 0 {
+			if err := e.adapter.SetTileRatio(act.WindowID, act.TileRatio); err != nil {
+				return fmt.Errorf("best-effort tile ratio skipped for %s: %w", act.WindowID, err)
+			}
+		}
+	case ActionOrderScroll:
+		if len(act.ScrollOrder) > 0 {
+			if err := e.adapter.SetScrollOrder(workspaceID, act.ScrollOrder); err != nil {
+				return fmt.Errorf("set scroll order: %w", err)
+			}
+		}
+	case ActionTile, ActionPin, ActionArrangeTiles:
+		if desk == nil {
+			return fmt.Errorf("%s: this adapter can't arrange windows", act.Detail)
+		}
+		if err := applyToDesk(desk, act); err != nil {
+			return fmt.Errorf("%s: %w", act.Detail, err)
+		}
+	}
+	return nil
+}
+
+func (e *Engine) waitForExpectedWindows(snap LayoutSnapshot, monitors []Monitor, opts ApplyOptions) ([]OpenWindow, map[string]bool, error) {
 	windows, err := e.adapter.Windows()
 	if err != nil {
 		return nil, nil, fmt.Errorf("list windows: %w", err)
 	}
-	if !opts.WaitForDelayed || allRolesMatched(snap.Roles, windows) {
+	if !opts.WaitForDelayed || allRolesMatched(snap, monitors, windows) {
 		return windows, nil, nil
 	}
 
@@ -300,12 +290,12 @@ func (e *Engine) waitForExpectedWindows(snap LayoutSnapshot, opts ApplyOptions) 
 		if err != nil {
 			return nil, nil, fmt.Errorf("poll delayed windows: %w", err)
 		}
-		if allRolesMatched(snap.Roles, windows) {
+		if allRolesMatched(snap, monitors, windows) {
 			return windows, nil, nil
 		}
 	}
 
-	matched := matchRoles(snap.Roles, windows)
+	matched := matchSnapshot(snap, monitors, windows)
 	timedOut := make(map[string]bool)
 	for _, r := range snap.Roles {
 		if _, ok := matched[r.RoleID]; !ok {
@@ -336,14 +326,7 @@ func captureUndoRecord(workspaceID int, priorMode Mode, windows []OpenWindow, ac
 		if w.WorkspaceID != workspaceID && !touched[w.WindowID] {
 			continue
 		}
-		rec.Windows = append(rec.Windows, undoWindowState{
-			WindowID:    w.WindowID,
-			WorkspaceID: w.WorkspaceID,
-			MonitorID:   w.MonitorID,
-			Floating:    w.Floating,
-			Rect:        w.Rect,
-			ScrollIndex: w.ScrollIndex,
-		})
+		rec.Windows = append(rec.Windows, undoState(w))
 		if w.WorkspaceID == workspaceID {
 			scrolls = append(scrolls, scrollEntry{idx: w.ScrollIndex, id: w.WindowID})
 		}

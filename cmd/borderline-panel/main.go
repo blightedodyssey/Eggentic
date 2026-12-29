@@ -297,7 +297,7 @@ func runRestore(args []string) {
 		}
 		var ad workspace.Adapter = workspace.NewFakeAdapter()
 		if *useLive {
-			ad = workspace.NewLiveAdapter(nil)
+			ad = workspace.NewLiveDesk(nil, workspace.DefaultOmarchyState())
 		}
 		eng := workspace.NewEngine(ad)
 		eng.SetUndoPath(resolveUndoPath())
@@ -317,7 +317,7 @@ func runRestore(args []string) {
 		must(err)
 		var ad workspace.Adapter = workspace.NewFakeAdapter()
 		if *useLive {
-			ad = workspace.NewLiveAdapter(nil)
+			ad = workspace.NewLiveDesk(nil, workspace.DefaultOmarchyState())
 		}
 		eng := workspace.NewEngine(ad)
 		eng.SetUndoPath(resolveUndoPath())
