@@ -41,7 +41,11 @@ Column {
   onActiveFocusChanged: Qt.callLater(root.passOn)
 
   function passOn() {
-    if (root.activeFocus && make.item !== null) make.item.begin()
+    if (root.activeFocus) root.beginMake()
+  }
+
+  function beginMake() {
+    if (make.item !== null) make.item.begin()
   }
 
   Keys.onPressed: function(event) {
@@ -348,7 +352,7 @@ Column {
     active: root.currentVerb === "make" && root.makeLink !== null
     visible: active
     width: parent.width
-    onLoaded: Qt.callLater(root.passOn) // Chosen while the panel is open.
+    onLoaded: Qt.callLater(root.beginMake) // Chosen while the panel is open.
     sourceComponent: Component {
       MakeContent {
         link: root.makeLink
