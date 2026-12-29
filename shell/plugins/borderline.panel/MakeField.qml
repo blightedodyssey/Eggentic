@@ -127,7 +127,7 @@ Column {
       required property var modelData
       width: root.width
       quiet: true
-      color: modelData.stops ? Look.orange(Commons.Color.popups) : Look.quiet(Commons.Color.popups)
+      color: modelData.stops ? Look.orangeText(Commons.Color.popups) : Look.quiet(Commons.Color.popups)
       text: (modelData.stops ? "\u26A0 " : "") + modelData.text
     }
   }

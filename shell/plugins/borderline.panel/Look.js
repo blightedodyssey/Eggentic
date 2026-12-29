@@ -2,6 +2,8 @@
 // theme in use, except the orange of warnings and permissions, which means the
 // same in every theme. Free of Qt, so that Node tests can check them.
 
+var DARK = rgb("#A04800"), LIGHT = rgb("#F4B886") // The two shades of orange.
+
 function channel(v) {
   return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)
 }
@@ -62,10 +64,19 @@ function on(fill, popups) {
   return hex(best)
 }
 
-// Warnings and permissions.
+// The frame of warnings and permissions.
 function orange(popups) {
-  var dark = rgb("#A04800"), light = rgb("#F4B886")
-  return hex(contrast(light, popups.background) >= contrast(dark, popups.background) ? light : dark)
+  return hex(contrast(LIGHT, popups.background) >= contrast(DARK, popups.background) ? LIGHT : DARK)
+}
+
+// The same as text, which needs more. On a background of middling light it is
+// a little darker or lighter than the frame.
+function orangeText(popups) {
+  var c = rgb(orange(popups))
+  var end = rgb(hex(c) === hex(LIGHT) ? "#ffffff" : "#000000")
+  var card = mix(popups.background, popups.text, 0.08)
+  while (Math.min(contrast(c, popups.background), contrast(c, card)) < 4.5 && contrast(c, end) > 1.1) c = mix(c, end, 0.05)
+  return hex(c)
 }
 
 function orangeSurface(popups) {
@@ -74,6 +85,6 @@ function orangeSurface(popups) {
 
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
-    contrast: contrast, rgb: rgb, surface: surface, quiet: quiet, line: line, on: on, orange: orange, orangeSurface: orangeSurface
+    contrast: contrast, rgb: rgb, surface: surface, quiet: quiet, line: line, on: on, orange: orange, orangeText: orangeText, orangeSurface: orangeSurface
   }
 }

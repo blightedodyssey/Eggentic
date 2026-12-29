@@ -1,5 +1,6 @@
 import QtQuick
 import qs.Commons
+import qs.Commons as Commons
 import "MakeModel.js" as Make
 import "Look.js" as Look
 
@@ -77,7 +78,7 @@ Column {
         width: parent.width
         visible: text !== ""
         quiet: true
-        color: Look.orange(Commons.Color.popups)
+        color: Look.orangeText(Commons.Color.popups)
         text: item.modelData.changed
       }
     }
