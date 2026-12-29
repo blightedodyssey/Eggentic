@@ -188,8 +188,13 @@ func (m *Maker) planUse(c *Catalogue, d Draft, to int) (*plan, error) {
 	if err != nil {
 		p.Findings = append(p.Findings, Finding{Field: "name", Text: upper(err.Error()) + ".", Stops: true})
 	}
-	if to == 0 && last != nil && at.ours && digest(last.Draft) == digest(d) && digest(last.Grant) == digest(grant) {
+	gone := at.path != "" && at.text == "" // Somebody took it out. Then it can come back.
+	if to == 0 && last != nil && at.ours && !gone && digest(last.Draft) == digest(d) && digest(last.Grant) == digest(grant) {
 		p.Findings = append(p.Findings, Finding{Field: "name", Text: "This is in use already, just like this.", Stops: true})
+	}
+	// Only for a name that this tool doesn't hold yet.
+	if at.path != "" && at.text == "" && (d.Kind == KindMCP || d.Kind == KindAPI) && !stopped(p.Findings) {
+		p.Findings = append(p.Findings, m.clashes(d)...)
 	}
 	if !at.ours {
 		p.Findings = append(p.Findings, Finding{Field: "name", Text: "What is there now was changed since you published it. It is moved to " + m.kept() + ", and this takes its place."})
@@ -357,7 +362,7 @@ func (d Draft) try(skills []Draft) (cases []Case, shown string, err error) {
 	case KindMCP:
 		return d.testMCP(), d.MCP.told(), nil
 	case KindAPI:
-		return d.testAPI(), d.API.sampleRequest(), nil
+		return d.testAPI(), d.apiTool().told() + "\n\n" + d.API.sampleRequest(), nil
 	case KindView:
 		cases, err = d.testView()
 		return cases, d.View.asText(), err

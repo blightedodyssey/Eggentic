@@ -22,6 +22,10 @@ Item {
     else line.text = root.value
   }
 
+  function startTyping() {
+    (root.tall ? edit : line).forceActiveFocus()
+  }
+
   onEpochChanged: root.read()
   Component.onCompleted: root.read()
 

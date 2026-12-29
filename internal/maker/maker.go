@@ -19,6 +19,7 @@ type Maker struct {
 
 	open     *plan
 	resolved preview.ResolvedProposal
+	said     answered // What the agents said about a name.
 }
 
 // New is a Maker for whoever started this program.

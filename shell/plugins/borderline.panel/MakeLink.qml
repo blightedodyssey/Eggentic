@@ -5,8 +5,9 @@ import "MakeModel.js" as Make
 
 // Talks to `borderline-panel make --panel` for the Make tab, and keeps what the
 // person typed while the panel is closed. The program is a child of the shell
-// and only runs while the tab is on show. Nobody else can speak on its pipe, so
-// a yes can only come from here. The service's socket is not used for this.
+// and only runs while the tab is on show. The service's socket is not used for
+// this. The pipe is no wall against a program that already runs as the person:
+// it could write into it through /proc, as it could write the files itself.
 Item {
   id: root
   visible: false

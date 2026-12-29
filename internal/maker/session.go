@@ -45,6 +45,10 @@ func surface(parent int) preview.ReviewSurface {
 	if err != nil {
 		return preview.SurfaceLocalSocket
 	}
+	return surfaceOf(exe)
+}
+
+func surfaceOf(exe string) preview.ReviewSurface {
 	exe = strings.TrimSuffix(exe, " (deleted)") // The shell was updated while it ran.
 	if name := filepath.Base(exe); name != "quickshell" && name != "qs" {
 		return preview.SurfaceLocalSocket

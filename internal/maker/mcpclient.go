@@ -311,6 +311,7 @@ func (p *pipe) kill() { _ = syscall.Kill(-p.cmd.Process.Pid, syscall.SIGKILL) }
 type remote struct {
 	url     string
 	http    *http.Client
+	until   time.Time // The end of everything, if it is set.
 	session string
 	next    int
 	mu      sync.Mutex
@@ -325,6 +326,11 @@ func newRemote(url string, rt http.RoundTripper) *remote {
 }
 
 func (r *remote) send(ctx context.Context, method string, params any, notify bool) (json.RawMessage, error) {
+	if !r.until.IsZero() {
+		var stop context.CancelFunc
+		ctx, stop = context.WithDeadline(ctx, r.until)
+		defer stop()
+	}
 	r.mu.Lock()
 	r.next++
 	id, session := fmt.Sprint(r.next), r.session

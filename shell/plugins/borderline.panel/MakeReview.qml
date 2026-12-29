@@ -66,7 +66,8 @@ Column {
     spacing: Style.space(4)
     MakeLabel {
       quiet: true
-      text: root.strings.t(root.review && root.review.key.startsWith("mcp/") ? "make.section.told" : "make.section.preview")
+      text: root.strings.t(root.review && root.review.key.startsWith("mcp/") ? "make.section.told"
+        : root.review && root.review.key.startsWith("api/") ? "make.section.told_and_sent" : "make.section.preview")
     }
     MakeBox {
       width: parent.width

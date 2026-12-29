@@ -20,6 +20,7 @@ type places struct {
 	config  string // Border-line's settings, with its list of MCP servers.
 	data    string // Its data, with the list of the skills it added.
 	program string // This program, as agents start it.
+	askers  []asker
 }
 
 func defaultPlaces() (places, error) {
@@ -44,6 +45,7 @@ func defaultPlaces() (places, error) {
 		config:  filepath.Join(dir("XDG_CONFIG_HOME", ".config"), "borderline"),
 		data:    filepath.Join(dir("XDG_DATA_HOME", ".local/share"), "borderline"),
 		program: self,
+		askers:  askers,
 	}, nil
 }
 

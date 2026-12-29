@@ -83,6 +83,9 @@ func (d Draft) checkSkill() []Finding {
 		}
 	}
 	f.text("about", d.About, 400, false)
+	if n := len(d.skillAbout()); n > maxSkillAbout {
+		f.stop("triggers", "The sentence and what you say to start it have %d bytes together. The limit is %d, because every session of an agent loads them.", n, maxSkillAbout)
+	}
 	for field, list := range map[string][]string{"triggers": s.Triggers, "reads": s.Reads, "evidence": s.Evidence, "never": s.Never} {
 		if len(list) > 20 {
 			f.stop(field, "20 entries are the limit.")
@@ -141,17 +144,24 @@ func outsideOf(text string) string {
 	return ""
 }
 
+const maxSkillAbout = 1024 // Border-line's limit, and that of the format.
+
+// skillAbout is all that an agent knows of a skill before it opens it.
+func (d Draft) skillAbout() string {
+	about := strings.TrimSpace(d.About)
+	if t := clean(d.Skill.Triggers); len(t) > 0 {
+		about = strings.TrimRight(about, ".") + ". Use it when the person says " + quoted(t) + "."
+	}
+	return about
+}
+
 func (d Draft) renderSkill() string {
 	s := d.Skill
 	var b strings.Builder
-	about := strings.TrimSpace(d.About)
-	if t := clean(s.Triggers); len(t) > 0 {
-		about = strings.TrimRight(about, ".") + ". Use it when the person says " + quoted(t) + "."
-	}
 	var head strings.Builder // A JSON string is one in YAML too.
 	enc := json.NewEncoder(&head)
 	enc.SetEscapeHTML(false)
-	_ = enc.Encode(about) // A string always works.
+	_ = enc.Encode(d.skillAbout()) // A string always works.
 	fmt.Fprintf(&b, "---\nname: %s\ndescription: %s\n---\n\n# %s\n\n%s\n", d.Name, strings.TrimSpace(head.String()), d.Name, strings.TrimSpace(d.About))
 	list := func(title string, items []string) {
 		if len(items) > 0 {

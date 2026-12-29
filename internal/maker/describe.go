@@ -7,10 +7,6 @@ import (
 
 // describe says in plain words what a yes would allow.
 func (p *plan) describe(d Draft, at places) {
-	who := "Every agent that Border-line starts"
-	if d.Project != "" {
-		who += " in " + d.Project
-	}
 	switch d.Kind {
 	case KindSkill:
 		p.fact("does", "Gives the agents a text to follow. It allows them nothing that they couldn't do before.")
@@ -19,7 +15,7 @@ func (p *plan) describe(d Draft, at places) {
 	case KindMCP:
 		m := d.MCP
 		p.fact("does", "Lets the agents use "+strings.Join(m.Tools, ", ")+". Whatever else the server offers, now or later, stays hidden.")
-		p.fact("who", who)
+		p.fact("who", d.whoGets())
 		if m.URL != "" {
 			p.fact("leaves", "What an agent asks goes to "+m.URL+".")
 		} else {
@@ -31,7 +27,7 @@ func (p *plan) describe(d Draft, at places) {
 		a := d.API
 		size, wait := a.limits()
 		p.fact("does", fmt.Sprintf("Lets the agents send %s %s with the inputs below, and see only %s of the answer.", a.Method, strings.TrimSuffix(a.Origin, "/")+a.Path, strings.Join(clean(a.Keep), ", ")))
-		p.fact("who", who)
+		p.fact("who", d.whoGets())
 		p.fact("leaves", fmt.Sprintf("What an agent fills in goes to %s and nowhere else. The limits are %d bytes and %d seconds.", hostOf(a.Origin), size, int(wait.Seconds())))
 		if a.Key != "" {
 			p.keys([]string{a.Key})

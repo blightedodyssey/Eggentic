@@ -60,6 +60,7 @@
   "make.section.changes": "What changes",
   "make.section.preview": "With made-up data",
   "make.section.told": "All that the agents are told about it",
+  "make.section.told_and_sent": "All that the agents are told about it, and the request with made-up data",
   "make.section.cases": "What was tried",
   "make.case.failed": "%1: should be “%2”, but is “%3”",
   "make.fact.does": "What it does",

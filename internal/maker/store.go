@@ -201,6 +201,10 @@ func (s *Store) Save(d Draft, rev int) (saved SavedDraft, err error) {
 	if err := d.shape(); err != nil {
 		return saved, err
 	}
+	// Not even in a draft: the file with the state before it would keep it.
+	if at := d.keyIn(); at != "" {
+		return saved, fmt.Errorf("this looks like a password or key (under %q), so nothing was saved. Take it out and give only the name of the variable that holds it", at)
+	}
 	err = s.Change(func(c *Catalogue) error {
 		old, there := c.Drafts[d.Key()]
 		if there && old.Rev != rev {

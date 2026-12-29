@@ -139,6 +139,9 @@ func (m *Maker) do(q Request, a *Answer) (err error) {
 	case "save":
 		var d Draft
 		if d, err = ParseDraft(q.Draft); err == nil {
+			if d.Project != "" && (d.Kind == KindMCP || d.Kind == KindAPI) {
+				d.Project = projectRoot(d.Project)
+			}
 			m.addOffer(&d)
 			if _, err = m.store.Save(d, q.Rev); err == nil {
 				a.Item, err = m.opened(d.Key())

@@ -52,7 +52,9 @@ func boxed(program string, args, reads []string) (*exec.Cmd, error) {
 func (m *MCP) look(now time.Time) (*Offer, error) {
 	o := &Offer{From: m.from(), Looked: now.UTC()}
 	if m.URL != "" {
-		c, err := greet(newRemote(m.URL, remoteTransport), lookTimeout)
+		r := newRemote(m.URL, remoteTransport)
+		r.until = time.Now().Add(lookLimit)
+		c, err := greet(r, lookTimeout)
 		if err != nil {
 			return nil, err
 		}

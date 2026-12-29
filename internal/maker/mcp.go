@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 )
 
 // MCP is a connection to one MCP server: an installed program, or an address.
@@ -151,10 +152,26 @@ func (d Draft) shared(f *findings) {
 	if d.Project != "" {
 		d.project(f, false)
 	}
+	if looksLikeKey(d.Name) { // Border-line would refuse its whole list for it.
+		f.stop("name", "%s begins like a key. Choose another name.", d.Name)
+	}
 	if takenNames[d.Name] {
 		f.stop("name", "Claude Code keeps the name %s for itself.", d.Name)
 	}
+	for _, v := range d.passes() {
+		if whose := billed[v]; whose != "" {
+			f.stop("key", "Border-line keeps %s away from the agents, because %s would bill it. Give the variable for this another name.", v, whose)
+		}
+	}
 	f.text("about", d.About, 400, false)
+}
+
+// billed are the variables that Border-line gives to no agent. A server that
+// needs one is left out.
+var billed = map[string]string{
+	"ANTHROPIC_API_KEY": "Claude Code", "ANTHROPIC_AUTH_TOKEN": "Claude Code", "CLAUDE_CODE_OAUTH_TOKEN": "Claude Code",
+	"OPENAI_API_KEY": "Codex", "CODEX_API_KEY": "Codex", "CODEX_ACCESS_TOKEN": "Codex",
+	"GEMINI_API_KEY": "Antigravity", "GOOGLE_API_KEY": "Antigravity",
 }
 
 // checkAddress takes only a plain https address.
@@ -167,6 +184,8 @@ func checkAddress(s string) (*url.URL, error) {
 		return nil, fmt.Errorf("%q is not an address", oneLine(s, 80))
 	case u.Scheme != "https":
 		return nil, fmt.Errorf("an address begins with https://")
+	case strings.IndexFunc(u.Host+s, func(r rune) bool { return r > unicode.MaxASCII }) >= 0:
+		return nil, fmt.Errorf("the address holds letters of another alphabet, which can look just like others. Write its host as xn--")
 	case u.User != nil, u.Fragment != "", u.RawQuery != "":
 		return nil, fmt.Errorf("the address holds a name, a password or a part after ? or #")
 	}
@@ -211,6 +230,15 @@ func (m *MCP) chosen() []PinnedTool {
 	return out
 }
 
+// told is everything that the agents are told about a tool.
+func (t Tool) told() string {
+	inputs := "none"
+	if len(t.InputSchema) > 0 {
+		inputs = indented(t.InputSchema)
+	}
+	return fmt.Sprintf("%s\n%s\nInputs: %s", t.Name, strings.TrimSpace(t.Description), inputs)
+}
+
 // told is everything that the agents are told about the chosen tools.
 func (m *MCP) told() string {
 	var b strings.Builder
@@ -219,11 +247,7 @@ func (m *MCP) told() string {
 			if !slices.Contains(m.Tools, t.Name) {
 				continue
 			}
-			inputs := "none"
-			if len(t.InputSchema) > 0 {
-				inputs = indented(t.InputSchema)
-			}
-			fmt.Fprintf(&b, "%s\n%s\nInputs: %s\n\n", t.Name, strings.TrimSpace(t.Description), inputs)
+			b.WriteString(t.told() + "\n\n")
 		}
 	}
 	return strings.TrimSpace(b.String())
