@@ -74,8 +74,9 @@ func looksLikeKey(s string) bool {
 
 // keyInWords is the name under which the words of a command hold a key, or "":
 // --api-key VALUE, --token=VALUE, API_KEY=VALUE or X-Api-Key: VALUE. One word
-// can hold others, as for sh -c. With prompts, a word that is a sentence is
-// left to looksLikeKey, because a person may well write about keys in it.
+// can hold others, as for sh -c. With prompts, a word can also be a sentence,
+// where a person may well write about keys. So a value has to look like one
+// there, or stand behind the name of a variable as in PASS=VALUE.
 func keyInWords(words []string, prompts bool) string {
 	for i, w := range words {
 		w = carrier.ReplaceAllString(w, "")
@@ -83,15 +84,17 @@ func keyInWords(words []string, prompts bool) string {
 			return w
 		}
 		parts := strings.Fields(w)
-		if prompts && isSentence(parts) {
-			continue
+		told := prompts && isSentence(parts)
+		given := func(name, value string) bool {
+			assigned := name == strings.ToUpper(name) && strings.Contains(w, name+"=")
+			return given(name, value) && (!told || assigned || random(value, false))
 		}
 		for _, m := range pair.FindAllStringSubmatch(w, -1) {
 			if given(m[1], m[2]) {
 				return m[1]
 			}
 		}
-		if known.MatchString(w) || userInfo.MatchString(w) {
+		if !told && known.MatchString(w) || userInfo.MatchString(w) {
 			return oneLine(w, 8)
 		}
 		for _, a := range address.FindAllString(w, -1) {
@@ -105,7 +108,7 @@ func keyInWords(words []string, prompts bool) string {
 				}
 			}
 		}
-		if len(parts) > 1 {
+		if len(parts) > 1 && !told {
 			if name := keyInWords(parts, prompts); name != "" {
 				return name
 			}

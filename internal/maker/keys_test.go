@@ -45,6 +45,13 @@ func TestKeyWithoutAKnownForm(t *testing.T) {
 		refused(strings.Join(args, " "), Draft{Kind: KindCLI, Name: "x", CLI: &CLI{Program: "true", Args: args}})
 		refused(strings.Join(args, " "), Draft{Kind: KindMCP, Name: "x", MCP: &MCP{Program: "true", Args: args}})
 	}
+	for _, words := range []string{
+		"Get the weather from https://example.com/v1?key=" + plainKey + "&q=Oslo and sum it up", "curl https://example.com/v1?key=" + plainKey + " | jq .",
+		"export WEATHER_KEY=" + plainKey + " && weather today", "cd app && DB_PASS=hunter-two npm start", "Send X-Key: " + plainKey + " with it",
+		"Send the cookie: sid=" + plainKey + " with it", "The key: " + plainKey + " is for the weather", "Look at https://me:hunter-two@example.com for me",
+	} {
+		refused(words, Draft{Kind: KindCLI, Name: "x", CLI: &CLI{Program: "true", Args: []string{"-p", words}}})
+	}
 	if s := b.read(b.store.path()); s != "" {
 		t.Errorf("something was saved: %s", s)
 	}
@@ -80,7 +87,7 @@ func TestTextsAboutKeysAreSaved(t *testing.T) {
 		}
 	}
 	// A prompt is no command, and never gets into Border-line's list.
-	for _, prompt := range []string{"Explain Bearer tokens to me", "Look for the password: field in login.html"} {
+	for _, prompt := range []string{"Explain Bearer tokens to me", "Look for the password: field in login.html", "Say what the key: value pairs mean"} {
 		p := Draft{Kind: KindCLI, Name: "ask", CLI: &CLI{Program: "true", Args: []string{"-p", prompt}}}
 		if at := p.keyIn(); at != "" {
 			t.Errorf("%q counts as a key in %s", prompt, at)
