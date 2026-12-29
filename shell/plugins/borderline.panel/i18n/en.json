@@ -87,6 +87,7 @@
   "arrange.detail.stays": "Not part of it, and stays on the space: %1",
   "arrange.detail.by_hand": "Moved by hand since, so left alone: %1",
   "arrange.detail.closed": "Windows that were closed since and can't come back: %1",
+  "arrange.detail.keyboard": "The windows get the keyboard for a moment, so don't type until it says Done.",
   "arrange.result.done": "Done.",
   "arrange.result.done_missing": "Done. Not open: %1",
   "arrange.result.saved": "Space %1 is saved.",
@@ -112,5 +113,6 @@
   "arrange.reason.none_open": "None of the windows in that layout is open.",
   "arrange.reason.no_layout": "That layout can't be read.",
   "arrange.reason.no_undo": "There is nothing to undo.",
-  "arrange.reason.disk": "The layout could not be saved."
+  "arrange.reason.disk": "The layout could not be saved.",
+  "arrange.reason.layout": "Nothing was changed: the space could not get the other layout."
 }

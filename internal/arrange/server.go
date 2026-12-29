@@ -254,7 +254,7 @@ func (p *peer) refused(what proposal, err error, outcome string) {
 	case outcome == outcomeRefused:
 		res.Reason = reasonNoDesktop
 	}
-	if res.Outcome == outcomeFailed || r.reason == "" || r.reason == reasonNoDesktop || r.reason == reasonDisk {
+	if res.Outcome == outcomeFailed || r.reason == "" || r.reason == reasonNoDesktop || r.reason == reasonDisk || r.reason == reasonLayout {
 		p.service.cfg.Log("arrange: %s: %v", what.req.Change, err)
 	}
 	p.send(res)

@@ -68,7 +68,12 @@ func TestAHelperThatLeavesAChildBehind(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Nobody may have collected a child that has ended, and that one still takes signals.
+	stat, err := os.ReadFile(filepath.Join("/proc", strconv.Itoa(pid), "stat"))
+	if err != nil || strings.Contains(string(stat), ") Z ") {
+		t.Fatalf("it waited until the child had ended: %q, %v", stat, err)
+	}
 	if err := syscall.Kill(pid, syscall.SIGKILL); err != nil {
-		t.Fatalf("it waited until the child had ended: %v", err)
+		t.Fatal(err)
 	}
 }

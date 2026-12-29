@@ -236,6 +236,9 @@ func (s *Service) apply(p proposal, pid int, late func(window string)) (resultFr
 		s.cfg.Log("arrange: it is done, but: %v", err)
 		err = nil
 	}
+	if errors.Is(err, workspace.ErrModeRefused) {
+		return res, errors.Join(refuse(reasonLayout), err)
+	}
 	if err != nil && guard.Started() {
 		err = halfway{err}
 	}
