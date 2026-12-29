@@ -7,7 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/blightedodyssey/Eggentic/internal/cmdexec"
@@ -339,58 +338,19 @@ func setTileRatio(d Desk, windowID string, ratio float64) error {
 // reporting the old layout and brings it back when Hyprland reads its
 // config again, for example when a screen is plugged in.
 func (l *LiveDesk) SetWorkspaceMode(workspaceID int, mode Mode) error {
+	if _, err := os.Stat(l.omarchyState); l.omarchyState == "" || err != nil { // No Omarchy here.
+		return l.LiveAdapter.SetWorkspaceMode(workspaceID, mode)
+	}
+	note, err := l.prepareNote(workspaceID, mode.OmarchyLayout())
+	if err != nil {
+		return fmt.Errorf("remember the layout: %w", err)
+	}
+	defer note.drop()
 	if err := l.LiveAdapter.SetWorkspaceMode(workspaceID, mode); err != nil {
 		return err
 	}
-	if l.omarchyState == "" {
-		return nil
-	}
-	if _, err := os.Stat(l.omarchyState); err != nil {
-		return nil // No Omarchy here.
-	}
-	return l.rememberMode(workspaceID, mode.OmarchyLayout())
-}
-
-func (l *LiveDesk) rememberMode(workspaceID int, layout string) error {
-	dir := filepath.Join(l.omarchyState, "workspace-layouts")
-	name := strconv.Itoa(workspaceID) + ".lua"
-	// A theme with a layout of its own gives the person's layouts back from here.
-	own := filepath.Join(l.omarchyState, "theme-layout", "own")
-	if usual, err := l.run("omarchy-hyprland-workspace-layout-default"); err == nil && strings.TrimSpace(string(usual)) == layout {
-		// Back to following the default, so that a later change of it counts.
-		for _, d := range []string{dir, own} {
-			if err := os.Remove(filepath.Join(d, name)); err != nil && !errors.Is(err, os.ErrNotExist) {
-				return fmt.Errorf("remember the layout: %w", err)
-			}
-		}
-		return nil
-	}
-	line := fmt.Sprintf("o.workspace_mode({ workspace = \"%d\", mode = \"%s\" })\n", workspaceID, layout)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := note.put(); err != nil {
 		return fmt.Errorf("remember the layout: %w", err)
-	}
-	if err := replaceFile(filepath.Join(dir, name), []byte(line), 0o644); err != nil {
-		return fmt.Errorf("remember the layout: %w", err)
-	}
-	if _, err := os.Stat(own); err == nil {
-		_ = replaceFile(filepath.Join(own, name), []byte(line), 0o644)
 	}
 	return nil
-}
-
-// replaceFile swaps in the new content at once, so nobody reads half of it.
-func replaceFile(path string, data []byte, mode os.FileMode) error {
-	tmp, err := os.CreateTemp(filepath.Dir(path), ".borderline-*.tmp")
-	if err != nil {
-		return err
-	}
-	_, err = tmp.Write(data)
-	err = errors.Join(err, tmp.Chmod(mode), tmp.Close())
-	if err == nil {
-		err = os.Rename(tmp.Name(), path)
-	}
-	if err != nil {
-		_ = os.Remove(tmp.Name())
-	}
-	return err
 }

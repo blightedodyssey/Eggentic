@@ -1,6 +1,8 @@
 package workspace_test
 
 import (
+	"bytes"
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -252,18 +254,27 @@ func TestLayoutIsRememberedTheWayOmarchyDoesIt(t *testing.T) {
 	d := hyprtest.New()
 	desk := workspace.NewLiveDesk(d, state)
 	file := filepath.Join(state, "workspace-layouts", "3.lua")
+	// A theme with a layout of its own gives the person's layouts back from here.
+	own := filepath.Join(state, "theme-layout", "own", "3.lua")
+	if err := os.MkdirAll(filepath.Dir(own), 0o700); err != nil {
+		t.Fatal(err)
+	}
 	if err := desk.SetWorkspaceMode(3, workspace.ModeFreeform); err != nil {
 		t.Fatal(err)
 	}
-	got, err := os.ReadFile(file)
-	if want := "o.workspace_mode({ workspace = \"3\", mode = \"floating\" })\n"; err != nil || string(got) != want {
-		t.Fatalf("got %q, %v, want %q", got, err, want)
+	for _, path := range []string{file, own} {
+		got, err := os.ReadFile(path)
+		if want := "o.workspace_mode({ workspace = \"3\", mode = \"floating\" })\n"; err != nil || string(got) != want {
+			t.Fatalf("%s: got %q, %v, want %q", path, got, err, want)
+		}
 	}
 	if err := desk.SetWorkspaceMode(3, workspace.ModeTiling); err != nil { // The default.
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(file); !os.IsNotExist(err) {
-		t.Fatalf("a workspace back on the default follows it, but the file is there: %v", err)
+	for _, path := range []string{file, own} {
+		if _, err := os.Stat(path); !os.IsNotExist(err) {
+			t.Fatalf("a workspace back on the default follows it, but %s is there: %v", path, err)
+		}
 	}
 }
 
@@ -348,27 +359,82 @@ func TestCuttingAnewWithoutTheFocus(t *testing.T) {
 	}
 }
 
-// The layout has changed, but Omarchy can't remember it.
-func TestALayoutThatCantBeRememberedStillHasAnUndo(t *testing.T) {
+// asOmarchy reports a layout like Omarchy's own script: the note comes first,
+// and Hyprland itself never says "floating".
+type asOmarchy struct {
+	*hyprtest.Desktop
+	state string
+}
+
+func (o asOmarchy) Run(ctx context.Context, name string, args ...string) ([]byte, error) {
+	out, err := o.Desktop.Run(ctx, name, args...)
+	if name != "omarchy-hyprland-workspace-layout-current" || err != nil {
+		return out, err
+	}
+	if note, err := os.ReadFile(filepath.Join(o.state, "workspace-layouts", args[0]+".lua")); err == nil {
+		_, mode, _ := strings.Cut(string(note), `mode = "`)
+		mode, _, _ = strings.Cut(mode, `"`)
+		return []byte(mode), nil
+	}
+	return bytes.ReplaceAll(out, []byte("floating"), []byte("dwindle")), nil
+}
+
+// Omarchy can't remember the layout, so nothing changes, and the way back from
+// the last change still counts.
+func TestALayoutThatCantBeRememberedChangesNothing(t *testing.T) {
 	d := hyprtest.New()
-	a, _ := d.Open("a", "", 1), d.Open("b", "", 1)
+	a, b := d.Open("a", "", 1), d.Open("b", "", 1)
+	left := rectOf(t, d, a)
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "workspace-layouts"), nil, 0o600); err != nil { // Where a folder belongs.
 		t.Fatal(err)
 	}
-	e := workspace.NewEngine(workspace.NewLiveDesk(d, dir))
-	e.SetUndoPath(filepath.Join(dir, "last-undo.json"))
-	snap := workspace.LayoutSnapshot{SchemaVersion: 1, Name: "x", WorkspaceID: 1, Mode: workspace.ModeFreeform, Roles: []workspace.RoleSpec{
-		{RoleID: "a", AppID: "a", NormRect: &workspace.NormRect{X: 0.1, Y: 0.1, W: 0.3, H: 0.3}},
-	}}
-	if _, err := e.Apply(snap, workspace.ApplyOptions{}); err == nil || d.Modes[1] != "floating" {
-		t.Fatalf("mode %q, %v", d.Modes[1], err)
+	e := workspace.NewEngine(workspace.NewLiveDesk(asOmarchy{d, dir}, dir))
+	e.SetUndoPath(filepath.Join(dir, "undo", "last-undo.json"))
+	if err := e.Change(workspace.Change{Kind: workspace.ChangeSwap, WindowID: a.Address, OtherID: b.Address}); err != nil {
+		t.Fatal(err)
 	}
-	if _, err := e.Undo(); err != nil && d.Modes[1] != "dwindle" {
-		t.Fatalf("mode %q, %v", d.Modes[1], err)
+	before := len(d.Changes())
+	if res, err := e.Apply(floatA, workspace.ApplyOptions{}); err == nil || !res.UndoAvailable || len(d.Changes()) != before {
+		t.Fatalf("%+v, %v, %q", res, err, d.Changes()[before:])
 	}
-	if w, _ := d.Get(a.Address); d.Modes[1] != "dwindle" || w.Floating {
-		t.Fatalf("mode %q, floating %v", d.Modes[1], w.Floating)
+	if res, err := e.Undo(); err != nil || !res.Undone || rectOf(t, d, a) != left {
+		t.Fatalf("%+v, %v, a at %+v", res, err, rectOf(t, d, a))
+	}
+}
+
+var floatA = workspace.LayoutSnapshot{SchemaVersion: 1, Name: "x", WorkspaceID: 1, Mode: workspace.ModeFreeform, Roles: []workspace.RoleSpec{
+	{RoleID: "a", AppID: "a", NormRect: &workspace.NormRect{X: 0.1, Y: 0.1, W: 0.3, H: 0.3}},
+}}
+
+func TestARefusedLayoutLeavesNothingBehind(t *testing.T) {
+	d := hyprtest.New()
+	d.Open("a", "", 1)
+	dir := t.TempDir()
+	notes := filepath.Join(dir, "workspace-layouts")
+	desk := workspace.NewLiveDesk(asOmarchy{d, dir}, dir)
+	if err := desk.SetWorkspaceMode(1, workspace.ModeScrolling); err != nil {
+		t.Fatal(err)
+	}
+	was, err := os.ReadFile(filepath.Join(notes, "1.lua"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.NoMode = true
+	e := workspace.NewEngine(desk)
+	e.SetUndoPath(filepath.Join(dir, "undo", "last-undo.json"))
+	for _, mode := range []workspace.Mode{workspace.ModeFreeform, workspace.ModeTiling} { // Tiling is the default, so its note goes away.
+		snap := floatA
+		snap.Mode = mode
+		if res, err := e.Apply(snap, workspace.ApplyOptions{}); err == nil || res.UndoAvailable || e.HasUndo() {
+			t.Fatalf("%s: %+v, %v: an Undo of nothing would move windows that the person has moved since", mode, res, err)
+		}
+		if now, err := os.ReadFile(filepath.Join(notes, "1.lua")); err != nil || string(now) != string(was) {
+			t.Fatalf("%s: Omarchy remembers %q, %v", mode, now, err)
+		}
+		if left, err := os.ReadDir(notes); err != nil || len(left) != 1 {
+			t.Fatalf("%s: %v, %v", mode, left, err)
+		}
 	}
 }
 

@@ -169,11 +169,15 @@ func (e *Engine) Apply(snap LayoutSnapshot, opts ApplyOptions) (RestoreResult, e
 	// A Desk remembers the mode, so it is only set when it changes.
 	if desk == nil || modeErr != nil || priorMode != snap.Mode {
 		if err := e.adapter.SetWorkspaceMode(snap.WorkspaceID, snap.Mode); err != nil {
-			err = fmt.Errorf("set workspace mode: %w", err)
-			// It can fail after the layout has changed, for example when Omarchy
-			// can't remember it. Otherwise the Undo from before still counts.
-			if now, readErr := e.adapter.WorkspaceMode(snap.WorkspaceID); before != nil && readErr == nil && now == priorMode {
-				err = errors.Join(err, e.keepUndo(*before))
+			err = e.modeError(snap.WorkspaceID, priorMode, fmt.Errorf("set workspace mode: %w", err))
+			if errors.Is(err, ErrModeRefused) { // So only the Undo from before counts, if any.
+				if before != nil {
+					err = errors.Join(err, e.keepUndo(*before))
+				} else {
+					e.lastUndo = nil
+					err = errors.Join(err, removeUndoRecord(e.undoPath))
+				}
+				undoAvailable = e.HasUndo()
 			}
 			return RestoreResult{Plan: plan, Warnings: warnings, UndoAvailable: undoAvailable}, err
 		}
@@ -205,6 +209,17 @@ func (e *Engine) Apply(snap LayoutSnapshot, opts ApplyOptions) (RestoreResult, e
 		Warnings:      warnings,
 		SideEffects:   SideEffectCounts{},
 	}, nil
+}
+
+// ErrModeRefused reports that a workspace kept its layout, and that nothing
+// else was changed either.
+var ErrModeRefused = errors.New("the workspace keeps its layout")
+
+func (e *Engine) modeError(workspaceID int, was Mode, err error) error {
+	if now, readErr := e.adapter.WorkspaceMode(workspaceID); readErr == nil && now == was {
+		return fmt.Errorf("%w: %w", ErrModeRefused, err)
+	}
+	return err
 }
 
 // run does one step of a restore.

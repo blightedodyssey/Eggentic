@@ -239,11 +239,13 @@ function draftLines(d) {
   list("stays", d.stays)
   list("by_hand", d.by_hand)
   if (d.closed > 0) lines.push(["arrange.detail.closed", [d.closed]])
+  // Putting tiles back gives them the keyboard in turn, away from the panel.
+  if (d.change === "restore" || d.change === "undo") lines.push(["arrange.detail.keyboard", []])
   return lines
 }
 
 var REASONS = ["locked", "no_panel", "no_desktop", "closed", "replaced", "changed", "expired", "used", "unknown", "fullscreen",
-  "grouped", "pinned", "not_tiled", "scrolling", "already", "empty", "none_open", "no_layout", "no_undo", "disk"]
+  "grouped", "pinned", "not_tiled", "scrolling", "already", "empty", "none_open", "no_layout", "no_undo", "disk", "layout"]
 
 // What came of it, as [key, args].
 function resultLine(r) {

@@ -193,6 +193,7 @@ const (
 	reasonNoLayout   = "no_layout"
 	reasonNoUndo     = "no_undo"
 	reasonDisk       = "disk"
+	reasonLayout     = "layout"
 )
 
 // refusal is an error the person gets to read, by its reason.

@@ -306,14 +306,13 @@ func (e *Engine) Undo() (UndoResult, error) {
 	desk, _ := e.adapter.(Desk)
 
 	mode := rec.PriorMode
-	if desk != nil {
-		if now, err := e.adapter.WorkspaceMode(rec.WorkspaceID); err == nil {
-			mode = modeToRestore(*rec, now)
-		}
+	now, modeErr := e.adapter.WorkspaceMode(rec.WorkspaceID)
+	if desk != nil && modeErr == nil {
+		mode = modeToRestore(*rec, now)
 	}
 	if mode != "" {
 		if err := e.adapter.SetWorkspaceMode(rec.WorkspaceID, mode); err != nil {
-			return UndoResult{}, fmt.Errorf("restore prior mode: %w", err)
+			return UndoResult{}, e.modeError(rec.WorkspaceID, now, fmt.Errorf("restore prior mode: %w", err))
 		}
 	}
 	// Consume the single Undo record once reversion has begun (one-shot).

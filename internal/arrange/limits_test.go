@@ -1,6 +1,7 @@
 package arrange
 
 import (
+	"context"
 	"net"
 	"os"
 	"path/filepath"
@@ -243,5 +244,92 @@ func TestTheOrderOfRolesIsStable(t *testing.T) {
 	b.d.Edit(func() { b.d.Focused = b.d.Windows[0].Address })
 	if !slices.Equal(first, read()) {
 		t.Fatal("another window has the focus, and the saved layout differs")
+	}
+}
+
+// A scrolling space gets its order by giving each window the focus in turn.
+func TestALateWindowOnAScrollingSpace(t *testing.T) {
+	b := newBench(t)
+	b.d.Open("a", "", 1)
+	b.d.Open("bb", "", 1)
+	b.layout("old", workspace.LayoutSnapshot{WorkspaceID: 1, Mode: workspace.ModeScrolling, Roles: []workspace.RoleSpec{
+		{RoleID: "1", AppID: "a", ScrollOrder: 1}, {RoleID: "2", AppID: "bb", ScrollOrder: 2}, {RoleID: "3", AppID: "cc", ScrollOrder: 3}}})
+	p, _ := b.open(1)
+	if res := p.do(request{Change: "restore", Layout: "old"}); res.Outcome != outcomeDone {
+		t.Fatalf("%+v", res)
+	}
+	n := len(b.d.Changes())
+	if n == 0 {
+		t.Fatal("setup: the restore gave no order")
+	}
+	late := b.d.Open("cc", "", 2)
+	if res := p.wait(kindResult); res.Outcome != outcomeLate || b.get(late).Workspace != 1 {
+		t.Fatalf("%+v, on space %d", res, b.get(late).Workspace)
+	}
+	for _, c := range b.d.Changes()[n:] {
+		if strings.Contains(c, "focus") {
+			t.Errorf("it ran %q", c)
+		}
+	}
+}
+
+// The way there is one with two reads of the windows, and one can close between.
+func TestAWindowThatClosesDuringALateStep(t *testing.T) {
+	for at := 1; at < 14; at++ {
+		d := hyprtest.New()
+		d.Layers = []hyprtest.Layer{{Namespace: "omarchy-keyboard-panel", PID: os.Getpid()}}
+		dir := t.TempDir()
+		named, notes := d.Open("terminal", "", 1), d.Open("notes", "", 1)
+		d.Open("editor", "", 1)
+		desk := &watched{LiveDesk: workspace.NewLiveDesk(d, "")}
+		opened, came := make(chan struct{}), make(chan struct{})
+		s := NewService(Config{Session: desk, Layouts: Layouts{Dir: dir}, UndoPath: filepath.Join(dir, "undo.json"), Log: t.Logf,
+			Changed: func(context.Context) <-chan struct{} { return opened }})
+		if err := s.save(1, os.Getpid()); err != nil {
+			t.Fatal(err)
+		}
+		d.Close(notes.Address)
+		other := d.Open("terminal", "", 5)
+		p, err := s.propose(request{Change: "restore", Layout: "space-1"}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.apply(p, os.Getpid(), func(string) { close(came) }); err != nil {
+			t.Fatal(err)
+		}
+		d.Open("notes", "again", 1)
+		desk.left, desk.hit = at, func() { d.Close(named.Address) }
+		opened <- struct{}{}
+		<-came
+		s.finish()
+		if got, _ := d.Get(other.Address); got.Workspace != 5 {
+			t.Errorf("closed at read %d: a window that was never part of it went to space %d", at, got.Workspace)
+		}
+	}
+}
+
+func TestARefusedLayoutSaysSo(t *testing.T) {
+	b := newBench(t)
+	a := b.d.Open("a", "", 1)
+	b.d.Open("b", "", 1)
+	b.layout("old", workspace.LayoutSnapshot{WorkspaceID: 1, Mode: workspace.ModeFreeform, Roles: []workspace.RoleSpec{
+		{RoleID: "a", AppID: "a", NormRect: rect(.1, .1, .3, .3)}}})
+	p, _ := b.open(1)
+	b.d.Edit(func() { b.d.NoMode = true })
+	wantRefused(t, p.apply(p.propose(request{Change: "restore", Layout: "old"}).Proposal), reasonLayout)
+	if s := p.wait(kindScene); s.Undo {
+		t.Error("nothing was changed, but there is an Undo")
+	}
+	b.d.ByHand(a, 300, 0)
+	wantRefused(t, p.propose(request{Change: "undo"}), reasonNoUndo)
+
+	// And one that can't go back stays one that can.
+	b.d.Edit(func() { b.d.NoMode = false })
+	p.do(request{Change: "restore", Layout: "old"})
+	b.d.Edit(func() { b.d.NoMode = true })
+	wantRefused(t, p.apply(p.propose(request{Change: "undo"}).Proposal), reasonLayout)
+	b.d.Edit(func() { b.d.NoMode = false })
+	if res := p.do(request{Change: "undo"}); res.Outcome != outcomeDone || b.get(a).Floating {
+		t.Fatalf("%+v, floating: %v", res, b.get(a).Floating)
 	}
 }
