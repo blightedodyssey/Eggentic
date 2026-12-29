@@ -353,6 +353,7 @@ Column {
     active: root.currentVerb === "make" && root.makeLink !== null
     visible: active
     width: parent.width
+    onLoaded: Qt.callLater(root.passOn) // Chosen while the panel is open.
     sourceComponent: Component {
       MakeContent {
         link: root.makeLink

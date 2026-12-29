@@ -26,14 +26,19 @@ func TestKeyWithoutAKnownForm(t *testing.T) {
 			t.Errorf("%s passes as the name of a variable", key)
 		}
 	}
-	d := weather()
-	d.API.Inputs = append(d.API.Inputs, Input{Name: "api_key", In: "query", Type: "string", Sample: plainKey})
-	refused("a key as the sample of an input", d)
-	d = weather()
-	d.API.Path = "/v1;api_key=" + plainKey
-	refused("a key in the path", d)
+	for _, name := range []string{"api_key", "key", "x-key"} {
+		d := weather()
+		d.API.Inputs = append(d.API.Inputs, Input{Name: name, In: "query", Type: "string", Sample: plainKey})
+		refused("a key as the sample of "+name, d)
+	}
+	for _, path := range []string{"/v1;api_key=", "/v1?key=", "/v1?lang=en&key="} {
+		d := weather()
+		d.API.Path = path + plainKey
+		refused("a key in the path "+path, d)
+		refused("a key in the address "+path, Draft{Kind: KindMCP, Name: "x", MCP: &MCP{URL: "https://example.com" + path + plainKey}})
+	}
 	for _, args := range [][]string{
-		{"--key", plainKey}, {"--pwd", "hunter22"}, {"--api-key", "hunter-two"}, {"--password", "12345678"}, {"--API_KEY", "abc123456"},
+		{"--key", plainKey}, {"--key", "/" + "aB3dE5fG7hJ9kL1mN3pQ"}, {"--pwd", "hunter22"}, {"--api-key", "hunter-two"}, {"--password", "12345678"}, {"--API_KEY", "abc123456"},
 		{"--header", "X-Key: " + plainKey}, {"--header", "Authorization: Basic dXNlcjpodW50ZXIyMg=="}, {"--header=Cookie: sid=" + plainKey},
 		{"WEATHER_KEY=" + plainKey}, {"-c", "serve --token hunter-two"}, {"https://example.com/?api_key=" + plainKey}, {"https://me:hunter22@example.com"}, {"run", "github_pat_short"},
 	} {
@@ -70,9 +75,21 @@ func TestTextsAboutKeysAreSaved(t *testing.T) {
 		}
 	}
 	for _, args := range [][]string{{"--api-key", "env:MY_KEY1"}, {"--token", "/run/secrets/tok1"}, {"--max-token", "4096x"}, {"--credential", "~/.config/x/key1.json"}} {
-		if name := keyInWords(args); name != "" {
+		if name := keyInWords(args, false); name != "" {
 			t.Errorf("%q counts as a key", args)
 		}
+	}
+	// A prompt is no command, and never gets into Border-line's list.
+	for _, prompt := range []string{"Explain Bearer tokens to me", "Look for the password: field in login.html"} {
+		p := Draft{Kind: KindCLI, Name: "ask", CLI: &CLI{Program: "true", Args: []string{"-p", prompt}}}
+		if at := p.keyIn(); at != "" {
+			t.Errorf("%q counts as a key in %s", prompt, at)
+		}
+	}
+	a = weather()
+	a.API.Inputs = append(a.API.Inputs, Input{Name: "key", In: "query", Type: "string", Sample: "weather-in-oslo"})
+	if at := a.keyIn(); at != "" {
+		t.Errorf("a normal sample counts as a key in %s", at)
 	}
 }
 
@@ -96,6 +113,9 @@ func TestHomeIsNoProject(t *testing.T) {
 	real, err := filepath.EvalSymlinks(b.home)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if projectRoot(real) != real {
+		t.Skip("the folder for tests is in a project itself")
 	}
 	link := filepath.Join(real, "link")
 	if err := os.Symlink(real, link); err != nil {
@@ -129,5 +149,21 @@ func TestHomeIsNoProject(t *testing.T) {
 	}
 	if list := try(filepath.Join(real, "app")); stopped(list) {
 		t.Errorf("a git project in home is refused: %+v", list)
+	}
+}
+
+// Border-line refuses its whole list for a name that Claude Code keeps for itself.
+func TestTakenNames(t *testing.T) {
+	newBench(t).withApp()
+	connection, err := sampleConnection()
+	if err != nil {
+		t.Skip(err)
+	}
+	for name := range takenNames {
+		for _, d := range []Draft{weather(), connection} {
+			if d.Name = name; !stops(d.check(), "name") {
+				t.Errorf("%s can be used for %s", name, d.Kind)
+			}
+		}
 	}
 }
