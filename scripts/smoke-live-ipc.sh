@@ -74,7 +74,9 @@ if command -v journalctl >/dev/null 2>&1; then
   # Omarchy logs the shell under a tag, not a unit, and Quickshell puts the
   # level ahead of the file name.
   SHELL_LOG="$(journalctl --user -t omarchy-shell --since "${SMOKE_LOG_SINCE:-30 seconds ago}" --no-pager 2>/dev/null || true)"
-  if grep -F 'borderline.panel' <<<"$SHELL_LOG" | grep -Ei 'warn|error|failed'; then
+  FAULTS="$("$ROOT/scripts/shell-log-faults.sh" <<<"$SHELL_LOG")"
+  if [[ -n "$FAULTS" ]]; then
+    echo "$FAULTS"
     echo "FAIL: omarchy-shell logged borderline.panel warnings/errors" >&2
     exit 1
   fi
