@@ -23,16 +23,20 @@ var askers = []asker{
 	{"Codex", "codex", func(s string) []string { return []string{"mcp", "get", s, "--json"} }},
 }
 
-var askTimeout = 12 * time.Second // Both are asked at once.
+// askTimeout is as long as Border-line waits. Both are asked at once. Claude
+// Code can start its server of that name to say how it is.
+var askTimeout = 30 * time.Second
 
 var errSlow = errors.New("no answer in time")
 
 // has reports whether an agent has a server of its own with this name. One that
 // isn't installed has none.
 func (a asker) has(server, dir string, wait time.Duration) (bool, error) {
-	at, err := find(a.command)
+	// The one that Border-line would start, which can lead to one of several
+	// accounts. The panel's PATH can be shorter than a terminal's.
+	at, err := exec.LookPath(a.command)
 	if err != nil {
-		if at, err = exec.LookPath(a.command); err != nil {
+		if at, err = find(a.command); err != nil {
 			return false, nil
 		}
 	}
@@ -52,12 +56,11 @@ func (a asker) has(server, dir string, wait time.Duration) (bool, error) {
 	return err == nil, nil
 }
 
-// answered is what the agents said about a name, for as long as a preview lasts.
-// So the yes to it doesn't take the same seconds again.
+// answered is a name that no agent has, for as long as a preview lasts. So the
+// yes to it doesn't take the same seconds again.
 type answered struct {
 	what string
 	at   time.Time
-	list []Finding
 }
 
 // clashes asks the agents whether one of them has a server with this name in
@@ -68,7 +71,7 @@ func (m *Maker) clashes(d Draft) []Finding {
 	}
 	what := digest([]string{d.Name, d.Project})
 	if now := m.store.now(); m.said.what == what && now.Sub(m.said.at) < reviewTTL {
-		return m.said.list
+		return nil
 	}
 	dir := d.Project
 	if dir == "" {
@@ -87,18 +90,16 @@ func (m *Maker) clashes(d Draft) []Finding {
 		}()
 	}
 	var f findings
-	slow := false
 	for i, a := range m.places.askers {
 		switch r := <-replies[i]; {
 		case r.err != nil:
-			slow = true
 			f.stop("name", "%s did not say in time whether it already has a server %s. Try again.", a.name, d.Name)
 		case r.has:
 			f.stop("name", "%s already has a server %s in its own settings, so choose another name.", a.name, d.Name)
 		}
 	}
-	if !slow {
-		m.said = answered{what, m.store.now(), f}
+	if len(f) == 0 {
+		m.said = answered{what, m.store.now()}
 	}
 	return f
 }
@@ -125,6 +126,13 @@ func projectRoot(dir string) string {
 			return real
 		}
 	}
+}
+
+// isHome reports whether a project would be the whole home folder or the whole
+// computer. Border-line takes neither. Home counts too if it is in git itself.
+func isHome(root string) bool {
+	home, err := os.UserHomeDir()
+	return root == "/" || err == nil && root == projectRoot(home)
 }
 
 // whoGets says which agents a shared server reaches. Border-line tells Claude

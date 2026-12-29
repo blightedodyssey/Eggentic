@@ -97,7 +97,7 @@ func (d Draft) checkAPI() []Finding {
 		f.stop("path", "The path begins with / and holds no spaces, no ? and no .. .")
 	}
 	a.checkInputs(&f)
-	if a.Key != "" && !varOK.MatchString(a.Key) || looksLikeKey(a.Key) {
+	if a.Key != "" && !isVariable(a.Key) {
 		f.stop("key", "This can't be the name of a variable. Its value never goes here.")
 	}
 	if (a.Key == "") != (a.Header == "") {
