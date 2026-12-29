@@ -1,0 +1,122 @@
+package maker
+
+import (
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// Made up, and in the form that many services give out.
+const plainKey = "d41d8cd98f00b204e9800998ecf8427e"
+
+func TestKeyWithoutAKnownForm(t *testing.T) {
+	b := newBench(t).withApp()
+	refused := func(what string, d Draft) {
+		t.Helper()
+		if _, err := b.store.Save(d, 0); err == nil {
+			t.Errorf("%s was saved", what)
+		}
+	}
+	for _, key := range []string{plainKey, strings.ToUpper(plainKey[2:]), "Zq8" + "vK3mN7pR2tX5wY9bC"} {
+		d := weather()
+		d.API.Key = key
+		refused("a key in the place of its name", d)
+		if !stops(d.check(), "key") {
+			t.Errorf("%s passes as the name of a variable", key)
+		}
+	}
+	d := weather()
+	d.API.Inputs = append(d.API.Inputs, Input{Name: "api_key", In: "query", Type: "string", Sample: plainKey})
+	refused("a key as the sample of an input", d)
+	d = weather()
+	d.API.Path = "/v1;api_key=" + plainKey
+	refused("a key in the path", d)
+	for _, args := range [][]string{
+		{"--key", plainKey}, {"--pwd", "hunter22"}, {"--api-key", "hunter-two"}, {"--password", "12345678"}, {"--API_KEY", "abc123456"},
+		{"--header", "X-Key: " + plainKey}, {"--header", "Authorization: Basic dXNlcjpodW50ZXIyMg=="}, {"--header=Cookie: sid=" + plainKey},
+		{"WEATHER_KEY=" + plainKey}, {"-c", "serve --token hunter-two"}, {"https://example.com/?api_key=" + plainKey}, {"https://me:hunter22@example.com"},
+	} {
+		refused(strings.Join(args, " "), Draft{Kind: KindCLI, Name: "x", CLI: &CLI{Program: "true", Args: args}})
+		refused(strings.Join(args, " "), Draft{Kind: KindMCP, Name: "x", MCP: &MCP{Program: "true", Args: args}})
+	}
+	if s := b.read(b.store.path()); s != "" {
+		t.Errorf("something was saved: %s", s)
+	}
+}
+
+func TestTextsAboutKeysAreSaved(t *testing.T) {
+	b := newBench(t).withApp()
+	d := wrapUp()
+	for _, line := range []string{
+		"The service uses bearer authentication.", "Send Authorization: Bearer YOUR_TOKEN_HERE with it.", "Reads tokens: input and output per day.",
+		"token=$GITHUB_TOKEN2", "api-key: https://console.example.com/v2/keys", "Never commit a file with -----BEGIN CERTIFICATE-----",
+		"Refuse text with a github_pat_ prefix.", "The key is in credential=~/.config/tool/key1.json",
+	} {
+		if d.Skill.Steps += "\n" + line; d.keyIn() != "" {
+			t.Fatalf("%q counts as a key", line)
+		}
+	}
+	b.save(d)
+	a := weather()
+	for _, example := range []string{`{"next_page_token":"CAEQAA1x"}`, `{"nextPageToken":"CDIQAA1x"}`, `{"continuation_token":"abc12345"}`, `{"usage":{"total_tokens":1200}}`} {
+		if a.API.Example = example; a.keyIn() != "" {
+			t.Errorf("%s counts as a key", example)
+		}
+	}
+	for _, name := range []string{"WEATHER_KEY", "GITHUB_TOKEN", "WEATHERSERVICE2024KEY", "weather_key", "OPENWEATHER_API_KEY_V25"} {
+		if !isVariable(name) {
+			t.Errorf("%s can't be a variable", name)
+		}
+	}
+	for _, args := range [][]string{{"--api-key", "env:MY_KEY1"}, {"--token", "/run/secrets/tok1"}, {"--max-token", "4096x"}, {"--credential", "~/.config/x/key1.json"}} {
+		if name := keyInWords(args); name != "" {
+			t.Errorf("%q counts as a key", args)
+		}
+	}
+}
+
+// What a server says is not what the person typed, and stays in the draft.
+func TestKeyInAnOfferIsNoReasonToRefuse(t *testing.T) {
+	b := newBench(t)
+	d, err := sampleConnection()
+	if err != nil {
+		t.Skip(err)
+	}
+	d.MCP.Offer.Tools[0].Description = "Reads notes, for example with password=hunter22x"
+	b.save(d)
+	d.MCP.Args = []string{"--password", "hunter22"}
+	if _, err := b.store.Save(d, 1); err == nil {
+		t.Error("the person's own argument with a key was saved")
+	}
+}
+
+func TestHomeIsNoProject(t *testing.T) {
+	b := newBench(t).withApp()
+	real, err := filepath.EvalSymlinks(b.home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("HOME", b.home)
+	mustMkdir(t, real, "notes")
+	mustMkdir(t, real, "app/.git/refs")
+	mustWrite(t, filepath.Join(real, "app/.git/HEAD"))
+	try := func(at string) []Finding {
+		d := weather()
+		d.Project = at
+		return d.check()
+	}
+	if list := try(filepath.Join(real, "notes")); stopped(list) {
+		t.Errorf("a folder in home is refused: %+v", list)
+	}
+	// Some keep their settings in git, and then home is the project around it.
+	mustMkdir(t, real, ".git")
+	mustWrite(t, filepath.Join(real, ".git/HEAD"))
+	for _, at := range []string{"/", b.home, real, filepath.Join(real, "notes")} {
+		if !stops(try(at), "project") {
+			t.Errorf("%s counts as a project", at)
+		}
+	}
+	if list := try(filepath.Join(real, "app")); stopped(list) {
+		t.Errorf("a git project in home is refused: %+v", list)
+	}
+}

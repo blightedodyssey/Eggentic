@@ -102,7 +102,7 @@ func (d Draft) checkMCP() []Finding {
 			needsFile(&f, real, m.Args)
 		}
 		for _, v := range m.Pass {
-			if !varOK.MatchString(v) || looksLikeKey(v) {
+			if !isVariable(v) {
 				f.stop("pass", "%q can't be the name of a variable. Its value never goes here.", oneLine(v, 40))
 			}
 		}
@@ -151,8 +151,11 @@ func (d Draft) checkMCP() []Finding {
 func (d Draft) shared(f *findings) {
 	if d.Project != "" {
 		d.project(f, false)
+		if root := projectRoot(d.Project); isHome(root) {
+			f.stop("project", "All of %s would count as this project. Choose a git project in it, or leave this empty for all projects.", root)
+		}
 	}
-	if looksLikeKey(d.Name) { // Border-line would refuse its whole list for it.
+	if known.MatchString(d.Name) { // Border-line would refuse its whole list for it.
 		f.stop("name", "%s begins like a key. Choose another name.", d.Name)
 	}
 	if takenNames[d.Name] {

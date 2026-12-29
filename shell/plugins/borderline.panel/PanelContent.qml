@@ -37,6 +37,14 @@ Column {
   readonly property string emptyKey: Model.emptyKey(serviceState, queueStale)
 
   focus: true
+  // The panel gives its keyboard here each time it opens. With a form of Make on
+  // show it goes on to the first field, or a "1" would lead away from the form.
+  onActiveFocusChanged: Qt.callLater(root.passOn)
+
+  function passOn() {
+    if (root.activeFocus && make.item !== null) make.item.begin()
+  }
+
   Keys.onPressed: function(event) {
     if (arrange.item !== null && arrange.item.key(event)) {
       event.accepted = true
@@ -341,6 +349,7 @@ Column {
   }
 
   Loader {
+    id: make
     active: root.currentVerb === "make" && root.makeLink !== null
     visible: active
     width: parent.width

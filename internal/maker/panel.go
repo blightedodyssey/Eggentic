@@ -140,7 +140,9 @@ func (m *Maker) do(q Request, a *Answer) (err error) {
 		var d Draft
 		if d, err = ParseDraft(q.Draft); err == nil {
 			if d.Project != "" && (d.Kind == KindMCP || d.Kind == KindAPI) {
-				d.Project = projectRoot(d.Project)
+				if root := projectRoot(d.Project); !isHome(root) {
+					d.Project = root
+				}
 			}
 			m.addOffer(&d)
 			if _, err = m.store.Save(d, q.Rev); err == nil {

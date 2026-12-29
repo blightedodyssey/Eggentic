@@ -12,7 +12,7 @@ The **Make** tab builds five kinds of small tools without editing a file. Each o
 | HTML view | Nothing outside of Make. **Open** shows it | Your rows, no rows, old rows and rows with hostile text |
 | CLI profile | Nothing outside of Make. You start it with `borderline-panel tool run NAME` | The program and the folder are there, and arguments arrive in one piece |
 
-Claude Code and Codex get a connection or an action when Border-line starts them. Antigravity has only settings of its own: it gets one that is for all projects and needs no key, after a yes to `borderline mcp update`, and no other. A project is the git project around the folder you name. Before Make adds one, it asks Claude Code and Codex whether they have a server with that name themselves, as Border-line does, because the same name twice can keep Codex from starting.
+Claude Code and Codex get a connection or an action when Border-line starts them. Antigravity has only settings of its own: it gets one that is for all projects and needs no key, after a yes to `borderline mcp update`, and no other. A project is the git project around the folder you name. Before Make adds one, it asks Claude Code and Codex whether they have a server with that name themselves, as Border-line does, because the same name twice can keep Codex from starting. To answer, Claude Code can start its own server of that name for a moment, as `claude mcp get` always does. Your home folder as a whole is not taken as a project.
 
 Where Border-line isn't set up, Make changes nothing for a connection or an action and shows the command to add by hand.
 
@@ -24,7 +24,7 @@ Where Border-line isn't set up, Make changes nothing for a connection or an acti
 
 ## What a published tool can do
 
-- **All of them:** what looks like a password or key is not even saved in a draft. Make knows the usual forms, not all.
+- **All of them:** what looks like a password or key is not even saved in a draft. For the arguments of a program Make has the same rules as Border-line. It knows the usual forms, not all.
 - **Skill:** a text. Make refuses the usual ways to name places outside of the project, commands that run while it loads, and characters that don't show. It can't judge what a text means, so read it. Every skill ends with the rule that it is not a yes.
 - **MCP connection:** agents talk to a gate, not to the server. Only the chosen tools pass, and only as long as their name, description and inputs are what you saw. The preview shows all that the agents are told about them. The program and the files it is started with are pinned by their SHA-256. What a program loads beyond those is not, and neither are databases and logs, because they change in use. An interpreter such as Python has to be given the full path of its file first. A tool that doesn't call itself read-only can't be chosen. In use, the server runs as you and outside of any box, as every MCP server does. For a server at an address, a look only asks for its list, and one that wants a key stays a draft with a text to copy.
 - **API action:** one method, one host over https and one path. The preview shows what the agents are told. A host with letters of another alphabet is refused, because it can look just like a known one. It sends only the named inputs, follows no redirect to another host, and passes on only the named parts of the answer. Only the name of a key is kept. Its value comes from the variable of that name where the agent was started, and is taken out of every answer and error.

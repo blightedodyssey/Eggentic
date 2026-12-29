@@ -24,6 +24,7 @@ if command -v omarchy >/dev/null 2>&1; then
 else
   echo "  skipped (omarchy CLI not installed in this environment)"
 fi
+node --test tests/shell-log.test.mjs
 
 echo "[5/9] Zero external Go dependencies"
 if grep -Eq '^[[:space:]]*require[[:space:]]' go.mod; then
