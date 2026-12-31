@@ -11,33 +11,12 @@ use crate::readable::{faint, lift, readable, sink, DIM_MIN, TEXT_ANSI, TEXT_MIN}
 
 use super::values::Colors;
 
-const KEYS: [&str; 6] = ["accent", "cursor", "foreground", "background", "selection_foreground", "selection_background"];
-
-/// The 22 colours of an Omarchy `colors.toml`. Other lines are not needed here.
+/// The 22 colours of an Omarchy `colors.toml`, either kind: the names of Omarchy quattro's themes
+/// (`background`, `muted`, `red`, `bright_red` ...) or `color0` to `color15` of Omarchy 3.x, read
+/// with Omarchy's own resolver ([`omarchy_colors`](crate::omarchy_colors)), so a theme that
+/// leaves colours out gets the ones Omarchy fills in.
 pub fn parse_colors_toml(text: &str) -> Result<Palette, String> {
-    let mut found: std::collections::HashMap<String, Rgb> = std::collections::HashMap::new();
-    for line in text.lines() {
-        let Some((k, v)) = line.split_once('=') else { continue };
-        let (k, v) = (k.trim(), v.trim().trim_matches('"').trim_matches('\''));
-        if KEYS.contains(&k) || k.strip_prefix("color").and_then(|n| n.parse::<usize>().ok()).is_some_and(|n| n < 16) {
-            found.insert(k.to_string(), parse_hex(v).map_err(|e| format!("colors.toml {k}: {e}"))?.0);
-        }
-    }
-    let get = |k: &str| found.get(k).copied().ok_or_else(|| format!("colors.toml has no {k}"));
-    let mut colors = [Rgb::new(0, 0, 0); 16];
-    for (i, c) in colors.iter_mut().enumerate() {
-        *c = get(&format!("color{i}"))?;
-    }
-    let foreground = get("foreground")?;
-    Ok(Palette {
-        accent: get("accent")?,
-        cursor: found.get("cursor").copied().unwrap_or(foreground),
-        foreground,
-        background: get("background")?,
-        selection_foreground: found.get("selection_foreground").copied().unwrap_or(foreground),
-        selection_background: get("selection_background")?,
-        colors,
-    })
+    crate::omarchy_colors::palette_from_toml(text, false)
 }
 
 fn saturate(s: f64, by: f64) -> f64 {
@@ -149,7 +128,7 @@ pub fn over_cap(p: &Palette, k: &Colors) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::omarchy::colors_toml;
+    use crate::omarchy::{as_omarchy_shows, colors_toml};
     use crate::presets;
 
     fn base(name: &str) -> Palette {
@@ -163,8 +142,8 @@ mod tests {
     #[test]
     fn colors_toml_reads_back_what_the_theme_command_writes() {
         let p = base("Nord");
-        assert_eq!(parse_colors_toml(&colors_toml(&p)).unwrap(), p);
-        assert!(parse_colors_toml("background = \"#000000\"").unwrap_err().contains("no color0"));
+        assert_eq!(parse_colors_toml(&colors_toml(&p)).unwrap(), as_omarchy_shows(&p));
+        assert!(parse_colors_toml("background = \"#000000\"").unwrap_err().contains("no foreground"));
     }
 
     #[test]
