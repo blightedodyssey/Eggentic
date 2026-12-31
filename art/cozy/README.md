@@ -1,8 +1,8 @@
 # Cozy room skin: pixel art
 
 The art for Eggentic v1's cozy pixel room, as separate files at native size,
-in the shared `eggentic-art/1` format (`art/FORMAT.md`, from the mode art
-work). This folder is only the art and its manifest. How a shell puts
+in the shared `eggentic-art/1` format (`art/FORMAT.md` on the mode art
+branch, draft PR #23). This folder is only the art and its manifest. How a shell puts
 creatures on top of windows comes later and lives elsewhere.
 
 ![Contact sheet](contact-sheet.png)
@@ -14,13 +14,13 @@ creatures on top of windows comes later and lives elsewhere.
 | `wallpaper.png` | wall, floor, skirting, shelf with books and a plant, rug, cushion | 640 x 360 |
 | `window-morning.png`, `window-day.png`, `window-evening.png`, `window-night.png` | the window with its curtains, one per time of day; goes on the wallpaper at `place_at` | 114 x 93 |
 | `frame.png` | panel frame, nine slice 8/8/8/8, with a title board along the top | 24 x 24 |
-| `frame-needs.png` | the same frame for a "needs you" card, solid orange | 24 x 24 |
+| `frame-needs.png` | the same frame for a "needs you" card, solid orange with a dark title board | 24 x 24 |
 | `wall-tile.png`, `floor-tile.png` | to widen the wallpaper for wider screens | 20 x 285, 100 x 18 |
 | `creatures/<creature>-<state>.png` | the 12 creatures in `working`, `waiting`, `done`, `stuck`, `asleep` | 24 x 24, anchor (12, 23) |
 | `contact-sheet.png` | a picture of all of it, for people | |
 
-`manifest.json` gives each piece its size, anchor and the palette slots it
-uses, the wallpaper's perches (spots where a creature can sit), where the
+`manifest.json` gives each piece its size, the palette slots it uses and,
+where it has one, its anchor; the wallpaper's perches (spots where a creature can sit), where the
 window goes, and the frames' nine-slice insets.
 
 ## Rules the files keep
@@ -28,7 +28,8 @@ window goes, and the frames' nine-slice insets.
 - One file pixel is one art pixel; scale by whole numbers with no smoothing.
   The wallpaper is 3x on 1920 x 1080. At the same scale as the wallpaper the
   creatures are small; the contact sheet shows them at twice its scale.
-- RGBA, and every pixel is fully clear or exactly one palette colour.
+- RGBA, and every pixel is fully clear or exactly one palette colour. No two
+  slots share a colour, so a pixel always names its slot.
 - Square corners, hard block shadows, one-pixel dark outlines, no gradients.
 - Each creature state is one still picture, and the creature's feet stand on
   row 23 at x 12 in every state, so a state swap never moves it.

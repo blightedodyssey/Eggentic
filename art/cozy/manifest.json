@@ -17,7 +17,7 @@
     },
     {
       "slot": "panel",
-      "hex": "#FFF4E4"
+      "hex": "#FFF7EA"
     },
     {
       "slot": "panel_edge",
@@ -33,7 +33,7 @@
     },
     {
       "slot": "needs_ink",
-      "hex": "#33241F"
+      "hex": "#2B1E1A"
     },
     {
       "slot": "done",
@@ -41,11 +41,11 @@
     },
     {
       "slot": "stuck",
-      "hex": "#F0C2B5"
+      "hex": "#F5CFC2"
     },
     {
       "slot": "asleep",
-      "hex": "#8E6B58"
+      "hex": "#86644F"
     },
     {
       "slot": "wall",
@@ -65,7 +65,7 @@
     },
     {
       "slot": "wood_dark",
-      "hex": "#74462F"
+      "hex": "#7A4A31"
     },
     {
       "slot": "floor",
@@ -89,7 +89,7 @@
     },
     {
       "slot": "sage",
-      "hex": "#9DBFA5"
+      "hex": "#97BBA0"
     },
     {
       "slot": "sage_dark",
@@ -137,7 +137,7 @@
     },
     {
       "slot": "drop",
-      "hex": "#9CC7E8"
+      "hex": "#7FB6E2"
     },
     {
       "slot": "morning_1",
@@ -296,7 +296,8 @@
           17,
           6
         ],
-        "text_slot": "paper"
+        "text_slot": "paper",
+        "note": "rect is x, y, w, h; it stretches with the top band"
       },
       "slots": [
         "panel",
@@ -317,9 +318,19 @@
         8,
         8
       ],
+      "title_board": {
+        "rect": [
+          2,
+          2,
+          17,
+          6
+        ],
+        "text_slot": "paper"
+      },
       "slots": [
         "ink",
         "needs",
+        "needs_ink",
         "needs_light"
       ]
     },

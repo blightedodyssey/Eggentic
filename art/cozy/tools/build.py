@@ -23,25 +23,25 @@ PALETTE = [
     ("clear", "#00000000"),
     ("ink", "#33241F"),         # outlines, text
     ("paper", "#FFF4E4"),       # light fill, a creature's second colour
-    ("panel", "#FFF4E4"),       # inside of the panel frame
+    ("panel", "#FFF7EA"),       # inside of the panel frame
     ("panel_edge", "#74462F"),  # the frame's edge and title board
     ("muted", "#8E6B58"),
     ("needs", "#F07A2E"),       # "needs you", and nothing else
-    ("needs_ink", "#33241F"),   # what is drawn on needs
+    ("needs_ink", "#2B1E1A"),   # what is drawn on needs
     ("done", "#9DBFA5"),        # the done flag
-    ("stuck", "#F0C2B5"),       # the stuck thought
-    ("asleep", "#8E6B58"),      # the Zs
+    ("stuck", "#F5CFC2"),       # the stuck thought
+    ("asleep", "#86644F"),      # the Zs
     ("wall", "#F2DCC2"),
     ("wall_stripe", "#EBD0B2"),
     ("wall_shadow", "#D6B494"),
     ("wood", "#B87A56"),
-    ("wood_dark", "#74462F"),
+    ("wood_dark", "#7A4A31"),
     ("floor", "#C68B62"),
     ("floor_alt", "#BC8159"),
     ("floor_seam", "#A26C4A"),
     ("rose", "#E3A091"),
     ("rose_light", "#F0C2B5"),
-    ("sage", "#9DBFA5"),
+    ("sage", "#97BBA0"),
     ("sage_dark", "#6E9A78"),
     ("sage_light", "#B8D4BE"),
     ("needs_light", "#F7A46A"),
@@ -53,7 +53,7 @@ PALETTE = [
     ("butter", "#F3D27A"),
     ("sky_blue", "#9CC7E8"),
     ("pink", "#EBA2B4"),
-    ("drop", "#9CC7E8"),
+    ("drop", "#7FB6E2"),
     ("morning_1", "#CFE3F0"),
     ("morning_2", "#F6E3C8"),
     ("morning_3", "#F8CDB0"),
@@ -290,8 +290,7 @@ def frame(needs=False):
     a.rect(0, 0, 21, 21, "needs" if needs else "panel")
     a.frame(0, 0, 21, 21, "ink" if needs else "panel_edge", 2)
     a.frame(2, 2, 17, 17, "needs_light" if needs else "wood", 1)
-    if not needs:
-        a.rect(2, 2, 17, 6, "panel_edge")  # title board: the shell writes the title here
+    a.rect(2, 2, 17, 6, "needs_ink" if needs else "panel_edge")  # title board: the shell writes the title here
     return a
 
 
@@ -311,10 +310,10 @@ BODY = {
 STATES = ["working", "waiting", "done", "stuck", "asleep"]
 CELL_SIZE, ANCHOR = (24, 24), (12, 23)
 
-BANG = ["##", "##", "##", "##", "..", "##"]
+BANG = ["##", "##", "##", "##", "##", "..", "##"]
 SCRIBBLE = [".###.", "#..#.", "#.#.#", ".#..#", "..##."]
 Z_BIG = ["####", "..#.", ".#..", "####"]
-Z_SMALL = ["###", ".#.", "###"]
+Z_SMALL = ["###", ".#.", "#..", "###"]
 DROP = [".#.", "###", "###", ".#."]
 
 
@@ -364,11 +363,13 @@ def creature(name, rows, state):
                 if ey == last:
                     a.px(ox + ex, oy + ey, "ink")
             else:
-                for d in (-1, 0, 1):
-                    if (ex + d, ey) in cells or d == 0:
-                        a.px(ox + ex + d, oy + ey, "ink")
+                mid = sum(e[0] for e in eyes) / len(eyes)
+                out_ = -1 if ex < mid else 1
+                a.px(ox + ex, oy + ey, "ink")
+                if (ex + out_, ey) in cells:
+                    a.px(ox + ex + out_, oy + ey, "ink")
         zx = ox + bw - 2
-        a.rows(Z_SMALL, zx, oy - 5, {"#": "asleep"})
+        a.rows(Z_SMALL, zx, oy - 6, {"#": "asleep"})
         a.rows(Z_BIG, zx + 3, oy - 10, {"#": "asleep"})
     if state == "stuck":
         # a scribbled thought above the head, and a sweat drop by the face
@@ -381,13 +382,11 @@ def creature(name, rows, state):
         a.outlined(DROP, dxp, oy + 1, {"#": "drop"})
         a.px(dxp + 1, oy + 2, "paper")
     if state == "working":
-        kx, ky, kw, kh = ox - 2, oy + 5, bw + 4, 3
+        kx, ky, kw, kh = ox - 2, oy + 7, bw + 4, 2
         a.rect(kx - 1, ky - 1, kw + 2, kh + 2, "ink")
         a.rect(kx, ky, kw, kh, "wood_dark")
         for ix in range(kx + 1, kx + kw - 1, 2):
-            a.px(ix, ky + 1, "paper")
-        for px_ in (kx + 2, kx + kw - 3):  # paws on the keys
-            a.px(px_, ky - 1, body)
+            a.px(ix, ky, "paper")
         a.rect(kx - 2, ky - 4, 1, 2, "ink")  # tap ticks, past the body's sides
         a.rect(kx + kw + 1, ky - 5, 1, 2, "ink")
     if state == "done":
@@ -404,8 +403,9 @@ def creature(name, rows, state):
         # the loud bubble with a "!"
         qx, qy = ox + bw - 5, 0
         a.rect(qx, qy, 9, 11, "ink")
-        a.rect(qx + 1, qy + 1, 7, 9, "needs")
-        a.rows(BANG, qx + 4, qy + 2, {"#": "needs_ink"})
+        a.rect(qx + 1, qy + 1, 7, 9, "paper")
+        a.rect(qx + 2, qy + 2, 5, 7, "needs")
+        a.rows(BANG, qx + 3, qy + 2, {"#": "needs_ink"})
         a.rect(qx + 2, qy + 11, 2, 1, "ink")
         a.px(qx + 2, qy + 12, "ink")
     return a
@@ -437,8 +437,10 @@ def main():
     wp, perches = wallpaper()
     put("wallpaper", wp, "wallpaper.png", anchor=[0, 0], perches=perches, floor_top=FLOOR_TOP)
     put("frame", frame(), "frame.png", nine_slice=[8, 8, 8, 8],
+        title_board={"rect": [2, 2, 17, 6], "text_slot": "paper",
+                     "note": "rect is x, y, w, h; it stretches with the top band"})
+    put("frame_needs", frame(True), "frame-needs.png", nine_slice=[8, 8, 8, 8],
         title_board={"rect": [2, 2, 17, 6], "text_slot": "paper"})
-    put("frame_needs", frame(True), "frame-needs.png", nine_slice=[8, 8, 8, 8])
     for t in ("morning", "day", "evening", "night"):
         put("window_" + t, window(t), "window-%s.png" % t, anchor=[0, 0], place_at=list(WINDOW_AT), time=t)
     put("wall_tile", wall_tile(), "wall-tile.png", anchor=[0, 0],

@@ -96,7 +96,7 @@ def main(out_path):
                 cx = gx + 170 + j * 156
                 d.rectangle([cx, ry, cx + 145, ry + 139], fill=WALL)
                 sheet.alpha_composite(up(load(C["files"][name][st]), 5), (cx + 13, ry + 10))
-    sheet.convert("RGB").save(out_path)
+    sheet.save(out_path)
     print("wrote", out_path)
 
 

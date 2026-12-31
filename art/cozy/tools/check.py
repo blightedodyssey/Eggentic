@@ -35,6 +35,8 @@ def main():
     need(m.get("skin") == "cozy", "skin is not cozy")
     slots = [p["slot"] for p in m["palette"]]
     need(len(slots) == len(set(slots)), "palette slot names repeat")
+    hexes = [p["hex"].lower() for p in m["palette"]]
+    need(len(hexes) == len(set(hexes)), "two palette slots share a colour, so a pixel cannot name its slot")
     for s in SHARED:
         need(s in slots, "palette lacks shared slot " + s)
     colours = {rgba(p["hex"]) for p in m["palette"] if p["slot"] != "clear"}
