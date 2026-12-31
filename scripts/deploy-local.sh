@@ -35,6 +35,12 @@ install -Dm755 "$ROOT/build/borderline-panel" "$BIN_PATH"
 cmp -s "$ROOT/build/borderline-panel" "$BIN_PATH"
 rm -f "$ROOT/build/borderline-panel"
 
+# The egg's command. The bar asks it once a login, a few seconds after it is up.
+go -C "$ROOT" build -o "$ROOT/build/eggentic-egg" ./cmd/eggentic-egg
+install -Dm755 "$ROOT/build/eggentic-egg" "$BIN_DIR/eggentic-egg"
+cmp -s "$ROOT/build/eggentic-egg" "$BIN_DIR/eggentic-egg"
+rm -f "$ROOT/build/eggentic-egg"
+
 if [[ -f "$SHELL_JSON" && ! -f "$SHELL_BAK" ]]; then
   cp -p "$SHELL_JSON" "$SHELL_BAK"
   cmp -s "$SHELL_JSON" "$SHELL_BAK"

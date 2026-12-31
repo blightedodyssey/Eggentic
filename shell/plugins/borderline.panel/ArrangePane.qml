@@ -124,10 +124,10 @@ Column {
     visible: offline || link.note !== null
     width: parent.width
     height: visible ? noteLabel.implicitHeight + Style.space(12) : 0
-    radius: Style.space(8)
-    color: offline || link.noteBad ? Look.orangeSurface(Commons.Color.popups) : "transparent"
+    radius: 0
+    color: offline || link.noteBad ? Look.warningSurface(Commons.Color.popups, Commons.Color.warning) : "transparent"
     border.width: 1
-    border.color: offline || link.noteBad ? Look.orange(Commons.Color.popups) : Look.line(Commons.Color.popups)
+    border.color: offline || link.noteBad ? Look.warning(Commons.Color.popups, Commons.Color.warning) : Look.line(Commons.Color.popups)
 
     PlainText {
       id: noteLabel
@@ -175,7 +175,7 @@ Column {
     visible: root.draft !== null
     width: parent.width
     height: visible ? draftCol.implicitHeight + Style.space(16) : 0
-    radius: Style.space(8)
+    radius: 0
     color: Look.surface(Commons.Color.popups)
     border.width: 1
     border.color: Commons.Color.accent

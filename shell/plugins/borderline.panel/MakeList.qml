@@ -78,7 +78,7 @@ Column {
         width: parent.width
         visible: text !== ""
         quiet: true
-        color: Look.orangeText(Commons.Color.popups)
+        color: Look.warningText(Commons.Color.popups, Commons.Color.warning)
         text: item.modelData.changed
       }
     }

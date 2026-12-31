@@ -5,6 +5,7 @@ import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
 import "Model.js" as Model
+import "Notices.js" as Notices
 
 // Isolated Border-line pilot bar widget.
 // - No polling loop, timer, or background process at idle. While the bar lives,
@@ -17,8 +18,12 @@ import "Model.js" as Model
 BarWidget {
   id: root
   moduleName: "borderline.panel"
-  implicitWidth: button.implicitWidth
-  implicitHeight: button.implicitHeight
+  // The egg sits before the label on a bar across the screen, and above it on
+  // one along its side.
+  readonly property bool vertical: root.bar !== null && root.bar.vertical === true
+  readonly property real markInset: Style.spaceReal(5)
+  implicitWidth: vertical ? button.implicitWidth : markInset + mark.implicitWidth + button.implicitWidth
+  implicitHeight: vertical ? markInset + mark.implicitHeight + button.implicitHeight : button.implicitHeight
 
   // Previewable properties for `omarchy agent look plugin --set ...`.
   property int pendingCount: 0
@@ -27,6 +32,12 @@ BarWidget {
   // omarchy bar set borderline.panel focusEnabled true --json
   property bool focusEnabled: setting("focusEnabled", false) === true
   property bool hasPriorWindow: false
+  // Make and Arrange are switched off and their code kept. Omarchy can bring
+  // them back: omarchy bar set borderline.panel moreTabs true --json
+  property bool moreTabs: setting("moreTabs", false) === true
+  // Cards dismissed in the panel, by Notices.markOf. Kept in memory only, and
+  // only while the card is the same: one that changes comes back.
+  property var dismissed: ({})
   property string activeVerb: "do"
   property string previewSummary: ""
   property bool popupOpen: false
@@ -72,11 +83,34 @@ BarWidget {
     root.queueItems = frame.items
     root.snapshotEpoch = frame.epoch
     root.queueStale = frame.stale
-    root.pendingCount = frame.actionable
-    root.previewSummary = Model.firstActionableText(frame.items)
+    root.dismissed = Notices.prune(frame.items, root.dismissed)
+    root.recount()
     root.fetching = false
     root.serviceState = "ready"
     root.retriesLeft = 3
+  }
+
+  // What the bar says needs the person leaves out the cards they dismissed.
+  function recount() {
+    var shown = Notices.visible(root.queueItems, root.dismissed)
+    root.pendingCount = Model.countActionable(shown)
+    root.previewSummary = Model.firstActionableText(shown)
+  }
+
+  // Each monitor has its own copy of this widget, and all of them hide the same
+  // cards.
+  function everyWidget() {
+    return root.bar !== null && typeof root.bar.moduleWidgets === "function"
+      ? root.bar.moduleWidgets(root.moduleName) : [root]
+  }
+
+  function setDismissed(next) {
+    var all = root.everyWidget()
+    for (var i = 0; i < all.length; i++) {
+      if (!all[i]) continue
+      all[i].dismissed = next
+      all[i].recount()
+    }
   }
 
   // Nothing comes from the service any more, so the cards on show are stale.
@@ -113,8 +147,7 @@ BarWidget {
   // time it opens.
   function arrived() {
     var result = Model.parseClick(goer.answer)
-    var all = root.bar !== null && typeof root.bar.moduleWidgets === "function"
-      ? root.bar.moduleWidgets(root.moduleName) : [root]
+    var all = root.everyWidget()
     if (result.back !== null) for (var i = 0; i < all.length; i++) if (all[i]) all[i].hasPriorWindow = result.back
     if (result.went) return
     root.notice = Model.noticeKey(goer.verb, result.why)
@@ -210,7 +243,7 @@ BarWidget {
   // Runs Make's own program while its tab is on show, and no longer.
   MakeLink {
     id: maker
-    wanted: root.popupOpen && root.bar !== null && Model.normalizeVerb(root.activeVerb) === "make"
+    wanted: root.popupOpen && root.bar !== null && Model.shownVerb(root.activeVerb, root.moreTabs) === "make"
   }
 
   Commons.Translations {
@@ -222,7 +255,7 @@ BarWidget {
     if (root.serviceState === "unavailable") return tr.t("bar.offline")
     if (root.queueStale) return tr.t("bar.stale")
     if (root.clampedPending > 0) {
-      return "\u2022 " + tr.tn("bar.needs_you", root.clampedPending).arg(Commons.I18n.formatNumber(root.clampedPending))
+      return tr.tn("bar.needs_you", root.clampedPending).arg(Commons.I18n.formatNumber(root.clampedPending))
     }
     return tr.t("bar.idle")
   }
@@ -244,13 +277,57 @@ BarWidget {
     return Model.sanitizeText(tr.t(key), Model.MAX_TOOLTIP_LEN)
   }
 
+  // Border-line's mark, in the bar's own colours: the colour of its text, and
+  // the theme's accent for the cheeks. While something needs the person, both
+  // take the colour that the label takes then.
+  PixelIcon {
+    id: mark
+    name: "egg"
+    room: Style.bar.iconSize
+    x: root.vertical ? (root.width - width) / 2 : root.markInset
+    y: root.vertical ? root.markInset : (root.height - height) / 2
+    color: button.active ? button.activeColor : button.foreground
+    secondColor: button.active ? button.activeColor : Commons.Color.accent
+    // The hatchling stands in its place once it hatches. Still there, so that
+    // a click on the creature opens the panel too.
+    opacity: hatchling.showing ? 0 : 1
+
+    MouseArea {
+      anchors.fill: parent
+      hoverEnabled: true
+      cursorShape: Qt.PointingHandCursor
+      onEntered: if (root.bar) root.bar.showTooltip(button, button.tooltipText)
+      onExited: if (root.bar) root.bar.hideTooltip(button)
+      onClicked: root.togglePanel()
+    }
+  }
+
+  // What hatches from the egg, once a login, over the egg's place. It has no
+  // mouse area of its own, so clicks reach the egg's.
+  Hatchling {
+    id: hatchling
+    live: root.bar !== null
+    room: Style.bar.iconSize
+    x: mark.x + (mark.width - width) / 2
+    y: mark.y + (mark.height - height) / 2
+    textColor: button.foreground
+    accentColor: Commons.Color.accent
+    alert: button.active
+    alertColor: button.activeColor
+  }
+
+  // The label never dims: on an idle bar it has the bar's full text
+  // colour, so "Border-line" reads like the rest of the bar.
   WidgetButton {
     id: button
-    anchors.fill: parent
+    x: root.vertical ? 0 : mark.x + mark.width
+    y: root.vertical ? mark.y + mark.height : 0
+    width: root.vertical ? root.width : implicitWidth
+    height: root.vertical ? implicitHeight : root.height
+    horizontalMargin: 5
     bar: root.bar
     text: root.barLabelText
     active: root.clampedPending > 0 || root.queueStale
-    dimmed: !active
     tooltipText: root.safeTooltipText
 
     onPressed: function(mouseButton) {
@@ -298,6 +375,12 @@ BarWidget {
               contentY = Math.max(0, Math.min(contentHeight - height, contentY + dy))
             }
 
+            // The chosen card in full view, with as little scrolling as can be.
+            function reveal(y, h) {
+              if (y < contentY) scrollBy(y - contentY)
+              else if (y + h > contentY + height) scrollBy(y + h - contentY - height)
+            }
+
             WheelScroll { flickable: scroller }
 
             PanelContent {
@@ -312,6 +395,11 @@ BarWidget {
               notice: root.notice
               items: root.queueItems
               makeLink: maker
+              moreTabs: root.moreTabs
+              dismissed: root.dismissed
+              onDismissRequested: function(item) { root.setDismissed(Notices.dismiss(root.dismissed, item)) }
+              onUndoRequested: root.setDismissed({})
+              onShowRequested: function(y, h) { scroller.reveal(y, h) }
               onVerbChosen: function(v) { root.activeVerb = v }
               onRefreshRequested: root.requestSnapshotEverywhere()
               onFocusRequested: function(itemId) { root.go(["show", itemId]) }
