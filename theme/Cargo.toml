@@ -1,0 +1,15 @@
+[package]
+name = "eggentic-theme"
+version = "0.1.0"
+edition = "2021"
+description = "Turns a wallpaper into a dark Omarchy theme folder. The colour engine came from Waifer."
+license = "MIT"
+publish = false
+
+[dependencies]
+serde_json = { version = "1", features = ["float_roundtrip"] } # parse numbers exactly, as Go does (parity)
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif", "bmp"] }
+
+[[bin]]
+name = "eggentic-theme"
+path = "src/main.rs"
