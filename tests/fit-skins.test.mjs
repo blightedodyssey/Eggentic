@@ -1,0 +1,55 @@
+// scripts/fit-skins.sh and the real command, on a made-up home with stand-ins
+// for Omarchy. Needs the built command, so it is skipped where there is none.
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { tmpdir } from 'node:os'
+import { fileURLToPath } from 'node:url'
+
+const ROOT = fileURLToPath(new URL('..', import.meta.url))
+const BUILT = ['debug', 'release'].map((k) => join(ROOT, 'theme/target', k)).find((d) => existsSync(join(d, 'eggentic-theme')))
+
+test('packs and hook go in, a skin goes on and off, and --back leaves nothing', { skip: !BUILT && 'eggentic-theme is not built' }, () => {
+  const home = mkdtempSync(join(tmpdir(), 'skins-'))
+  try {
+    const bin = join(home, 'bin')
+    const current = join(home, '.local/state/omarchy/current/theme.name')
+    const stand = (name, body) => writeFileSync(join(bin, name), `#!/bin/bash\n${body}\n`, { mode: 0o755 })
+    for (const d of [bin, join(home, '.config/omarchy/themes/mine'), join(home, '.local/state/omarchy/current')]) mkdirSync(d, { recursive: true })
+    writeFileSync(join(home, '.config/omarchy/themes/mine/colors.toml'), 'background = "#101010"\nforeground = "#f0f0f0"\n')
+    writeFileSync(current, 'mine\n')
+    for (const quiet of ['hyprctl', 'pacman', 'omarchy-theme-unpack']) stand(quiet, 'exit 0')
+    // As Omarchy does: the theme, then its hooks, with what the caller set around them.
+    stand('omarchy-theme-set', `echo "$1" >${current}\nfor h in "$HOME"/.config/omarchy/hooks/theme-set.d/*; do bash "$h" "$1"; done`)
+    const env = { HOME: home, PATH: `${bin}:${BUILT}:/usr/bin:/bin` }
+    const go = (cmd, ...args) => spawnSync(cmd, args, { encoding: 'utf8', env })
+    const ok = (cmd, ...args) => { const r = go(cmd, ...args); assert.equal(r.status, 0, `${args}: ${r.stderr}`); return r.stdout }
+    const script = join(ROOT, 'scripts/fit-skins.sh')
+    const hook = join(home, '.config/omarchy/hooks/theme-set.d/eggentic-skin')
+    const now = () => { try { return JSON.parse(readFileSync(join(home, '.local/state/eggentic/skin/now.json'), 'utf8')).skin } catch { return null } }
+
+    assert.match(ok('bash', script), /FIT_SKINS_OK/)
+    assert.match(ok('bash', script), /FIT_SKINS_OK/, 'twice is fine')
+    assert.ok(existsSync(hook))
+    ok('eggentic-theme', 'skin', 'cozy')
+    assert.equal(now(), 'cozy')
+    ok('eggentic-theme', 'skin', 'mode', 'showdown')
+    assert.equal(now(), 'showdown')
+    ok('eggentic-theme', 'skin', 'mode', 'off')
+    assert.equal(now(), 'cozy')
+    assert.notEqual(go('eggentic-theme', 'skin', 'mode', '../x').status, 0, 'the second copy hands its result on')
+    ok('omarchy-theme-set', 'mine')
+    assert.equal(now(), null, 'the hook tidies up')
+    assert.equal(readFileSync(current, 'utf8'), 'mine\n')
+    ok('eggentic-theme', 'skin', 'cozy')
+    assert.match(ok('bash', script, '--back'), /BACK_OK/)
+    assert.equal(readFileSync(current, 'utf8'), 'mine\n')
+    assert.ok(!existsSync(hook))
+    assert.deepEqual(readdirSync(join(home, '.local/share/eggentic/skins')), [])
+    assert.deepEqual(readdirSync(join(home, '.config/omarchy/themes')), ['mine'])
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
+})

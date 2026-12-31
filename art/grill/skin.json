@@ -1,0 +1,80 @@
+{
+  "format": "eggentic-skin/1",
+  "title": "Grill",
+  "desktop": {
+    "bar": "panel_edge",
+    "bar_text": "paper",
+    "panel": "panel",
+    "panel_text": "ink"
+  },
+  "terminal": {
+    "screen": "#1a1420",
+    "text": "#fbf1dc",
+    "accent": "#d9574a",
+    "muted": "#8a7a6c",
+    "red": "#e88a7c",
+    "green": "#7cc06c",
+    "blue": "#8fb0e0",
+    "magenta": "#b8a0d8",
+    "cyan": "#7fc4b8"
+  },
+  "frame": [
+    "ink",
+    "cloth",
+    "ink"
+  ],
+  "frame_quiet": [
+    "ink",
+    "fence_dark",
+    "ink"
+  ],
+  "strip": [
+    "cloth",
+    "panel_edge",
+    "panel_edge",
+    "panel_edge",
+    "panel_edge",
+    "panel_edge",
+    "panel_edge",
+    "panel_edge",
+    "ink"
+  ],
+  "strip_quiet": [
+    "fence_dark",
+    "ink",
+    "ink",
+    "ink",
+    "ink",
+    "ink",
+    "ink",
+    "ink",
+    "ink"
+  ],
+  "font": {
+    "file": "fonts/DepartureMono-Regular.otf",
+    "family": "Departure Mono",
+    "license": "fonts/OFL.txt",
+    "size": 11
+  },
+  "lines": {
+    "working": [
+      "Turning up the heat.",
+      "Poking the plan."
+    ],
+    "waiting": [
+      "Hot question for you.",
+      "Answer while it's hot."
+    ],
+    "done": [
+      "Well done.",
+      "No holes left."
+    ],
+    "stuck": [
+      "Burnt it.",
+      "Smoke everywhere."
+    ],
+    "asleep": [
+      "Coals are cold. Zzz."
+    ]
+  }
+}

@@ -5,6 +5,7 @@ import qs.Commons as Commons
 import "Model.js" as Model
 import "Notices.js" as Notices
 import "Look.js" as Look
+import "Skin.js" as Skin
 
 // Border-line's panel: a notification centre for the agents that runs from the
 // keyboard alone (Notices.js has the keys). It shows, moves through, reads and
@@ -156,17 +157,20 @@ Column {
 
   spacing: Style.space(12)
 
+  // The skin that is on, if any.
+  SkinSource { id: theSkin }
+
   // Header row: Border-line title + pilot scope badge.
   Row {
     width: parent.width
     spacing: Style.space(8)
 
-    PlainText {
+    HeadingText {
+      skin: theSkin.skin
+      family: theSkin.family
       text: root.strings.t("panel.title")
       color: Commons.Color.popups.text
-      font.family: Style.font.family
-      font.pixelSize: Style.font.subtitle
-      font.bold: true
+      font.pixelSize: skin !== null && family !== "" ? Skin.headingSize(skin, Style.font.subtitle) : Style.font.subtitle
     }
 
     // About the cards. The other two tabs do change things, after a yes.
@@ -300,6 +304,15 @@ Column {
     width: parent.width
     spacing: Style.space(8)
 
+    // Nobody is there, so somebody sleeps.
+    Image {
+      visible: theSkin.skin !== null && root.items.length === 0 && root.emptyKey === "empty.queue"
+      width: 72
+      height: visible ? 72 : 0
+      smooth: false
+      source: visible ? Skin.pictureOf(theSkin.skin, "", "asleep") : ""
+    }
+
     PlainText {
       visible: root.items.length === 0 && root.emptyKey !== ""
       width: parent.width
@@ -318,9 +331,11 @@ Column {
         objectProp: "key"
       }
 
-      NoticeCard {
+      CardSlot {
         required property var modelData
         required property int index
+        skin: theSkin.skin
+        family: theSkin.family
         width: parent.width
         item: modelData
         strings: root.strings

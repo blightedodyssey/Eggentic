@@ -19,6 +19,7 @@ echo "[3/9] Plugin model tests"
 node --test tests/plugin-model.test.mjs tests/arrange-model.test.mjs tests/look.test.mjs tests/sharp-look.test.mjs tests/look-script.test.mjs
 node --test tests/egg.test.mjs
 node --test tests/mode-wheel.test.mjs
+node --test tests/skin.test.mjs tests/fit-skins.test.mjs
 
 echo "[4/9] Omarchy plugin validation"
 if command -v omarchy >/dev/null 2>&1; then

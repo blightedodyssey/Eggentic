@@ -1,0 +1,82 @@
+{
+  "format": "eggentic-skin/1",
+  "title": "Cozy room",
+  "desktop": {
+    "bar": "panel_edge",
+    "bar_text": "paper",
+    "panel": "panel",
+    "panel_text": "ink"
+  },
+  "terminal": {
+    "screen": "#2b1e1a",
+    "text": "#f8ead6",
+    "accent": "#d4697c",
+    "muted": "#8e6b58",
+    "red": "#e5705f",
+    "green": "sage",
+    "blue": "sky_blue",
+    "magenta": "lavender",
+    "cyan": "mint"
+  },
+  "frame": [
+    "panel_edge",
+    "panel_edge",
+    "wood"
+  ],
+  "frame_quiet": [
+    "wood_dark",
+    "wood_dark",
+    "panel_edge"
+  ],
+  "strip": [
+    "panel_edge",
+    "panel_edge",
+    "panel_edge",
+    "panel_edge",
+    "panel_edge",
+    "panel_edge",
+    "panel_edge",
+    "panel_edge",
+    "wood"
+  ],
+  "strip_quiet": [
+    "wood_dark",
+    "wood_dark",
+    "wood_dark",
+    "wood_dark",
+    "wood_dark",
+    "wood_dark",
+    "wood_dark",
+    "wood_dark",
+    "panel_edge"
+  ],
+  "font": {
+    "file": "fonts/DepartureMono-Regular.otf",
+    "family": "Departure Mono",
+    "license": "fonts/OFL.txt",
+    "size": 11
+  },
+  "lines": {
+    "working": [
+      "Typing, typing.",
+      "One more line.",
+      "Tea first, then code."
+    ],
+    "waiting": [
+      "Psst. You.",
+      "I need a yes or a no.",
+      "Your turn!"
+    ],
+    "done": [
+      "All tidy.",
+      "Done. Look!"
+    ],
+    "stuck": [
+      "Hmm. That's odd.",
+      "I'm going in circles."
+    ],
+    "asleep": [
+      "Zzz."
+    ]
+  }
+}

@@ -32,32 +32,37 @@ get() { [[ -f "$MODE_FILE" ]] && sed -n '1p' "$MODE_FILE" || true; }
 
 desktop() { [[ "$(sed -n '1p' "$DESKTOP_FILE" 2>/dev/null)" == off ]] && echo off || echo on; }
 
-# The hook for the desktop part of a mode: what a mode does to the whole
-# desktop goes here, once the skins are planned. It gets the new mode and the
-# one before, either of them "" for none, and is skipped while the desktop
-# part is switched off.
-apply_desktop() {
-  [[ "$(desktop)" == on ]] || return 0
-  : "$1" "$2"
+# The desktop part of a mode: eggentic-theme gives the whole desktop the look
+# of the mode, or takes it off again. A mode works without that, so a missing
+# or failing eggentic-theme is a note and never an error.
+dress() {
+  command -v eggentic-theme >/dev/null || return 0
+  eggentic-theme skin mode "${1:-off}" >/dev/null || echo "note: the desktop did not change its look" >&2
 }
 
 case "${1:-}" in
   get) get ;;
   on)
     [[ "${2:-}" =~ ^[a-z][a-z-]{0,31}$ ]] || fail "a mode is named with small letters and dashes. Nothing was changed."
-    before="$(get)"
     put "$MODE_FILE" "$2"
-    apply_desktop "$2" "$before"
+    [[ "$(desktop)" == off ]] || dress "$2"
     ;;
   off)
     before="$(get)"
     rm -f "$MODE_FILE"
-    [[ -z "$before" ]] || apply_desktop "" "$before"
+    [[ -z "$before" || "$(desktop)" == off ]] || dress off
     ;;
   desktop)
     case "${2:-}" in
       "") desktop ;;
-      on | off) put "$DESKTOP_FILE" "$2" ;;
+      on | off)
+        put "$DESKTOP_FILE" "$2"
+        # A mode that is on now follows the switch at once.
+        mode="$(get)"
+        if [[ -n "$mode" ]]; then
+          if [[ "$2" == on ]]; then dress "$mode"; else dress off; fi
+        fi
+        ;;
       *) fail "desktop is on or off. Nothing was changed." ;;
     esac
     ;;

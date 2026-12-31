@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync, mkdtempSync, existsSync, rmSync } from 'node:fs'
+import { readFileSync, mkdtempSync, writeFileSync, existsSync, rmSync } from 'node:fs'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -162,6 +162,38 @@ test('the desktop part of a mode has a switch, on until it is turned off', () =>
     assert.equal(run(state, 'on', 'teach').status, 0, 'a mode still goes on with the desktop part off')
     assert.equal(run(state, 'desktop', 'on').status, 0)
     assert.equal(run(state, 'desktop').stdout, 'on\n')
+  } finally {
+    rmSync(state, { recursive: true, force: true })
+  }
+})
+
+test('a mode dresses the desktop through eggentic-theme, and works without it', () => {
+  const state = mkdtempSync(join(tmpdir(), 'wheel-'))
+  try {
+    const log = join(state, 'log')
+    writeFileSync(join(state, 'eggentic-theme'), `#!/bin/sh\necho "$@" >>${log}\n[ "$3" != broke ]\n`, { mode: 0o755 })
+    const go = (...args) => spawnSync('bash', [SCRIPT, ...args], {
+      encoding: 'utf8', env: { ...process.env, XDG_STATE_HOME: state, PATH: `${state}:${process.env.PATH}` },
+    })
+    const said = () => { const t = existsSync(log) ? readFileSync(log, 'utf8') : ''; rmSync(log, { force: true }); return t }
+    go('off')
+    assert.equal(said(), '', 'no mode was on, so the desktop stays')
+    go('on', 'grill')
+    go('on', 'heist')
+    assert.equal(said(), 'skin mode grill\nskin mode heist\n', 'never through off in between')
+    go('desktop', 'off')
+    assert.equal(said(), 'skin mode off\n')
+    go('on', 'grill')
+    go('off')
+    assert.equal(said(), '', 'the desktop part is switched off')
+    go('on', 'teach')
+    go('desktop', 'on')
+    go('off')
+    assert.equal(said(), 'skin mode teach\nskin mode off\n')
+    const r = go('on', 'broke')
+    assert.equal(r.status, 0, 'a look that fails never fails the mode')
+    assert.match(r.stderr, /did not change its look/)
+    assert.equal(go('get').stdout, 'broke\n')
   } finally {
     rmSync(state, { recursive: true, force: true })
   }

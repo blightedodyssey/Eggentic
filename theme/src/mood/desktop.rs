@@ -32,7 +32,7 @@ pub struct SystemRunner;
 
 impl Runner for SystemRunner {
     fn run(&mut self, program: &str, args: &[&str]) -> Result<String, String> {
-        let out = std::process::Command::new(program).args(args).output().map_err(|e| format!("{program}: {e}"))?;
+        let out = std::process::Command::new(program).args(args).env(crate::skin::desktop::BUSY, "1").output().map_err(|e| format!("{program}: {e}"))?;
         let text = String::from_utf8_lossy(&out.stdout).into_owned();
         if !out.status.success() {
             return Err(format!("{program} {}: {} {}", args.join(" "), out.status, String::from_utf8_lossy(&out.stderr).trim()));
@@ -203,14 +203,22 @@ fn link(from: &Path, to: &Path) -> Result<(), String> {
 }
 
 /// Reloads Hyprland and returns its complaints about the settings, if any.
-fn reload(r: &mut dyn Runner) -> Result<String, String> {
-    let out = r.run("hyprctl", &["--batch", "reload ; configerrors"])?;
-    Ok(out.lines().map(str::trim).filter(|l| !l.is_empty() && *l != "ok").collect::<Vec<_>>().join("; "))
+pub fn reload(r: &mut dyn Runner) -> Result<String, String> {
+    Ok(complaints(&r.run("hyprctl", &["--batch", "reload ; configerrors"])?))
+}
+
+/// Hyprland's complaints about the settings that are on now.
+pub fn settings_errors(r: &mut dyn Runner) -> Result<String, String> {
+    Ok(complaints(&r.run("hyprctl", &["configerrors"])?))
+}
+
+fn complaints(said: &str) -> String {
+    said.lines().map(str::trim).filter(|l| !l.is_empty() && *l != "ok").collect::<Vec<_>>().join("; ")
 }
 
 /// Writes the look file and reloads. If Hyprland doesn't take it, the file that was there before
 /// comes back (or none), and the reason is the error.
-fn put_look(places: &Places, r: &mut dyn Runner, text: Option<&str>) -> Result<(), String> {
+pub fn put_look(places: &Places, r: &mut dyn Runner, text: Option<&str>) -> Result<(), String> {
     let file = places.toggles.join(LOOK_FILE);
     let before = std::fs::read_to_string(&file).ok();
     let set = |t: Option<&str>| -> Result<(), String> {
@@ -241,6 +249,15 @@ pub fn apply(places: &Places, r: &mut dyn Runner, m: &Mood, base_dir: &Path, pal
     let mut done = Vec::new();
     let dir = write_theme(places, base_dir, palette)?;
     done.push(format!("theme folder {}", dir.display()));
+    done.extend(settings(places, r, m)?);
+    r.run("omarchy-theme-set", &[MOOD_THEME])?;
+    done.push(format!("theme set to {MOOD_THEME}"));
+    Ok(done)
+}
+
+/// The part of a mood that isn't its colours: spacing, movement and the workspace's layout.
+pub fn settings(places: &Places, r: &mut dyn Runner, m: &Mood) -> Result<Vec<String>, String> {
+    let mut done = Vec::new();
     put_look(places, r, Some(&look_lua(m)))?;
     done.push(format!("gaps {} / {}, border {}, {}", m.spacing.gaps_in, m.spacing.gaps_out, m.spacing.border_size, if m.movement == "still" { "no animations" } else { "Omarchy's animations" }));
     if m.tiles != "keep" {
@@ -251,8 +268,6 @@ pub fn apply(places: &Places, r: &mut dyn Runner, m: &Mood, base_dir: &Path, pal
         let _ = r.run("omarchy-shell", &["-q", "omarchy.workspaces", "refresh"]);
         done.push(format!("workspace {id} is {}", m.tiles));
     }
-    r.run("omarchy-theme-set", &[MOOD_THEME])?;
-    done.push(format!("theme set to {MOOD_THEME}"));
     Ok(done)
 }
 

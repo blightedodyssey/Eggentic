@@ -1,0 +1,80 @@
+{
+  "format": "eggentic-skin/1",
+  "title": "Detective",
+  "desktop": {
+    "bar": "ink",
+    "bar_text": "paper",
+    "panel": "panel",
+    "panel_text": "paper"
+  },
+  "terminal": {
+    "screen": "#0e0e0f",
+    "text": "#ecebe4",
+    "accent": "pale",
+    "muted": "#77777c",
+    "red": "#b8a09c",
+    "green": "#a8b0a4",
+    "blue": "#9ca6b4",
+    "magenta": "#aca2b0",
+    "cyan": "#a4b0b0"
+  },
+  "frame": [
+    "ink",
+    "panel_edge",
+    "ink"
+  ],
+  "frame_quiet": [
+    "ink",
+    "mid2",
+    "ink"
+  ],
+  "strip": [
+    "dark",
+    "dark",
+    "dark",
+    "dark",
+    "dark",
+    "dark",
+    "dark",
+    "dark",
+    "mid2"
+  ],
+  "strip_quiet": [
+    "ink",
+    "ink",
+    "ink",
+    "ink",
+    "ink",
+    "ink",
+    "ink",
+    "ink",
+    "dark"
+  ],
+  "font": {
+    "file": "fonts/DepartureMono-Regular.otf",
+    "family": "Departure Mono",
+    "license": "fonts/OFL.txt",
+    "size": 11
+  },
+  "lines": {
+    "working": [
+      "Following a lead.",
+      "Proof first, fix later."
+    ],
+    "waiting": [
+      "I have a question for you.",
+      "Look at this clue."
+    ],
+    "done": [
+      "Case closed.",
+      "Proven."
+    ],
+    "stuck": [
+      "The trail went cold.",
+      "Nobody talks."
+    ],
+    "asleep": [
+      "Long night. Zzz."
+    ]
+  }
+}

@@ -20,6 +20,10 @@ pub struct Env {
     pub packaged_themes: Option<PathBuf>,
     /// `EGGENTIC_MOOD_AGENT`: the agent that fills in a mood's values (default `claude -p`).
     pub mood_agent: Option<String>,
+    /// `XDG_DATA_HOME`, for the installed skins (default `~/.local/share`), and `EGGENTIC_SKINS`,
+    /// their folder itself.
+    pub data_home: Option<PathBuf>,
+    pub skins: Option<PathBuf>,
 }
 
 impl Env {
@@ -39,6 +43,8 @@ impl Env {
                 Some("XDG_CONFIG_HOME") => env.config_home = Some(PathBuf::from(value.into())),
                 Some("XDG_STATE_HOME") => env.state_home = Some(PathBuf::from(value.into())),
                 Some("OMARCHY_PACKAGED_THEMES_PATH") => env.packaged_themes = Some(PathBuf::from(value.into())),
+                Some("XDG_DATA_HOME") => env.data_home = Some(PathBuf::from(value.into())),
+                Some("EGGENTIC_SKINS") => env.skins = Some(PathBuf::from(value.into())),
                 Some("EGGENTIC_MOOD_AGENT") => env.mood_agent = value.into().into_string().ok(),
                 _ => {}
             }

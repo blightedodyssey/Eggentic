@@ -1,6 +1,7 @@
 //! `eggentic-theme wallpaper <file>`: writes a dark Omarchy theme folder from a wallpaper and
 //! lists what it wrote, with the lowest contrasts. Apply it with `omarchy-theme-set <name>`.
-//! `eggentic-theme mood ...` reshapes the current theme for a mood (see `MOODS.md`).
+//! `eggentic-theme mood ...` reshapes the current theme for a mood (see `MOODS.md`), and
+//! `eggentic-theme skin ...` gives the whole desktop a drawn look (see `SKINS.md`).
 
 use std::io::Write;
 use std::path::PathBuf;
@@ -10,12 +11,22 @@ use eggentic_theme::env::Env;
 use eggentic_theme::modes::Mode;
 use eggentic_theme::mood;
 use eggentic_theme::omarchy;
+use eggentic_theme::skin;
 
-const USAGE: &str = "usage: eggentic-theme wallpaper <file> [--out DIR] [--name N] [--mode M] [--vibrance N] [--contrast N] [--preset NAME] [--force]\n  writes a dark Omarchy theme folder (default ~/.config/omarchy/themes/<name>); apply it with omarchy-theme-set <name>\n       eggentic-theme mood \"WORDS\" | last | use NAME | save NAME | list | off   (eggentic-theme mood --help)";
+const USAGE: &str = "usage: eggentic-theme wallpaper <file> [--out DIR] [--name N] [--mode M] [--vibrance N] [--contrast N] [--preset NAME] [--force]\n  writes a dark Omarchy theme folder (default ~/.config/omarchy/themes/<name>); apply it with omarchy-theme-set <name>\n       eggentic-theme mood \"WORDS\" | last | use NAME | save NAME | list | off   (eggentic-theme mood --help)\n       eggentic-theme skin NAME | mode NAME | list | off   (eggentic-theme skin --help)";
 
 fn main() -> ExitCode {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.first().map(String::as_str) == Some("skin") {
+        if args.get(1).map(String::as_str) == Some("left") && std::env::var_os(skin::desktop::BUSY).is_some() {
+            return ExitCode::SUCCESS; // the hook, called by a change of our own
+        }
+        if let Some(code) = skin::cli::in_background(&args[1..]) {
+            return code;
+        }
+    }
     let env = Env::from_vars(std::env::vars_os());
-    let result = run(std::env::args().skip(1).collect(), &env);
+    let result = run(args, &env);
     report(result, &mut std::io::stdout().lock(), &mut std::io::stderr().lock())
 }
 
@@ -40,6 +51,7 @@ fn run(args: Vec<String>, env: &Env) -> Result<String, String> {
             let mut world = mood::cli::World { env, runner: &mut mood::desktop::SystemRunner, ask: &mut ask, stdin: &mut std::io::stdin() };
             mood::cli::run(rest, &mut world)
         }
+        Some((cmd, rest)) if cmd == "skin" => skin::cli::run(rest, env, &mut mood::desktop::SystemRunner),
         Some((cmd, _)) if cmd == "--help" || cmd == "-h" => Ok(USAGE.into()),
         Some((cmd, _)) => Err(format!("unknown command {cmd}\n{USAGE}")),
         None => Err(USAGE.into()),

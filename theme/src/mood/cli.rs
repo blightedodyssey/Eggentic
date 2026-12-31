@@ -4,6 +4,8 @@
 use std::io::Read;
 
 use crate::env::Env;
+use crate::skin::cli as skin;
+use crate::skin::desktop::SKIN_THEME;
 
 use super::colors::{checks, over_cap, reshape};
 use super::desktop::{self, Places, Runner, MOOD_THEME};
@@ -43,16 +45,21 @@ pub fn run(rest: &[String], w: &mut World) -> Result<String, String> {
         Some("forget") => Ok(format!("forgot the mood {}", store.forget(&one("forget")?)?)),
         Some("last") => {
             let r = store.last()?;
-            put_on(&places, &store, w.runner, r.clone(), false)
+            put_on(&places, &store, w, r.clone(), false)
         }
         Some("use") => {
             let mut r = store.named(&one("use")?)?;
-            r.base = base_name(&places, &store, None)?;
-            put_on(&places, &store, w.runner, r, false)
+            r.base = base_name(&places, &store, w, None)?;
+            put_on(&places, &store, w, r, false)
         }
         Some("off") => {
             let mut done = Vec::new();
-            if places.current_theme().ok().as_deref() == Some(MOOD_THEME) {
+            if skin::is_on(w.env, w.runner) {
+                if places.toggles.join(desktop::LOOK_FILE).exists() {
+                    desktop::put_look(&places, w.runner, None)?;
+                    done = skin::set_mood(w.env, w.runner, None)?;
+                }
+            } else if places.current_theme().ok().as_deref() == Some(MOOD_THEME) {
                 done = desktop::off(&places, w.runner, &store.last()?.base)?;
             } else if places.toggles.join(desktop::LOOK_FILE).exists() {
                 done = desktop::off(&places, w.runner, &places.current_theme()?)?;
@@ -77,8 +84,8 @@ pub fn run(rest: &[String], w: &mut World) -> Result<String, String> {
                 None if !text.is_empty() => from_answer(&(w.ask)(&agent::prompt(&text))?)?,
                 None => return Err(USAGE.into()),
             };
-            let r = Record { text, mood, base: base_name(&places, &store, base.as_deref())?, name: None };
-            put_on(&places, &store, w.runner, r, dry)
+            let r = Record { text, mood, base: base_name(&places, &store, w, base.as_deref())?, name: None };
+            put_on(&places, &store, w, r, dry)
         }
     }
 }
@@ -93,21 +100,24 @@ fn read_values(f: &str, stdin: &mut dyn Read) -> Result<String, String> {
 }
 
 /// The theme the colours come from: the one given, else the one that is on, else (when the mood's
-/// own theme is on) the one the last mood was made from.
-fn base_name(places: &Places, store: &Store, given: Option<&str>) -> Result<String, String> {
+/// own theme or a skin is on) the one the last mood was made from.
+fn base_name(places: &Places, store: &Store, w: &mut World, given: Option<&str>) -> Result<String, String> {
     if let Some(g) = given {
         return Ok(g.to_string());
     }
-    let current = places.current_theme()?;
+    let mut current = places.current_theme()?;
+    if current == SKIN_THEME {
+        current = skin::theme_below(w.env, w.runner)?;
+    }
     if current == MOOD_THEME {
         return Ok(store.last()?.base);
     }
     Ok(current)
 }
 
-fn put_on(places: &Places, store: &Store, runner: &mut dyn Runner, r: Record, dry: bool) -> Result<String, String> {
+fn put_on(places: &Places, store: &Store, w: &mut World, r: Record, dry: bool) -> Result<String, String> {
     let base_dir = places.theme_dir(&r.base)?;
-    let (base, from) = places.base_palette(runner, &r.base, &base_dir)?;
+    let (base, from) = places.base_palette(w.runner, &r.base, &base_dir)?;
     let palette = reshape(&base, &r.mood.colors)?;
     let list = checks(&palette);
     let failed: Vec<_> = list.iter().filter(|c| !c.pass()).collect();
@@ -131,7 +141,13 @@ fn put_on(places: &Places, store: &Store, runner: &mut dyn Runner, r: Record, dr
         lines.push("dry run: nothing was changed".into());
         return Ok(lines.join("\n"));
     }
-    lines.extend(desktop::apply(places, runner, &r.mood, &base_dir, &palette)?);
+    if skin::is_on(w.env, w.runner) {
+        // The skin stays, and its colours follow the mood.
+        lines.extend(skin::set_mood(w.env, w.runner, Some(r.mood.colors.clone()))?);
+        lines.extend(desktop::settings(places, w.runner, &r.mood)?);
+    } else {
+        lines.extend(desktop::apply(places, w.runner, &r.mood, &base_dir, &palette)?);
+    }
     store.set_last(&r)?;
     lines.push("back to this mood any time: eggentic-theme mood last (Super+Ctrl+M); keep it: eggentic-theme mood save NAME".into());
     Ok(lines.join("\n"))

@@ -22,6 +22,11 @@ test('no corner in the panel is round', () => {
 
 test('all text is in the one coding font', () => {
   for (const [file, text] of views) {
+    // The one exception: a heading takes the pixel font of a skin that is on.
+    if (file === 'HeadingText.qml') {
+      assert.match(text, /font\.family: family !== "" \? family : Style\.font\.family/)
+      continue
+    }
     for (const [line] of text.matchAll(/^.*\bfont\.family\s*:.*$/gm)) {
       assert.equal(line.trim(), 'font.family: Style.font.family', `${file}: ${line.trim()}`)
     }
