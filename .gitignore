@@ -2,3 +2,4 @@ build/
 *.bak
 *.bak.*
 .opencode/SCRATCHPAD.md
+theme/target/
