@@ -44,9 +44,9 @@ func checkDrawing(t *testing.T, name string, rows []string) {
 	}
 }
 
-func TestTwelveCreatures(t *testing.T) {
-	if len(Creatures) != 12 {
-		t.Fatalf("%d creatures, want the first 12", len(Creatures))
+func TestThirteenCreatures(t *testing.T) {
+	if len(Creatures) != 13 {
+		t.Fatalf("%d creatures, want the first 13", len(Creatures))
 	}
 	seen := map[string]bool{}
 	for _, c := range Creatures {
@@ -86,8 +86,9 @@ func TestTheBarHasTheSameDrawings(t *testing.T) {
 	}
 	cr = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(cr), "var CREATURES ="))
 	var js []struct {
-		Name string   `json:"name"`
-		Rows []string `json:"rows"`
+		Name  string   `json:"name"`
+		Label string   `json:"label"`
+		Rows  []string `json:"rows"`
 	}
 	if err := json.Unmarshal([]byte(cr), &js); err != nil {
 		t.Fatalf("CREATURES: %v", err)
@@ -102,6 +103,9 @@ func TestTheBarHasTheSameDrawings(t *testing.T) {
 	for i, c := range Creatures {
 		if js[i].Name != c.Name || strings.Join(js[i].Rows, "/") != strings.Join(c.Rows, "/") {
 			t.Errorf("%s is drawn differently in Creatures.js", c.Name)
+		}
+		if want := c.Label(); (js[i].Label != "" && js[i].Label != want) || (js[i].Label == "" && want != c.Name) {
+			t.Errorf("%s: Creatures.js shows it as %q, creatures.go as %q", c.Name, js[i].Label, want)
 		}
 	}
 	for i, f := range Frames {
@@ -119,7 +123,7 @@ func TestOnceHatchesOnceALogin(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := Find(first.Name); !ok || first.At != now.UnixMilli() || !first.New || first.Kinds != 1 || first.Of != 12 {
+	if _, ok := Find(first.Name); !ok || first.At != now.UnixMilli() || !first.New || first.Kinds != 1 || first.Of != 13 {
 		t.Fatalf("first hatch: %+v", first)
 	}
 	now = now.Add(time.Hour)
@@ -209,7 +213,7 @@ func TestTheCollectionCountsEveryKind(t *testing.T) {
 			t.Errorf("the collection is out of order at %s", k.Name)
 		}
 	}
-	if c.Hatches != 200 || total != 200 || news != len(c.Kept) || c.Kinds() != 12 {
+	if c.Hatches != 200 || total != 200 || news != len(c.Kept) || c.Kinds() != 13 {
 		t.Fatalf("hatches %d, counted %d, new kinds %d, kept %d, kinds %d", c.Hatches, total, news, len(c.Kept), c.Kinds())
 	}
 }
@@ -217,12 +221,12 @@ func TestTheCollectionCountsEveryKind(t *testing.T) {
 func TestEachKindIsAsLikely(t *testing.T) {
 	r := seeded(5)
 	n := map[string]int{}
-	for i := 0; i < 12000; i++ {
+	for i := 0; i < 13000; i++ {
 		n[Pick(r).Name]++
 	}
 	for _, c := range Creatures {
 		if n[c.Name] < 850 || n[c.Name] > 1150 {
-			t.Errorf("%s came out %d times in 12000", c.Name, n[c.Name])
+			t.Errorf("%s came out %d times in 13000", c.Name, n[c.Name])
 		}
 	}
 }
@@ -285,7 +289,61 @@ func TestTheSheetIsAPicture(t *testing.T) {
 	if got := img.Bounds().Dx(); got != 6*(10+4)*3 {
 		t.Fatalf("width %d", got)
 	}
-	if got := img.Bounds().Dy(); got != 2*(9+4)*3 {
+	if got := img.Bounds().Dy(); got != 3*(9+4)*3 { // 13 creatures, 6 to a row
+
 		t.Fatalf("height %d", got)
+	}
+}
+
+// The twelve keep their places and Patch, the dog, comes last, so the egg can
+// hatch it and old collections keep their order.
+func TestTheDogComesLastAndTheTwelveKeepTheirOrder(t *testing.T) {
+	want := []string{"Bytebat", "Kernel Kit", "Debuggle", "Squidlet", "Gloop", "Hoot Loop", "Daemon",
+		"Frogram", "Bitbot", "Forkfox", "Rubber Duck", "Dragling", "Patch"}
+	for i, c := range Creatures {
+		if i >= len(want) || c.Name != want[i] {
+			t.Fatalf("creature %d is %q, want %q", i, c.Name, want[min(i, len(want)-1)])
+		}
+	}
+	if _, ok := Find("Patch"); !ok {
+		t.Fatal("the dog cannot be found by its id")
+	}
+	r := seeded(6)
+	for i := 0; i < 2000; i++ {
+		if Pick(r).Name == "Patch" {
+			return
+		}
+	}
+	t.Fatal("the egg never hatched the dog in 2000 tries")
+}
+
+// Squidlet is shown as Inky, but its id stays, so collections that hold it
+// still count it.
+func TestSquidletIsShownAsInkyAndKeepsItsId(t *testing.T) {
+	c, ok := Find("Squidlet")
+	if !ok {
+		t.Fatal("Squidlet's id is gone")
+	}
+	if c.Label() != "Inky" || Label("Squidlet") != "Inky" {
+		t.Fatalf("Squidlet is shown as %q", c.Label())
+	}
+	if _, ok := Find("Inky"); ok {
+		t.Fatal("Inky became an id; only the shown name changes")
+	}
+	for _, k := range Creatures {
+		if k.Name != "Squidlet" && k.Label() != k.Name {
+			t.Errorf("%s is shown as %q", k.Name, k.Label())
+		}
+	}
+	p := places(t)
+	at := time.Date(2026, 12, 31, 0, 0, 0, 0, time.UTC)
+	old := Collection{Version: 1}
+	old.Add("Squidlet", at)
+	if err := writeFile(p.Collection, old, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	back, err := LoadCollection(p.Collection)
+	if err != nil || back.Kinds() != 1 {
+		t.Fatalf("a collection with Squidlet: %+v, %v", back, err)
 	}
 }

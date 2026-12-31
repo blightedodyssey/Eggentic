@@ -13,7 +13,7 @@ from PIL import Image
 SKIN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STATES = ["working", "waiting", "done", "stuck", "asleep"]
 NAMES = ["bytebat", "kernel-kit", "debuggle", "squidlet", "gloop", "hoot-loop", "daemon", "frogram",
-         "bitbot", "forkfox", "rubber-duck", "dragling"]
+         "bitbot", "forkfox", "rubber-duck", "dragling", "patch"]
 SHARED = ["clear", "ink", "paper", "panel", "panel_edge", "muted", "needs", "needs_ink", "done", "stuck", "asleep"]
 
 
