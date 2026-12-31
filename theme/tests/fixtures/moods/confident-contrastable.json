@@ -1,0 +1,7 @@
+{
+  "colors": { "saturation": 0.35, "contrast": 0.7, "background_lightness": 0.13, "text_lightness_max": 0.84 },
+  "spacing": { "gaps_in": 4, "gaps_out": 8, "border_size": 3 },
+  "movement": "calm",
+  "tiles": "keep",
+  "creatures": "bold"
+}

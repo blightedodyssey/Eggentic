@@ -11,6 +11,12 @@ pub struct Env {
     pub home: Option<PathBuf>,
     /// `OMARCHY_PATH`: Omarchy's install folder.
     pub omarchy_path: Option<PathBuf>,
+    /// `XDG_CONFIG_HOME` and `XDG_STATE_HOME`, for the mood command (default `~/.config` and
+    /// `~/.local/state`).
+    pub config_home: Option<PathBuf>,
+    pub state_home: Option<PathBuf>,
+    /// `EGGENTIC_MOOD_AGENT`: the agent that fills in a mood's values (default `claude -p`).
+    pub mood_agent: Option<String>,
 }
 
 impl Env {
@@ -27,6 +33,9 @@ impl Env {
             match name.as_ref().to_str() {
                 Some("HOME") => env.home = Some(PathBuf::from(value.into())),
                 Some("OMARCHY_PATH") => env.omarchy_path = Some(PathBuf::from(value.into())),
+                Some("XDG_CONFIG_HOME") => env.config_home = Some(PathBuf::from(value.into())),
+                Some("XDG_STATE_HOME") => env.state_home = Some(PathBuf::from(value.into())),
+                Some("EGGENTIC_MOOD_AGENT") => env.mood_agent = value.into().into_string().ok(),
                 _ => {}
             }
         }
@@ -39,8 +48,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn reads_home_and_omarchy_path_only() {
+    fn reads_its_own_names_only() {
         let env = Env::from_vars([("HOME", "/h"), ("OMARCHY_PATH", "/o"), ("PATH", "/bin"), ("HOME", "/h2")]);
-        assert_eq!(env, Env { home: Some("/h2".into()), omarchy_path: Some("/o".into()) });
+        assert_eq!(env, Env { home: Some("/h2".into()), omarchy_path: Some("/o".into()), ..Env::default() });
+        let env = Env::from_vars([("XDG_CONFIG_HOME", "/c"), ("XDG_STATE_HOME", "/s"), ("EGGENTIC_MOOD_AGENT", "codex exec"), ("SHELL", "/bin/sh")]);
+        assert_eq!(env, Env { config_home: Some("/c".into()), state_home: Some("/s".into()), mood_agent: Some("codex exec".into()), ..Env::default() });
     }
 }

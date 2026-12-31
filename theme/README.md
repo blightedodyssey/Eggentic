@@ -5,7 +5,10 @@ Turns a wallpaper into a dark Omarchy theme folder.
 ```
 eggentic-theme wallpaper <file> [--out DIR] [--name N] [--mode M] [--vibrance N] [--contrast N] [--preset NAME] [--force]
 omarchy-theme-set <name>
+eggentic-theme mood "WORDS" | last | use NAME | save NAME | list | off
 ```
+
+`mood` reshapes the theme that is on for a mood you describe; an agent only fills in a few checked values. See [MOODS.md](MOODS.md).
 
 The folder goes to `~/.config/omarchy/themes/<name>` unless `--out` says otherwise, and holds:
 
