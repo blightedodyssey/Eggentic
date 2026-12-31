@@ -55,7 +55,7 @@ pub fn run(rest: &[String], w: &mut World) -> Result<String, String> {
         Some("off") => {
             let mut done = Vec::new();
             if skin::is_on(w.env, w.runner) {
-                if places.toggles.join(desktop::LOOK_FILE).exists() {
+                if places.toggles.join(desktop::LOOK_FILE).exists() || skin::has_mood(w.env, w.runner) {
                     desktop::put_look(&places, w.runner, None)?;
                     done = skin::set_mood(w.env, w.runner, None)?;
                 }
@@ -143,8 +143,18 @@ fn put_on(places: &Places, store: &Store, w: &mut World, r: Record, dry: bool) -
     }
     if skin::is_on(w.env, w.runner) {
         // The skin stays, and its colours follow the mood.
-        lines.extend(skin::set_mood(w.env, w.runner, Some(r.mood.colors.clone()))?);
-        lines.extend(desktop::settings(places, w.runner, &r.mood)?);
+        // Its drawn frame takes the border's place.
+        let mut mood = r.mood.clone();
+        mood.spacing.border_size = 0;
+        let look = std::fs::read_to_string(places.toggles.join(desktop::LOOK_FILE)).ok();
+        lines.extend(desktop::settings(places, w.runner, &mood)?);
+        match skin::set_mood(w.env, w.runner, Some(mood.colors)) {
+            Ok(done) => lines.extend(done),
+            Err(e) => {
+                desktop::put_look(places, w.runner, look.as_deref())?;
+                return Err(e);
+            }
+        }
     } else {
         lines.extend(desktop::apply(places, w.runner, &r.mood, &base_dir, &palette)?);
     }

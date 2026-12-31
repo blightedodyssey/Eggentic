@@ -43,6 +43,7 @@ missing creature, in one sentence, and the desktop stays as it is.
 
 - `needs` is only for "needs you". Nothing recolours it. It is also Omarchy's
   warning colour (`yellow`), as the panel's cards already use that.
+- Moods over a skin leave the border to the drawn frame.
 - Every text reads at 4.5:1 on what lies behind it, or the skin is refused.
 - No title-bar buttons, no round corners. All pictures are still.
 - The bar's widgets are never named: a theme that lists them replaces the bar.

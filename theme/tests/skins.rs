@@ -36,19 +36,20 @@ fn copy(from: &Path, to: &Path) {
     }
 }
 
-/// Every file under `root` with what is in it, but for the lock, which stays.
-fn files(root: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
+/// Every file under `root` with a sum of what is in it, but for the lock, which stays.
+fn files(root: &Path) -> BTreeMap<PathBuf, u64> {
+    let sum = |b: Vec<u8>| b.iter().fold(b.len() as u64, |h, b| h.wrapping_mul(1_099_511_628_211) ^ u64::from(*b));
     let mut out = BTreeMap::new();
     let mut todo = vec![root.to_path_buf()];
     while let Some(d) = todo.pop() {
         for e in std::fs::read_dir(d).unwrap().flatten() {
             let p = e.path();
             if p.is_symlink() {
-                out.insert(p.clone(), std::fs::read_link(&p).unwrap().into_os_string().into_encoded_bytes());
+                out.insert(p.clone(), sum(std::fs::read_link(&p).unwrap().into_os_string().into_encoded_bytes()));
             } else if p.is_dir() {
                 todo.push(p);
             } else if !p.ends_with("eggentic/skin/lock") {
-                out.insert(p.clone(), std::fs::read(&p).unwrap());
+                out.insert(p.clone(), sum(std::fs::read(&p).unwrap()));
             }
         }
     }
@@ -89,7 +90,7 @@ impl Runner for Desk<'_> {
             }
             ("omarchy-theme-set", [name]) => {
                 let dir = [h.themes(), h.builtin()].into_iter().map(|d| d.join(name)).find(|d| d.is_dir()).ok_or(format!("no theme {name}"))?;
-                assert!(dir.join("theme.toml").is_file() || dir.join("colors.toml").is_file(), "{name} is a whole theme");
+                assert!(["theme.toml", "colors.toml", "alacritty.toml"].iter().any(|f| dir.join(f).is_file()), "{name} is a whole theme");
                 std::fs::write(h.current_file(), format!("{name}\n")).unwrap();
                 Ok(String::new())
             }
@@ -391,6 +392,51 @@ fn a_theme_the_person_picks_stays() {
     h.ok(&["cozy"]);
     h.ok(&["left", SKIN_THEME]);
     assert_eq!(h.shown().as_deref(), Some("cozy"), "the hook is called for the skin itself too");
+}
+
+#[test]
+fn a_hook_that_comes_late_leaves_the_skin_alone() {
+    let h = Home::new("late");
+    let before = files(&h.root);
+    h.ok(&["cozy"]);
+    h.ok(&["left", "tokyo-night"]); // from a theme picked just before the skin
+    assert_eq!(h.shown().as_deref(), Some("cozy"));
+    h.ok(&["off"]);
+    assert_eq!(files(&h.root), before);
+}
+
+#[test]
+fn an_old_theme_with_only_a_terminals_colours_comes_back() {
+    let h = Home::new("old-theme");
+    let dir = h.themes().join("old");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("alacritty.toml"), "x").unwrap();
+    std::fs::write(h.current_file(), "old\n").unwrap();
+    let before = files(&h.root);
+    h.ok(&["cozy"]);
+    h.ok(&["off"]);
+    assert_eq!((h.current().as_str(), files(&h.root)), ("old", before));
+}
+
+#[test]
+fn a_mood_that_fails_over_a_skin_leaves_nothing_behind() {
+    let values = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/moods/confident-contrastable.json").to_string();
+    for step in 0..14 {
+        let h = Home::new("mood-fails");
+        h.ok(&["cozy"]);
+        let before = files(&h.root);
+        h.fail_at.set(Some(h.log.borrow().len() + step));
+        let mut w = mood::cli::World { env: &h.env, runner: &mut Desk(&h), ask: &mut |_| panic!("no agent may be asked"), stdin: &mut std::io::empty() };
+        let r = mood::cli::run(&["--values".to_string(), values.clone()], &mut w);
+        h.fail_at.set(None);
+        match r {
+            Err(e) => assert_eq!(files(&h.root), before, "{step}: {e}"),
+            Ok(_) => assert!(std::fs::read_to_string(h.file(LOOK_FILE)).unwrap().contains("border_size = 0")),
+        }
+        h.mood(&["off"]);
+        assert_eq!(h.shown().as_deref(), Some("cozy"));
+        assert!(!h.file(LOOK_FILE).exists());
+    }
 }
 
 #[test]

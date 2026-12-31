@@ -26,6 +26,8 @@ pub const USAGE: &str = "usage: eggentic-theme skin NAME [--colors own|theme] [-
 const CHILD: &str = "EGGENTIC_SKIN_CHILD";
 /// Border-line stops waiting for the desktop after ten seconds and ends the command.
 const PATIENCE: Duration = Duration::from_secs(8);
+/// How long a command waits for the one before it.
+const LOCK_PATIENCE: Duration = Duration::from_secs(60);
 /// How long the `theme-set` hook may hold up Omarchy.
 const HOOK_PATIENCE: Duration = Duration::from_secs(3);
 
@@ -41,7 +43,7 @@ pub fn run(rest: &[String], env: &Env, runner: &mut dyn Runner) -> Result<String
         }
         ["preview", what, file] => return preview(&desk, what, Path::new(file)),
         ["off"] => {
-            let _one = desk.lock(None)?;
+            let _one = desk.lock(LOCK_PATIENCE)?;
             // A state file that can't be read must not keep the skin on.
             let s = match desk.state() {
                 Ok(s) => s,
@@ -51,7 +53,7 @@ pub fn run(rest: &[String], env: &Env, runner: &mut dyn Runner) -> Result<String
             if on { desk.undress(s)? } else { vec!["no skin is on; nothing was changed".into()] }
         }
         ["mode", "off"] => {
-            let _one = desk.lock(None)?;
+            let _one = desk.lock(LOCK_PATIENCE)?;
             let old = desk.state()?;
             if old.mode.is_none() && !old.changing {
                 return Ok("no mode dresses the desktop; nothing was changed".into());
@@ -63,18 +65,18 @@ pub fn run(rest: &[String], env: &Env, runner: &mut dyn Runner) -> Result<String
             if !is_name(name) {
                 return Err(format!("{name:?} can't be a mode's name"));
             }
-            let _one = desk.lock(None)?;
+            let _one = desk.lock(LOCK_PATIENCE)?;
             let old = desk.state()?;
             let want = State { mode: Some(name.to_string()), ..old.clone() };
             for_mode(&mut desk, old, want)?
         }
         ["sync"] => {
-            let _one = desk.lock(None)?;
+            let _one = desk.lock(LOCK_PATIENCE)?;
             let s = desk.state()?;
             if s.changing { desk.change(s.clone(), s)? } else { vec!["nothing was cut off; nothing was changed".into()] }
         }
         ["left", theme] => {
-            let _one = desk.lock(Some(HOOK_PATIENCE))?;
+            let _one = desk.lock(HOOK_PATIENCE)?;
             desk.left(theme)?
         }
         [name, options @ ..] if !name.starts_with('-') => return choose(&mut desk, name, options),
@@ -109,7 +111,7 @@ fn choose(desk: &mut Desk, name: &str, options: &[&str]) -> Result<String, Strin
         desk.write(&dir, &drawn)?;
         return Ok(format!("wrote {}; nothing was changed", dir.display()));
     }
-    let _one = desk.lock(None)?;
+    let _one = desk.lock(LOCK_PATIENCE)?;
     let old = desk.state()?;
     let want = State { skin: Some(name.into()), theme_colors: colors.unwrap_or(false), ..old.clone() };
     let mut done = if old.mode.as_deref().is_some_and(|m| desk.shelf.has(m)) && !old.changing {
@@ -152,6 +154,9 @@ fn list(desk: &mut Desk) -> Result<String, String> {
 }
 
 fn preview(desk: &Desk, what: &str, file: &Path) -> Result<String, String> {
+    if file.exists() {
+        return Err(format!("{} is already there", file.display()));
+    }
     let pack = if desk.shelf.has(what) { desk.shelf.load(what)? } else { load(Path::new(what))? };
     let look = look(&pack, None, None)?;
     build::enlarge(&build::preview(&pack, &look), 3).save_with_format(file, image::ImageFormat::Png).map_err(|e| format!("{}: {e}", file.display()))?;
@@ -169,10 +174,15 @@ pub fn theme_below(env: &Env, runner: &mut dyn Runner) -> Result<String, String>
     State::read(&d.state_file())?.before.map(|b| b.theme).ok_or_else(|| "the skin doesn't remember the theme from before; `eggentic-theme skin off` first".into())
 }
 
+/// Is a mood drawn into the skin?
+pub fn has_mood(env: &Env, runner: &mut dyn Runner) -> bool {
+    Desk::new(env, runner).is_ok_and(|d| State::read(&d.state_file()).is_ok_and(|s| s.mood.is_some()))
+}
+
 /// Puts a mood's colours over the skin that is on, or takes them away.
 pub fn set_mood(env: &Env, runner: &mut dyn Runner, mood: Option<Colors>) -> Result<Vec<String>, String> {
     let mut desk = Desk::new(env, runner)?;
-    let _one = desk.lock(None)?;
+    let _one = desk.lock(LOCK_PATIENCE)?;
     let old = desk.state()?;
     let want = State { mood, ..old.clone() };
     desk.change(old, want)

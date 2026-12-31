@@ -18,7 +18,7 @@ use std::time::{Duration, Instant};
 use serde_json::json;
 
 use crate::env::Env;
-use crate::mood::desktop::{reload, settings_errors, Places, Runner, LOOK_FILE, MOOD_THEME};
+use crate::mood::desktop::{new_errors, reload, settings_errors, Places, Runner, LOOK_FILE, MOOD_THEME};
 
 use super::build;
 use super::look::{look, Look};
@@ -87,22 +87,18 @@ impl<'a> Desk<'a> {
         self.places.themes.with_file_name(format!("{SKIN_THEME}.{end}"))
     }
 
-    /// One change at a time. Waits for the other one, at most `patience` when there is one.
-    pub fn lock(&self, patience: Option<Duration>) -> Result<File, String> {
+    /// One change at a time. Waits for the other one, at most `patience`.
+    pub fn lock(&self, patience: Duration) -> Result<File, String> {
         let file = self.dir.join("lock");
         let io = |e: std::io::Error| format!("{}: {e}", file.display());
         std::fs::create_dir_all(&self.dir).map_err(io)?;
         let f = File::options().create(true).truncate(false).write(true).open(&file).map_err(io)?;
-        let Some(patience) = patience else {
-            f.lock().map_err(io)?;
-            return Ok(f);
-        };
         let end = Instant::now() + patience;
         loop {
             match f.try_lock() {
                 Ok(()) => return Ok(f),
                 Err(TryLockError::WouldBlock) if Instant::now() < end => std::thread::sleep(Duration::from_millis(50)),
-                Err(TryLockError::WouldBlock) => return Err("another change of the skin is still running".into()),
+                Err(TryLockError::WouldBlock) => return Err("another change of the skin is still running; try again in a minute".into()),
                 Err(TryLockError::Error(e)) => return Err(io(e)),
             }
         }
@@ -240,9 +236,9 @@ impl<'a> Desk<'a> {
             gone(&self.mood_file())?;
         }
         self.runner.run("omarchy-theme-set", &[SKIN_THEME])?;
-        let errors: Vec<String> = reload(self.runner)?.split("; ").filter(|l| !l.is_empty() && !known.split("; ").any(|k| k == *l)).map(str::to_string).collect();
+        let errors = new_errors(known, &reload(self.runner)?);
         if !errors.is_empty() {
-            return Err(format!("Hyprland didn't take the skin's settings ({})", errors.join("; ")));
+            return Err(format!("Hyprland didn't take the skin's settings ({})", errors));
         }
         put(&self.now_file(), &now(drawn, &theme)?)
     }
@@ -296,7 +292,7 @@ impl<'a> Desk<'a> {
             Some(b) => b,
             None => Before { theme: self.some_theme()?, mood_look: None },
         };
-        if self.places.theme_dir(&before.theme).is_err() {
+        if !self.is_there(&before.theme) {
             done.push(format!("the theme {} from before is not there any more", before.theme));
             before = Before { theme: self.some_theme()?, mood_look: None };
         }
@@ -307,8 +303,17 @@ impl<'a> Desk<'a> {
         Ok(done)
     }
 
-    /// The person picked the theme `theme` in Omarchy. It stays, and the skin's things go.
+    /// Does Omarchy have a theme of this name? Any folder counts, as it does there: some old themes
+    /// have none of the files with colours that we know.
+    fn is_there(&self, theme: &str) -> bool {
+        !theme.contains('/') && !theme.starts_with('.') && std::iter::once(&self.places.themes).chain(&self.places.builtin_themes).any(|d| d.join(theme).is_dir())
+    }
+
+    /// The person picked the theme `theme` in Omarchy. It stays, and the skin's things go. Omarchy
+    /// can call its hook late, when a skin is on again: what is on now counts.
     pub fn left(&mut self, theme: &str) -> Result<Vec<String>, String> {
+        let now = self.places.current_theme();
+        let theme = now.as_deref().unwrap_or(theme);
         let s = State::read(&self.state_file()).unwrap_or(State { changing: true, ..State::default() });
         if theme == SKIN_THEME || (s.before.is_none() && !s.changing) {
             return Ok(vec!["nothing to tidy up".into()]);
