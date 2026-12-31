@@ -7,7 +7,7 @@ is the cozy room. A mode, such as Showdown, can bring a look of its own over it.
 ![The four skins, drawn from their own files](../docs/img/skins.png)
 
 ```
-./scripts/fit-skins.sh              install the packs in art/ and a small hook (--back undoes it)
+./scripts/fit-skins.sh              install the packs in art/, the creatures and a small hook (--back undoes it)
 eggentic-theme skin cozy            put it on
 eggentic-theme skin off             the desktop from before, at once, also during a mode
 eggentic-theme skin list
@@ -64,6 +64,34 @@ Omarchy, that theme stays and the skin tidies itself away.
 A mood goes over the skin: its colours are drawn into the skin, and `mood off`
 takes them out again. A mood that was on before the skin comes back with
 `skin off`.
+
+## The creatures on windows
+
+![Four agents, eight agents, the service gone, and no window open](../docs/img/creatures.png)
+
+While a skin is on, each agent has one creature on the screen, the same one as
+on its card. The plugin is `shell/plugins/eggentic.creatures`, on its own, so a
+fault in it leaves the panel alone. `fit-skins.sh` switches it on, and without a
+skin it does nothing at all.
+
+- **Real states.** Needs you: it waves with its sign. Working, done, idle
+  (asleep). Asleep and grey: nobody knows, because the service is gone or behind.
+- **Where.** On Border-line's window when that is in view, else on the window
+  used last, else on the room's floor. Never in full screen.
+- **What they never cover:** the bar, another window that lies above, or the
+  window's own name. With little room they are drawn smaller, with less they
+  stay away.
+- **How many.** Six, and `+3` for the rest. Those that need you go first.
+- **What they say.** One line of the pack for six seconds when something
+  changes, one creature at a time, and none in the first ten seconds. Never an
+  agent's own words.
+- **Movement.** Less than a second at a change, none on battery or with Omarchy's
+  animations off.
+
+They only show: clicks go through them, and they answer nothing. Where they
+stand is worked out in `Stand.js` (`tests/creatures.test.mjs`). Hyprland tells
+nobody when a window is dragged or resized, so its place is asked for every
+second, five times a second while it floats, and never when no agent is there.
 
 ## Modes
 
