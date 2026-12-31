@@ -18,4 +18,5 @@ pub mod omarchy;
 pub mod omarchy_colors;
 pub mod presets;
 pub mod readable;
+pub mod skin;
 pub mod wallpaper;

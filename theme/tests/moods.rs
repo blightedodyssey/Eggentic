@@ -167,7 +167,7 @@ fn the_test_mood_reshapes_the_theme_and_every_colour_still_reads() {
     assert!(last.contains("\"creatures\": \"bold\"") && last.contains("\"base\": \"tokyo-night\""), "{last}");
 
     let log = h.log.borrow();
-    assert_eq!(*log, ["hyprctl --batch reload ; configerrors", "omarchy-theme-set eggentic-mood"]);
+    assert_eq!(*log, ["hyprctl configerrors", "hyprctl --batch reload ; configerrors", "omarchy-theme-set eggentic-mood"]);
     assert_harmless(&log);
 }
 

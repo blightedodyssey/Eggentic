@@ -1,0 +1,80 @@
+{
+  "format": "eggentic-skin/1",
+  "title": "Showdown",
+  "desktop": {
+    "bar": "panel_edge",
+    "bar_text": "paper",
+    "panel": "panel",
+    "panel_text": "ink"
+  },
+  "terminal": {
+    "screen": "#1c0e09",
+    "text": "#f8e8c4",
+    "accent": "#479239",
+    "muted": "#a5785a",
+    "red": "#e0685a",
+    "green": "#7fc06f",
+    "blue": "#6fa6e6",
+    "magenta": "#a58adf",
+    "cyan": "#6cc99b"
+  },
+  "frame": [
+    "ink",
+    "wood",
+    "wood_lite"
+  ],
+  "frame_quiet": [
+    "ink",
+    "wood_dark",
+    "wood"
+  ],
+  "strip": [
+    "wood_lite",
+    "panel_edge",
+    "panel_edge",
+    "panel_edge",
+    "panel_edge",
+    "panel_edge",
+    "panel_edge",
+    "panel_edge",
+    "ink"
+  ],
+  "strip_quiet": [
+    "wood",
+    "wood_dark",
+    "wood_dark",
+    "wood_dark",
+    "wood_dark",
+    "wood_dark",
+    "wood_dark",
+    "wood_dark",
+    "ink"
+  ],
+  "font": {
+    "file": "fonts/DepartureMono-Regular.otf",
+    "family": "Departure Mono",
+    "license": "fonts/OFL.txt",
+    "size": 11
+  },
+  "lines": {
+    "working": [
+      "This town needs one diff.",
+      "Steady hands."
+    ],
+    "waiting": [
+      "High noon. Boss picks.",
+      "Pick a winner."
+    ],
+    "done": [
+      "Holstered.",
+      "That's my best shot."
+    ],
+    "stuck": [
+      "Out of bullets.",
+      "Dust in my eyes."
+    ],
+    "asleep": [
+      "Zzz, partner."
+    ]
+  }
+}

@@ -7,6 +7,8 @@ BIN_DIR="$HOME/.local/bin"
 BIN_PATH="$BIN_DIR/borderline-panel"
 PLUGIN_SRC="$ROOT/shell/plugins/borderline.panel"
 PLUGIN_DST="$CONFIG_HOME/omarchy/plugins/borderline.panel"
+WHEEL_SRC="$ROOT/shell/plugins/eggentic.modes"
+WHEEL_DST="$CONFIG_HOME/omarchy/plugins/eggentic.modes"
 SHELL_JSON="$CONFIG_HOME/omarchy/shell.json"
 SHELL_BAK="$CONFIG_HOME/omarchy/shell.json.bak.eggentic"
 UNIT_DIR="$CONFIG_HOME/systemd/user"
@@ -51,6 +53,18 @@ cp -a "$PLUGIN_SRC/." "$PLUGIN_DST/"
 
 if command -v omarchy >/dev/null 2>&1; then
   omarchy plugin validate "$PLUGIN_DST"
+fi
+
+# The mode wheel is a plugin of its own, an overlay with no place on the bar.
+# Omarchy shows a plugin of somebody else only once it is switched on.
+mkdir -p "$WHEEL_DST"
+cp -a "$WHEEL_SRC/." "$WHEEL_DST/"
+if command -v omarchy >/dev/null 2>&1; then
+  omarchy plugin validate "$WHEEL_DST"
+  # The shell learns of a new folder by itself, but maybe not yet.
+  omarchy-shell shell rescanPlugins >/dev/null
+  omarchy plugin list --json | jq -e '.[] | select(.id == "eggentic.modes") | .enabled' >/dev/null ||
+    omarchy plugin enable eggentic.modes
 fi
 
 mkdir -p "$UNIT_DIR"

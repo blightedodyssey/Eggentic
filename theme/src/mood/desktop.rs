@@ -8,7 +8,12 @@
 //!
 //! None of these closes a window or stops a program; [`FORBIDDEN`] is checked in the tests.
 
+use std::io::Read;
 use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::sync::mpsc::{channel, Receiver};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use crate::env::Env;
 use crate::omarchy::{colors_toml, hyprland_conf, hyprland_lua, Palette};
@@ -27,18 +32,73 @@ pub trait Runner {
     fn run(&mut self, program: &str, args: &[&str]) -> Result<String, String>;
 }
 
-/// Runs the programs for real. Each is short: `hyprctl` and `omarchy-theme-set` answer and end.
+/// Runs the programs for real. Each is short: `hyprctl` and `omarchy-theme-set` answer and end. One
+/// that hangs is ended after [`LIMIT`], so it can't hold up everything after it.
 pub struct SystemRunner;
+
+/// Far more than any of them takes on a slow computer.
+const LIMIT: Duration = Duration::from_secs(45);
 
 impl Runner for SystemRunner {
     fn run(&mut self, program: &str, args: &[&str]) -> Result<String, String> {
-        let out = std::process::Command::new(program).args(args).output().map_err(|e| format!("{program}: {e}"))?;
-        let text = String::from_utf8_lossy(&out.stdout).into_owned();
-        if !out.status.success() {
-            return Err(format!("{program} {}: {} {}", args.join(" "), out.status, String::from_utf8_lossy(&out.stderr).trim()));
-        }
-        Ok(text)
+        run_within(LIMIT, program, args)
     }
+}
+
+fn run_within(limit: Duration, program: &str, args: &[&str]) -> Result<String, String> {
+    let mut child = Command::new(program)
+        .args(args)
+        .env(crate::skin::desktop::BUSY, "1")
+        // Setting the theme that is on again would move on to its next wallpaper.
+        .env("OMARCHY_THEME_KEEP_BACKGROUND", "1")
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("{program}: {e}"))?;
+    let (out, err) = (collect(child.stdout.take()), collect(child.stderr.take()));
+    let end = Instant::now() + limit;
+    let status = loop {
+        if let Some(s) = child.try_wait().map_err(|e| format!("{program}: {e}"))? {
+            break s;
+        }
+        if Instant::now() >= end {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err(format!("{program} {} didn't end within {} seconds", args.join(" "), limit.as_secs()));
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    };
+    let text = said(&out);
+    if !status.success() {
+        return Err(format!("{program} {}: {status} {}", args.join(" "), said(&err).trim()));
+    }
+    Ok(text)
+}
+
+type Heard = (Arc<Mutex<Vec<u8>>>, Receiver<()>);
+
+/// Reads along while the program runs, so a full pipe never stops it.
+fn collect(from: Option<impl Read + Send + 'static>) -> Heard {
+    let all = Arc::new(Mutex::new(Vec::new()));
+    let (done, wait) = channel();
+    let to = all.clone();
+    std::thread::spawn(move || {
+        let (mut from, mut buf) = (from, [0u8; 8192]);
+        while let Some(n) = from.as_mut().and_then(|f| f.read(&mut buf).ok()).filter(|n| *n > 0) {
+            if let Ok(mut all) = to.lock() {
+                all.extend_from_slice(&buf[..n]);
+            }
+        }
+        let _ = done.send(());
+    });
+    (all, wait)
+}
+
+/// What the program said. Something it left running can hold the pipe open, and isn't waited for.
+fn said((all, wait): &Heard) -> String {
+    let _ = wait.recv_timeout(Duration::from_secs(1));
+    all.lock().map(|a| String::from_utf8_lossy(&a).into_owned()).unwrap_or_default()
 }
 
 /// Where things are, from the environment.
@@ -203,14 +263,27 @@ fn link(from: &Path, to: &Path) -> Result<(), String> {
 }
 
 /// Reloads Hyprland and returns its complaints about the settings, if any.
-fn reload(r: &mut dyn Runner) -> Result<String, String> {
-    let out = r.run("hyprctl", &["--batch", "reload ; configerrors"])?;
-    Ok(out.lines().map(str::trim).filter(|l| !l.is_empty() && *l != "ok").collect::<Vec<_>>().join("; "))
+pub fn reload(r: &mut dyn Runner) -> Result<String, String> {
+    Ok(complaints(&r.run("hyprctl", &["--batch", "reload ; configerrors"])?))
+}
+
+/// Hyprland's complaints about the settings that are on now.
+pub fn settings_errors(r: &mut dyn Runner) -> Result<String, String> {
+    Ok(complaints(&r.run("hyprctl", &["configerrors"])?))
+}
+
+/// The complaints in `now` that weren't there before, in `known`: the person's own stay theirs.
+pub fn new_errors(known: &str, now: &str) -> String {
+    now.split("; ").filter(|l| !l.is_empty() && !known.split("; ").any(|k| k == *l)).collect::<Vec<_>>().join("; ")
+}
+
+fn complaints(said: &str) -> String {
+    said.lines().map(str::trim).filter(|l| !l.is_empty() && *l != "ok").collect::<Vec<_>>().join("; ")
 }
 
 /// Writes the look file and reloads. If Hyprland doesn't take it, the file that was there before
 /// comes back (or none), and the reason is the error.
-fn put_look(places: &Places, r: &mut dyn Runner, text: Option<&str>) -> Result<(), String> {
+pub fn put_look(places: &Places, r: &mut dyn Runner, text: Option<&str>) -> Result<(), String> {
     let file = places.toggles.join(LOOK_FILE);
     let before = std::fs::read_to_string(&file).ok();
     let set = |t: Option<&str>| -> Result<(), String> {
@@ -226,8 +299,12 @@ fn put_look(places: &Places, r: &mut dyn Runner, text: Option<&str>) -> Result<(
             },
         }
     };
+    let known = settings_errors(r).unwrap_or_default();
     set(text)?;
-    let errors = reload(r)?;
+    let errors = match reload(r) {
+        Ok(now) => new_errors(&known, &now),
+        Err(e) => e,
+    };
     if errors.is_empty() {
         return Ok(());
     }
@@ -241,6 +318,15 @@ pub fn apply(places: &Places, r: &mut dyn Runner, m: &Mood, base_dir: &Path, pal
     let mut done = Vec::new();
     let dir = write_theme(places, base_dir, palette)?;
     done.push(format!("theme folder {}", dir.display()));
+    done.extend(settings(places, r, m)?);
+    r.run("omarchy-theme-set", &[MOOD_THEME])?;
+    done.push(format!("theme set to {MOOD_THEME}"));
+    Ok(done)
+}
+
+/// The part of a mood that isn't its colours: spacing, movement and the workspace's layout.
+pub fn settings(places: &Places, r: &mut dyn Runner, m: &Mood) -> Result<Vec<String>, String> {
+    let mut done = Vec::new();
     put_look(places, r, Some(&look_lua(m)))?;
     done.push(format!("gaps {} / {}, border {}, {}", m.spacing.gaps_in, m.spacing.gaps_out, m.spacing.border_size, if m.movement == "still" { "no animations" } else { "Omarchy's animations" }));
     if m.tiles != "keep" {
@@ -251,8 +337,6 @@ pub fn apply(places: &Places, r: &mut dyn Runner, m: &Mood, base_dir: &Path, pal
         let _ = r.run("omarchy-shell", &["-q", "omarchy.workspaces", "refresh"]);
         done.push(format!("workspace {id} is {}", m.tiles));
     }
-    r.run("omarchy-theme-set", &[MOOD_THEME])?;
-    done.push(format!("theme set to {MOOD_THEME}"));
     Ok(done)
 }
 
@@ -261,4 +345,25 @@ pub fn off(places: &Places, r: &mut dyn Runner, base: &str) -> Result<Vec<String
     put_look(places, r, None)?;
     r.run("omarchy-theme-set", &[base])?;
     Ok(vec![format!("{LOOK_FILE} taken away"), format!("theme set back to {base}")])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_program_that_hangs_is_ended_and_one_that_leaves_something_running_is_not_waited_for() {
+        let start = Instant::now();
+        assert!(run_within(Duration::from_millis(200), "sleep", &["20"]).unwrap_err().contains("didn't end"));
+        assert_eq!(run_within(LIMIT, "sh", &["-c", "sleep 5 & echo hello"]).unwrap(), "hello\n");
+        assert!(run_within(LIMIT, "sh", &["-c", "echo why >&2; exit 3"]).unwrap_err().contains("why"));
+        assert_eq!(run_within(LIMIT, "sh", &["-c", "head -c 300000 /dev/zero"]).unwrap().len(), 300_000);
+        assert!(start.elapsed() < Duration::from_secs(4));
+    }
+
+    #[test]
+    fn only_new_complaints_count() {
+        assert_eq!(new_errors("line 3: a", "line 3: a; line 9: b"), "line 9: b");
+        assert_eq!(new_errors("line 3: a", "line 3: a"), "");
+    }
 }

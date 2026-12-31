@@ -13,3 +13,9 @@ image = { version = "0.25", default-features = false, features = ["png", "jpeg",
 [[bin]]
 name = "eggentic-theme"
 path = "src/main.rs"
+
+# The tests draw whole wallpapers, which takes minutes without this.
+[profile.dev]
+opt-level = 1
+[profile.dev.package."*"]
+opt-level = 3

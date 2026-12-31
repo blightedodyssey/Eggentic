@@ -11,6 +11,9 @@ o.window("^org\\.omarchy\\.borderline$", { workspace = "@WORKSPACE@" })
 -- It starts in the home folder, where the app shows the list of projects.
 o.bind("SUPER + B", "Border-line", "cd; omarchy-launch-or-focus '^org\\.omarchy\\.borderline$' 'omarchy-launch-tui borderline'")
 o.bind("SUPER + Y", "Border-line's panel in the bar", { panel = "@PANEL@" })
+-- The mode wheel. With no mode on it shows them all; with one on, the same key
+-- leaves it. Super+E is free in Omarchy's own bindings.
+o.bind("SUPER + E", "Eggentic's mode wheel", { panel = "eggentic.modes" })
 
 -- At login it opens in the background, after the desktop is up. Without a
 -- project it shows the list of projects and starts no agent. It doesn't open

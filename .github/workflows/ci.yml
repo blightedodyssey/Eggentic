@@ -38,3 +38,6 @@ jobs:
 
       - name: Tests for the wallpaper theme command
         run: cargo test --locked --no-fail-fast -- --nocapture
+
+      - name: The skins' install script with the built command
+        run: cargo build --locked && node --test ../tests/fit-skins.test.mjs

@@ -3,3 +3,4 @@ build/
 *.bak.*
 .opencode/SCRATCHPAD.md
 theme/target/
+__pycache__/
