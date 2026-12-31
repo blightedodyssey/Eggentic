@@ -20,10 +20,16 @@ Item {
 
   // As text, so that nothing is drawn again while the window stays put.
   readonly property string spotText: JSON.stringify(wanted ? Stand.place(
-    Hyprland.toplevels.values.map(w => w.lastIpcObject),
+    Hyprland.toplevels.values.map(w => root.named(w.lastIpcObject)),
     Hyprland.monitors.values.map(m => m.lastIpcObject), all.length) : null)
   readonly property var spot: JSON.parse(spotText)
   readonly property var screen: spot !== null ? Quickshell.screens.find(s => s.name === spot.screen) || null : null
+
+  // The title strip has the name of the window's app. For an app that Omarchy
+  // doesn't know it has the window's whole title, and that can be long.
+  function named(w) {
+    return w && w.class && w.title && !DesktopEntries.heuristicLookup(w.class) ? Object.assign({ words: w.title.length }, w) : w
+  }
 
   // ── Who speaks ────────────────────────────────────────────────────────────
   property var before: ({})
@@ -35,7 +41,7 @@ Item {
     if (next !== null) {
       speaking = next
       speech.restart()
-    } else if (speaking !== null && before[speaking.key] !== speaking.state) {
+    } else if (speaking !== null && !all.some(c => c.key === speaking.key && c.state === speaking.state)) {
       speaking = null
     }
   }
@@ -55,9 +61,14 @@ Item {
   // is dragged or resized. So: look at every event, look again when the layout
   // has settled, and now and then in between. Never while there is nobody to
   // place.
+  property bool again: false
+  property string active: ""
   function look() {
-    if (!settle.running) refresh()
-    settle.restart()
+    if (settle.running) again = true
+    else {
+      refresh()
+      settle.start()
+    }
   }
   function refresh() {
     Hyprland.refreshMonitors()
@@ -70,10 +81,30 @@ Item {
     target: Hyprland
     enabled: root.wanted
     function onRawEvent(event) {
+      // It also comes when the window in use only changes its title.
+      if (event.name === "activewindowv2") {
+        if (event.data === root.active) return
+        root.active = event.data
+      }
       if (/^(openwindow|closewindow|movewindowv2|activewindowv2|workspacev2|activespecial|fullscreen|changefloatingmode|pin|togglegroup|moveintogroup|moveoutofgroup|focusedmonv2|monitoraddedv2|monitorremovedv2|openlayer|closelayer|configreloaded)$/.test(event.name)) root.look()
     }
   }
-  Timer { id: settle; interval: 150; onTriggered: root.refresh() }
+  Timer {
+    id: settle
+    interval: 150
+    onTriggered: {
+      root.refresh()
+      if (root.again) start()
+      root.again = false
+    }
+  }
+  // The bar can come back without an event, so the monitors are asked too.
+  Timer {
+    interval: 1000
+    repeat: true
+    running: root.spot !== null && !root.spot.floor
+    onTriggered: Hyprland.refreshMonitors()
+  }
   Timer {
     interval: root.spot !== null && root.spot.floating ? 200 : 1000
     repeat: true

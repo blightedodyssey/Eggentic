@@ -78,7 +78,7 @@ skin it does nothing at all.
   (asleep). Asleep and grey: nobody knows, because the service is gone or behind.
 - **Where.** On Border-line's window when that is in view, else on the window
   used last, else on the room's floor. Never in full screen.
-- **What they never cover:** the bar, another window that lies above, or the
+- **What they never cover:** the bar, another window that may lie above, or the
   window's own name. With little room they are drawn smaller, with less they
   stay away.
 - **How many.** Six, and `+3` for the rest. Those that need you go first.

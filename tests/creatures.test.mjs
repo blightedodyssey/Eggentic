@@ -76,8 +76,18 @@ test('no other window that lies above is covered', () => {
   const between = Stand.place([upper, lower], [monitor()], 3)
   assert.equal(between.scale, 2)
   assert.ok(between.y >= TOP + 400 + Stand.FRAME)
-  // What lies behind a floating window doesn't count.
-  assert.ok(Stand.place([win({ focusHistoryID: 3 }), win({ class: APP, at: [300, 300], size: [800, 500], floating: true, focusHistoryID: 2 })], [monitor()], 3))
+  // Over a floating window's own frame and strip, and nothing behind it.
+  const loose = win({ class: APP, at: [300, 300], size: [800, 500], floating: true })
+  assert.equal(Stand.place([win({ focusHistoryID: 3 }), loose], [monitor()], 3).scale, 1)
+  assert.equal(Stand.place([loose], [monitor()], 3).scale, 2)
+  assert.equal(Stand.place([win(), { ...loose, csd: true }], [monitor()], 3), null, 'one that draws its own frame has no strip')
+  // The mouse can choose a floating window that lies below another one.
+  const other = win({ at: [600, 200], size: [900, 500], floating: true, focusHistoryID: 5 })
+  assert.equal(Stand.place([loose, other], [monitor()], 3), null)
+  // A title of the window's own can be long.
+  const named = Stand.place([win({ size: [600, 500], words: 50 })], [monitor()], 1)
+  assert.ok(named.x >= 19 + 50 * 7)
+  assert.equal(Stand.place([win({ size: [600, 500], words: 90 })], [monitor()], 1), null)
 })
 
 test('full screen, a hidden window and a group', () => {

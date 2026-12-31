@@ -8,6 +8,7 @@ var APP = "org.omarchy.borderline"
 // What a skin draws around a window: the frame, and above it the title strip.
 var FRAME = 9
 var STRIP = 27
+var LETTER = 8 // at most, of the title in the strip
 var FLOOR = 16 // from the lower edge of the room to the feet
 
 var RANK = { waiting: 0, stuck: 0, working: 1, done: 2, asleep: 3 }
@@ -67,8 +68,14 @@ function free(m) {
   return box(m.x + r[0], m.y + r[1], m.x + w - r[2], m.y + h - r[3])
 }
 
+// How far the frame and the strip reach above a window. One that draws its own
+// has no strip.
+function above(w) {
+  return FRAME + (w.csd === true ? 0 : STRIP)
+}
+
 function drawn(w) {
-  return box(w.at[0] - FRAME, w.at[1] - STRIP - FRAME, w.at[0] + w.size[0] + FRAME, w.at[1] + w.size[1] + FRAME)
+  return box(w.at[0] - FRAME, w.at[1] - above(w), w.at[0] + w.size[0] + FRAME, w.at[1] + w.size[1] + FRAME)
 }
 
 // The widest piece of the band that no box covers.
@@ -104,27 +111,34 @@ function place(windows, monitors, count) {
   var view = views.find(ours) || views[0]
   if (!view || view.full) return null
   var target = ours(view) || view.wide || view.here[0]
-  if (!target) return standing(view.m, null, [], count)
+  if (!target) return standing(view.m, null, [], [], count)
   // A group has its tabs where the feet would be.
   if (target.grouped && target.grouped.length > 1) return null
-  var over = view.here.filter(function(w) {
-    if (w === target || view.wide) return false
-    return target.floating ? w.floating && w.focusHistoryID < target.focusHistoryID : true
-  })
-  return standing(view.m, target, over.map(drawn), count)
+  // Nobody tells which of two floating windows lies above, so neither is covered.
+  var others = view.here.filter(function(w) { return w !== target && (!view.wide || w.pinned || w.allowedOverFullscreen) })
+  var over = others.filter(function(w) { return w.floating || !target.floating })
+  var behind = others.filter(function(w) { return over.indexOf(w) < 0 })
+  return standing(view.m, target, over.map(drawn), behind.map(drawn), count)
 }
 
-function standing(m, target, over, count) {
+function standing(m, target, over, behind, count) {
   var room = free(m), best = null
   var edge = target ? target.at[1] : room.bottom - FLOOR
   // The right half: the window's name is at the left.
   var left = target ? target.at[0] + target.size[0] / 2 : (room.x + room.right) / 2
+  if (target && target.words) left = Math.max(left, target.at[0] + 2 * FRAME + target.words * LETTER)
   var right = target ? target.at[0] + target.size[0] : room.right - FLOOR
   if (edge > room.bottom) return null
   for (var scale = 2; scale >= 1; scale--) {
     var side = CELL * scale
     if (edge - side < room.y) continue // it would stand over the bar
     var band = clear(box(Math.ceil(Math.max(left, room.x)), edge - side, Math.floor(Math.min(right, room.right)), edge), over)
+    // Above the frame it would cover what lies behind a floating window.
+    var head = target ? edge - above(target) : band.y
+    if (band.y < head) {
+      var top = clear(box(band.x, band.y, band.right, head), behind)
+      band = box(top.x, band.y, top.right, band.bottom)
+    }
     var slots = Math.floor((band.right - band.x) / side)
     if (slots < 1 || (best && slots <= best.slots)) continue
     best = { screen: m.name, floor: !target, floating: !!target && target.floating === true, x: band.x - m.x, y: band.y - m.y, width: band.right - band.x, height: side, scale: scale, slots: slots }

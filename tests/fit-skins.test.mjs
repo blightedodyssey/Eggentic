@@ -26,9 +26,10 @@ test('packs and hook go in, a skin goes on and off, and --back leaves nothing', 
     stand('omarchy-shell', 'exit 0')
     stand('omarchy', `echo "$*" >>${calls}
 case "$1 $2" in
-  "plugin list") [[ -e ${on} ]] && e=true || e=false; echo "[{\\"id\\":\\"eggentic.creatures\\",\\"enabled\\":$e}]" ;;
+  "plugin list") [[ -e ${on}.seen ]] || { touch ${on}.seen; echo "[]"; exit; }; [[ -e ${on} ]] && e=true || e=false; echo "[{\\"id\\":\\"eggentic.creatures\\",\\"enabled\\":$e}]" ;;
   "plugin enable") touch ${on} ;;
   "plugin disable") rm ${on} ;;
+  "restart shell") [[ ! -e ${on}.locked ]] ;;
 esac`)
     const said = (line) => readFileSync(calls, 'utf8').split('\n').filter((l) => l === line).length
     // As Omarchy does: the theme, then its hooks, with what the caller set around them.
@@ -56,6 +57,13 @@ esac`)
     writeFileSync(join(crew, 'Stand.js'), '// old')
     assert.match(ok('bash', script), /FIT_SKINS_OK/)
     assert.equal(said('restart shell'), 1, 'a running shell keeps old code')
+    writeFileSync(join(crew, 'Stand.js'), '// old')
+    writeFileSync(`${on}.locked`, '')
+    assert.match(go('bash', script).stderr, /didn't restart/)
+    rmSync(`${on}.locked`)
+    ok('bash', script)
+    assert.equal(said('restart shell'), 3, 'the next run goes on with it')
+    assert.ok(!existsSync(join(crew, '.unfinished')))
     ok('eggentic-theme', 'skin', 'cozy')
     assert.equal(now(), 'cozy')
     ok('eggentic-theme', 'skin', 'mode', 'showdown')

@@ -15,10 +15,10 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SHELF="${EGGENTIC_SKINS:-${XDG_DATA_HOME:-$HOME/.local/share}/eggentic/skins}"
-# Omarchy looks for its hooks here, whatever XDG_CONFIG_HOME says.
+# Omarchy looks for its hooks and plugins here, whatever XDG_CONFIG_HOME says.
 HOOK="$HOME/.config/omarchy/hooks/theme-set.d/eggentic-skin"
 CREW=eggentic.creatures
-CREW_DST="${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/plugins/$CREW"
+CREW_DST="$HOME/.config/omarchy/plugins/$CREW"
 PACKS=(cozy showdown detective grill)
 
 fail() {
@@ -66,16 +66,26 @@ NEW="$(mktemp -d)"
 trap 'rm -rf "$NEW"' EXIT
 cp "$ROOT/shell/plugins/$CREW/"* "$NEW/"
 for shared in Model.js Skin.js SkinSource.qml PlainText.qml; do cp "$ROOT/shell/plugins/borderline.panel/$shared" "$NEW/"; done
+omarchy plugin validate "$NEW" >/dev/null || fail "Omarchy doesn't take the creatures (reason above). The skins are installed."
+crew_is() { omarchy plugin list --json | jq -e --arg id "$CREW" "any(.[]; .id == \$id and $1)" >/dev/null; }
+# The marker .unfinished makes the next run do all of this again.
 if ! diff -rq "$NEW" "$CREW_DST" >/dev/null 2>&1; then
   OLD="$([[ -d "$CREW_DST" ]] && echo yes || true)"
   rm -rf "$CREW_DST"
   mkdir -p "$CREW_DST"
+  touch "$CREW_DST/.unfinished"
   cp "$NEW/"* "$CREW_DST/"
-  omarchy plugin validate "$CREW_DST" >/dev/null || fail "Omarchy doesn't take the creatures (reason above). The skins are installed."
   omarchy-shell shell rescanPlugins >/dev/null || fail "the Omarchy shell doesn't answer, so the creatures are not switched on. Run this again."
   # A running shell can keep the code it loaded first.
   [[ -z "$OLD" ]] || omarchy restart shell || fail "the Omarchy shell didn't restart, so it may still show the old creatures. If the session is locked, unlock it, then run this again."
+  # The shell looks for new folders on its own time.
+  for _ in $(seq 1 40); do
+    ! crew_is true || break
+    sleep 0.25
+  done
+  crew_is true || fail "the Omarchy shell doesn't see the creatures yet. Run this again."
+  rm -f "$CREW_DST/.unfinished"
 fi
-omarchy plugin list --json | jq -e --arg id "$CREW" '.[] | select(.id == $id) | .enabled' >/dev/null ||
+crew_is .enabled ||
   omarchy plugin enable "$CREW" || fail "the creatures didn't switch on. The skins are installed."
 echo "FIT_SKINS_OK. Try: eggentic-theme skin cozy. Back with: eggentic-theme skin off"
