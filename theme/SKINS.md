@@ -33,7 +33,9 @@ desktop can read the same folder:
 
 - `manifest.json` and the drawings, see [art/FORMAT.md](../art/FORMAT.md).
 - `skin.json` (`eggentic-skin/1`): which colour goes where, the font, and what
-  the creatures say. A colour is a name from the manifest's palette or `#rrggbb`.
+  the creatures say. A creature can have lines of its own in `creature_lines`,
+  and says the common `lines` for a state without them. A colour is a name from
+  the manifest's palette or `#rrggbb`.
   `frame` has three rings from the outside in, `strip` nine rows from the top
   down.
 - `fonts/`: the font and its license. All four use Departure Mono by Helena
@@ -86,7 +88,7 @@ skin it does nothing at all.
   window's own name. With little room they are drawn smaller, with less they
   stay away.
 - **How many.** Six, and `+3` for the rest. Those that need you go first.
-- **What they say.** One line of the pack for six seconds when something
+- **What they say** ([picture](../docs/img/creature-lines.png)). One line of the pack for six seconds when something
   changes, one creature at a time, and none in the first ten seconds. Never an
   agent's own words.
 - **Movement.** Less than a second at a change, none on battery or with Omarchy's

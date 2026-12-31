@@ -27,7 +27,7 @@ function parse(text) {
   if (names.length === 0) return null
   if (!names.every(function(n) { return STATES.every(function(s) { return creatures[n] && isPlace(creatures[n][s], ".png") }) })) return null
   if (!STATES.every(function(s) { return Array.isArray(lines[s]) && lines[s].length > 0 })) return null
-  return { colors: colors, card: card, font: font, creatures: creatures, names: names, lines: lines }
+  return { colors: colors, card: card, font: font, creatures: creatures, names: names, lines: lines, own: v.creature_lines || {} }
 }
 
 // A number for a text, always the same one.
@@ -50,15 +50,20 @@ function stateOf(item) {
 }
 
 // The same agent has the same creature, today and after a restart.
+function creatureOf(skin, id) {
+  return skin.names[hash(String(id)) % skin.names.length]
+}
+
 function pictureOf(skin, id, state) {
-  return url(skin.creatures[skin.names[hash(String(id)) % skin.names.length]][state])
+  return url(skin.creatures[creatureOf(skin, id)][state])
 }
 
 // What the creature says, "" when it says nothing. It stays the same while the
-// agent's state does.
+// agent's state does. A creature that has lines of its own says those.
 function lineOf(skin, item) {
   if (!item || item.observedState === "unknown") return ""
-  var state = stateOf(item), all = skin.lines[state]
+  var state = stateOf(item), own = skin.own[creatureOf(skin, item.id)]
+  var all = own && Array.isArray(own[state]) && own[state].length > 0 ? own[state] : skin.lines[state]
   var line = String(all[hash(String(item.id) + state) % all.length])
   return line.replace(/[\u0000-\u001f<>&]/g, "").slice(0, 40)
 }

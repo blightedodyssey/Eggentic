@@ -360,6 +360,7 @@ fn now(d: &Drawn, theme: &Path) -> Result<String, String> {
         "font": { "file": p.dir.join(&p.font.file), "family": p.font.family, "size": p.font.size },
         "card": { "file": files[0], "needs_file": files[1], "corner": build::CARD },
         "lines": p.lines,
+        "creature_lines": p.creature_lines,
         "creatures": creatures,
     });
     Ok(serde_json::to_string_pretty(&v).map_err(|e| e.to_string())? + "\n")

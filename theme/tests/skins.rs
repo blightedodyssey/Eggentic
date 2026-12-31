@@ -244,7 +244,7 @@ fn a_bad_pack_is_refused_with_one_sentence() {
         i.put_pixel(3, 4, image::Rgba(p));
         i.save(f).unwrap();
     }
-    let cases: [(&str, Break); 17] = [
+    let cases: [(&str, Break); 19] = [
         ("manifest.json is missing", |d| std::fs::remove_file(d.join("manifest.json")).unwrap()),
         ("not good JSON", |d| std::fs::write(d.join("skin.json"), "{").unwrap()),
         ("I read eggentic-skin/1", |d| edit(d.join("skin.json"), "eggentic-skin/1", "eggentic-skin/9")),
@@ -253,6 +253,8 @@ fn a_bad_pack_is_refused_with_one_sentence() {
         ("not a plain file name", |d| edit(d.join("skin.json"), "fonts/Dep", "../Dep")),
         ("not a plain file name", |d| edit(d.join("skin.json"), "fonts/Dep", "/etc/Dep")),
         ("has to be plain words", |d| edit(d.join("skin.json"), "All tidy.", "<b>All tidy")),
+        ("not a creature of the pack", |d| edit(d.join("skin.json"), "\"bytebat\": {", "\"byteboy\": {")),
+        ("which is no state", |d| edit(d.join("skin.json"), "\"creature_lines\": {\n    \"kernel-kit\": {", "\"creature_lines\": {\n    \"kernel-kit\": {\n      \"angry\": [\"Grr.\"],")),
         ("needs its family's name", |d| edit(d.join("skin.json"), "Departure Mono", "Mono' }")),
         ("lacks the colour needs", |d| edit(d.join("manifest.json"), "\"slot\": \"needs\"", "\"slot\": \"alarm\"")),
         ("no good name", |d| edit(d.join("manifest.json"), "\"skin\": \"cozy\"", "\"skin\": \"../cozy\"")),

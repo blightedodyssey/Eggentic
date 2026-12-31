@@ -51,6 +51,15 @@ test('what a creature says is one of the skin\'s lines, and nothing for a state 
   assert.ok(art.lines.done.includes(Skin.lineOf(skin, item)))
   assert.equal(Skin.lineOf(skin, item), Skin.lineOf(skin, item))
   assert.equal(Skin.lineOf(skin, { id: 'a/1', observedState: 'unknown' }), '')
+  // A creature with lines of its own says those, for the states it has them for.
+  const own = good()
+  own.creature_lines = Object.fromEntries(Object.keys(own.creatures).map((n) => [n, { done: [`${n} is done.`], working: [] }]))
+  const talks = parse(own)
+  for (let i = 0; i < 20; i++) {
+    const id = `a/${i}`
+    assert.equal(Skin.lineOf(talks, { id, observedState: 'done' }), `${/\/s\/([a-z]+)-/.exec(Skin.pictureOf(talks, id, 'done'))[1]} is done.`)
+    assert.ok(art.lines.working.includes(Skin.lineOf(talks, { id, observedState: 'working' })))
+  }
   assert.equal(Skin.headingSize(skin, 13), 11)
   assert.equal(Skin.headingSize(skin, 20), 22)
 })

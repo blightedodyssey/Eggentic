@@ -78,5 +78,286 @@
     "asleep": [
       "Zzz."
     ]
+  },
+  "creature_lines": {
+    "kernel-kit": {
+      "working": [
+        "Paws on the code.",
+        "Pouncing on the task.",
+        "Unpacking the yarn.",
+        "On it. Whiskers up."
+      ],
+      "waiting": [
+        "Pick a path, please.",
+        "I need your answer.",
+        "Tap an option for me."
+      ],
+      "done": [
+        "Job done. Purr.",
+        "All finished, human.",
+        "Work wrapped up.",
+        "That's my job done."
+      ],
+      "stuck": [
+        "Caught a nasty snag.",
+        "My yarn has a knot."
+      ]
+    },
+    "bytebat": {
+      "working": [
+        "Scanning the code cave.",
+        "Spreading my wings.",
+        "Off into the bits."
+      ],
+      "waiting": [
+        "Tell me which way.",
+        "Need a signal from you.",
+        "Which route? You decide.",
+        "Give me a clue, please."
+      ],
+      "done": [
+        "Flight complete.",
+        "My task is finished.",
+        "Flight job wrapped up."
+      ],
+      "stuck": [
+        "Hit a cave wall.",
+        "The echoes went quiet."
+      ]
+    },
+    "debuggle": {
+      "working": [
+        "Crawling through code.",
+        "Wiggling my antennae.",
+        "Tiny feet, big job.",
+        "Starting the code crawl."
+      ],
+      "waiting": [
+        "Please pick one for me.",
+        "Need your input here.",
+        "Can you check this bit?"
+      ],
+      "done": [
+        "Crawl complete.",
+        "Finished my little job.",
+        "My crawl is finished."
+      ],
+      "stuck": [
+        "I'm a bug, but stuck.",
+        "One leg is caught."
+      ]
+    },
+    "squidlet": {
+      "working": [
+        "Inky is on the job.",
+        "Eight arms, one task.",
+        "Inky is diving in.",
+        "Unrolling the tentacles."
+      ],
+      "waiting": [
+        "Point me to a choice.",
+        "Inky needs your answer.",
+        "Inky needs a decision.",
+        "Pick an option for me."
+      ],
+      "done": [
+        "Inky is finished.",
+        "Tentacle work complete.",
+        "Dive complete.",
+        "Inky's job is done."
+      ],
+      "stuck": [
+        "My arms are tangled.",
+        "A tentacle got caught."
+      ]
+    },
+    "gloop": {
+      "working": [
+        "Squishing into code.",
+        "Starting the goo work.",
+        "Plopping into action.",
+        "Time to ooze through it."
+      ],
+      "waiting": [
+        "Pick a route, please.",
+        "Need your say-so.",
+        "Which blob? You choose.",
+        "Please give me the word."
+      ],
+      "done": [
+        "Goo job complete.",
+        "Finished and wobbly.",
+        "Work squished to done.",
+        "The goo job is over."
+      ],
+      "stuck": [
+        "I'm stuck in the goo.",
+        "I've hit a dry patch."
+      ]
+    },
+    "hoot-loop": {
+      "working": [
+        "Eyes wide, starting now.",
+        "Perching on the task.",
+        "Opening my code eyes.",
+        "A closer look begins."
+      ],
+      "waiting": [
+        "Please make a choice.",
+        "Need your guidance.",
+        "Which one do you want?",
+        "Please answer my hoot."
+      ],
+      "done": [
+        "Night work complete.",
+        "My work is finished.",
+        "Lookout duty finished."
+      ],
+      "stuck": [
+        "Hoo boy, a snag.",
+        "Something's unclear here."
+      ]
+    },
+    "daemon": {
+      "working": [
+        "Phasing into the code.",
+        "Haunting the task.",
+        "Materializing at work.",
+        "Drifting into the task."
+      ],
+      "waiting": [
+        "Give me a direction.",
+        "Need your answer first.",
+        "Please pick a direction.",
+        "I need your reply."
+      ],
+      "done": [
+        "Haunting complete.",
+        "Task finished. Poof.",
+        "Task done. Fade out.",
+        "My shift is finished."
+      ],
+      "stuck": [
+        "Can't phase past this.",
+        "There's a solid wall."
+      ]
+    },
+    "frogram": {
+      "working": [
+        "Hopping into code.",
+        "Starting a code hop.",
+        "Springing into action.",
+        "Starting a little leap."
+      ],
+      "waiting": [
+        "Pick a lily pad.",
+        "Tell me where to hop.",
+        "Which pad? Please pick.",
+        "Give me the go-ahead."
+      ],
+      "done": [
+        "Hop complete.",
+        "Finished the task. Ribbit.",
+        "Leap finished.",
+        "Task done. Ribbit."
+      ],
+      "stuck": [
+        "Stuck in the mud.",
+        "Mud in my toes."
+      ]
+    },
+    "bitbot": {
+      "working": [
+        "Job sequence started.",
+        "Processing the task.",
+        "Job received. Starting.",
+        "Task cycle activated."
+      ],
+      "waiting": [
+        "Input required.",
+        "Awaiting your choice.",
+        "Please select an option.",
+        "Your reply is needed."
+      ],
+      "done": [
+        "Task complete.",
+        "Job sequence ended.",
+        "Job cycle complete.",
+        "Task marked finished."
+      ],
+      "stuck": [
+        "Error. Need assistance.",
+        "Error encountered."
+      ]
+    },
+    "forkfox": {
+      "working": [
+        "Sniffing out the trail.",
+        "Following the code trail.",
+        "Paws on the trail."
+      ],
+      "waiting": [
+        "Which trail? You pick.",
+        "Need your call here.",
+        "Which fork? You pick.",
+        "Need your decision here."
+      ],
+      "done": [
+        "Trail work finished.",
+        "Task done, tail wag.",
+        "Trail job is done."
+      ],
+      "stuck": [
+        "Lost the scent.",
+        "The trail goes cold."
+      ]
+    },
+    "rubber-duck": {
+      "working": [
+        "Quacking into code.",
+        "Paddling into the task.",
+        "Squeak! Starting work."
+      ],
+      "waiting": [
+        "Talk me through it.",
+        "Your turn, please. Quack.",
+        "Pick one for me, please.",
+        "I need your input, quack."
+      ],
+      "done": [
+        "Quack job complete.",
+        "Finished. Back to the tub.",
+        "Paddling job finished.",
+        "Task done. Squeak."
+      ],
+      "stuck": [
+        "Well, that's a quack.",
+        "I'm in a pickle pond."
+      ]
+    },
+    "dragling": {
+      "working": [
+        "Starting my tiny quest.",
+        "Brewing a code spell.",
+        "Firing up the forge.",
+        "A new quest begins."
+      ],
+      "waiting": [
+        "Choose my quest path.",
+        "Need your magic word.",
+        "Choose my next move.",
+        "May I have your answer?"
+      ],
+      "done": [
+        "Quest complete.",
+        "Spell work finished.",
+        "Forge job finished.",
+        "The quest is done."
+      ],
+      "stuck": [
+        "My spark fizzled.",
+        "My fire went out."
+      ]
+    }
   }
 }
