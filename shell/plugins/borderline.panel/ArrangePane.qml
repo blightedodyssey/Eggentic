@@ -125,9 +125,9 @@ Column {
     width: parent.width
     height: visible ? noteLabel.implicitHeight + Style.space(12) : 0
     radius: 0
-    color: offline || link.noteBad ? Look.orangeSurface(Commons.Color.popups) : "transparent"
+    color: offline || link.noteBad ? Look.warningSurface(Commons.Color.popups, Commons.Color.warning) : "transparent"
     border.width: 1
-    border.color: offline || link.noteBad ? Look.orange(Commons.Color.popups) : Look.line(Commons.Color.popups)
+    border.color: offline || link.noteBad ? Look.warning(Commons.Color.popups, Commons.Color.warning) : Look.line(Commons.Color.popups)
 
     PlainText {
       id: noteLabel

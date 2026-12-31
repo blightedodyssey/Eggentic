@@ -256,9 +256,9 @@ Column {
     width: parent.width
     height: visible ? bannerLabel.implicitHeight + Style.space(12) : 0
     radius: 0
-    color: Look.orangeSurface(Commons.Color.popups)
+    color: Look.warningSurface(Commons.Color.popups, Commons.Color.warning)
     border.width: 1
-    border.color: Look.orange(Commons.Color.popups)
+    border.color: Look.warning(Commons.Color.popups, Commons.Color.warning)
 
     PixelIcon {
       id: bannerIcon
@@ -267,7 +267,7 @@ Column {
       anchors.left: parent.left
       anchors.top: parent.top
       anchors.margins: Style.space(8)
-      color: Look.orangeText(Commons.Color.popups)
+      color: Look.warningText(Commons.Color.popups, Commons.Color.warning)
     }
 
     PlainText {

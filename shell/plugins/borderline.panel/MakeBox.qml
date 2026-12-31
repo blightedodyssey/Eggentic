@@ -15,9 +15,9 @@ Rectangle {
 
   height: label.implicitHeight + Style.space(12)
   radius: 0
-  color: warns ? Look.orangeSurface(Commons.Color.popups) : Look.surface(Commons.Color.popups)
+  color: warns ? Look.warningSurface(Commons.Color.popups, Commons.Color.warning) : Look.surface(Commons.Color.popups)
   border.width: 1
-  border.color: warns ? Look.orange(Commons.Color.popups) : Look.line(Commons.Color.popups)
+  border.color: warns ? Look.warning(Commons.Color.popups, Commons.Color.warning) : Look.line(Commons.Color.popups)
 
   MakeLabel {
     id: label

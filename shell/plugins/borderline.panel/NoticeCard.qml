@@ -8,7 +8,7 @@ import "Look.js" as Look
 // One notification. Each kind reads differently at a glance: a plain question
 // has a solid bar in the theme's accent down its side and its state in a filled
 // tag; a card at work stays quiet, with a still hourglass; one that asks for a
-// yes keeps the orange of permissions. The chosen card has a frame of its own
+// yes keeps the warning colour of permissions. The chosen card has a frame of its own
 // outside the card, so it never hides which kind it is. Nothing here moves by
 // itself, and nothing answers the agent.
 Item {
@@ -26,7 +26,7 @@ Item {
 
   readonly property string kind: Notices.cardKind(root.item)
   readonly property bool asks: kind === "question" || kind === "yes"
-  readonly property color kindColor: kind === "yes" ? Look.orange(Commons.Color.popups)
+  readonly property color kindColor: kind === "yes" ? Look.warning(Commons.Color.popups, Commons.Color.warning)
     : kind === "question" ? Commons.Color.accent : Look.line(Commons.Color.popups)
   readonly property int gap: Style.space(3)
 
@@ -71,7 +71,7 @@ Item {
       room: Style.font.body
       x: Style.space(14)
       y: Style.space(10)
-      color: root.kind === "yes" ? Look.orangeText(Commons.Color.popups)
+      color: root.kind === "yes" ? Look.warningText(Commons.Color.popups, Commons.Color.warning)
         : root.kind === "question" ? Commons.Color.accent : Look.quiet(Commons.Color.popups)
       secondColor: root.kind === "working" ? Commons.Color.accent : color
     }
@@ -96,15 +96,15 @@ Item {
           radius: 0
           width: tagText.implicitWidth + Style.space(10)
           height: tagText.implicitHeight + Style.space(2)
-          color: root.kind === "yes" ? Look.orangeSurface(Commons.Color.popups) : Commons.Color.accent
+          color: root.kind === "yes" ? Look.warningSurface(Commons.Color.popups, Commons.Color.warning) : Commons.Color.accent
           border.width: root.kind === "yes" ? 1 : 0
-          border.color: Look.orange(Commons.Color.popups)
+          border.color: Look.warning(Commons.Color.popups, Commons.Color.warning)
 
           PlainText {
             id: tagText
             anchors.centerIn: parent
             text: root.strings.t(Model.stateLabelKey(root.item))
-            color: root.kind === "yes" ? Look.orangeText(Commons.Color.popups)
+            color: root.kind === "yes" ? Look.warningText(Commons.Color.popups, Commons.Color.warning)
               : Look.on(Commons.Color.accent, Commons.Color.popups)
             font.family: Style.font.family
             font.pixelSize: Math.max(10, Style.font.body - 2)
@@ -156,7 +156,7 @@ Item {
         width: parent.width
         wrapMode: Text.WordWrap
         text: root.strings.t(Notices.readKey(root.item))
-        color: root.kind === "yes" ? Look.orangeText(Commons.Color.popups) : Look.quiet(Commons.Color.popups)
+        color: root.kind === "yes" ? Look.warningText(Commons.Color.popups, Commons.Color.warning) : Look.quiet(Commons.Color.popups)
         font.family: Style.font.family
         font.pixelSize: Math.max(10, Style.font.body - 1)
       }
