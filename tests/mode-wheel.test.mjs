@@ -175,7 +175,12 @@ test('the wheel is still: no timer, animation or watching, and only square corne
   assert.ok(!/BorderSurface|CornerRectangle/.test(qml), 'the shell\'s rounded surfaces stay out')
 })
 
-test('Super+E opens the wheel, and the key is free in Omarchy and Border-line', () => {
+// Super+E was free in Omarchy's own bindings when this was written: quattro,
+// read on 2026-12-31 from default/hypr/bindings, binds Super with A, C, D, F,
+// G, H, I, J, K, L, M, O, Q, S, T, U, V, W and X. CI has no Omarchy, so that
+// can't be tested here; fit-desktop.sh refuses on a computer where Super+E is
+// taken.
+test('Super+E opens the wheel, and borderline.lua binds no key twice', () => {
   const lua = readFileSync(new URL('../shell/hypr/borderline.lua', import.meta.url), 'utf8')
   assert.match(lua, /o\.bind\("SUPER \+ E", "[^"]+", \{ panel = "eggentic\.modes" \}\)/)
   const keys = [...lua.matchAll(/o\.bind\("([^"]+)"/g)].map((m) => m[1])
@@ -184,9 +189,20 @@ test('Super+E opens the wheel, and the key is free in Omarchy and Border-line', 
   assert.equal(manifest.id, 'eggentic.modes')
   assert.deepEqual(manifest.kinds, ['overlay'])
   assert.equal(manifest.entryPoints.overlay, 'Wheel.qml')
-  // What Omarchy itself binds to Super and a letter (quattro, read on
-  // 2026-12-31 from default/hypr/bindings), and what the host owns already.
-  const omarchy = 'ACDFGHIJKLMOQSTUVWX'.split('')
-  assert.ok(!omarchy.includes('E'))
-  assert.ok(!['SUPER + A', 'SUPER + L', 'SUPER + D', 'SUPER + TAB'].includes('SUPER + E'))
+})
+
+test('the wheel hands each key to Wheel.js under the name Wheel.js knows', () => {
+  const qml = readFileSync(join(DIR, 'Wheel.qml'), 'utf8')
+  const wants = {
+    escape: ['Qt.Key_Escape'], prev: ['Qt.Key_Left', 'Qt.Key_Up'],
+    next: ['Qt.Key_Right', 'Qt.Key_Down'], enter: ['Qt.Key_Return', 'Qt.Key_Enter'],
+  }
+  for (const [name, qtKeys] of Object.entries(wants)) {
+    const line = qml.split('\n').find((l) => l.includes(`root.key("${name}")`))
+    assert.ok(line, `no key gives ${name}`)
+    for (const k of qtKeys) assert.ok(line.includes(k), `${k} doesn't give ${name}`)
+  }
+  assert.match(qml, /\/\^\[A-Za-z\]\$\/\.test\(event\.text \|\| ""\)\) root\.key\("letter", event\.text\)/)
+  assert.match(qml, /root\.run\(\["on", root\.chosen\.id\]\)/)
+  assert.match(qml, /root\.run\(\["off"\]\)/)
 })

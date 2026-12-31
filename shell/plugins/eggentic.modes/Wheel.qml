@@ -39,9 +39,11 @@ Item {
   readonly property color accent: Commons.Color.menu.selectedText
   readonly property string fontFamily: Style.font.menuFamily
 
-  // Sizes in whole pixels, so that no creature cell is ever blurred.
-  readonly property int tile: Math.max(48, Style.space(64))
-  readonly property int smallCell: Math.floor((root.tile - Style.space(12)) / 8)
+  // Sizes in whole pixels, so that no creature cell is ever blurred. The card
+  // is ring * 2 + tile + a margin, about 7.8 tiles, and stays on the screen.
+  readonly property int room: Math.min(panel.width, panel.height) - Style.gapsOut * 2 - Style.space(48)
+  readonly property int tile: Math.max(32, Math.min(Style.space(64), Math.floor(root.room / 7.8)))
+  readonly property int smallCell: Math.max(2, Math.floor((root.tile - Style.space(12)) / 8))
   readonly property int bigCell: Math.max(4, root.smallCell * 2)
   readonly property int ring: Math.round(root.tile * 3.4)
   readonly property int cardSize: root.ring * 2 + root.tile + Style.space(48)

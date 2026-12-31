@@ -116,6 +116,8 @@ grep -Eqs '^[[:space:]]*require\("default\.hypr\.toggles"\)' "$CONFIG_HOME/hypr/
 command -v borderline >/dev/null || fail "the app is not installed: there is no command borderline. Nothing was changed."
 PANEL=borderline.panel
 on_bar "$PANEL" || fail "the panel is not on the bar. Install it first (./scripts/deploy-local.sh). Nothing was changed."
+omarchy plugin list --json | jq -e '.[] | select(.id == "eggentic.modes") | .enabled' >/dev/null ||
+  fail "the mode wheel is not switched on, so Super+E would do nothing. Install it first (./scripts/deploy-local.sh). Nothing was changed."
 OLD_ERRORS="$(reload)"
 [[ -z "$OLD_ERRORS" ]] || fail "Hyprland already has errors in its settings: $OLD_ERRORS. Nothing was changed."
 TAKEN="$(shortcuts)"

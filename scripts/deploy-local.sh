@@ -61,7 +61,10 @@ mkdir -p "$WHEEL_DST"
 cp -a "$WHEEL_SRC/." "$WHEEL_DST/"
 if command -v omarchy >/dev/null 2>&1; then
   omarchy plugin validate "$WHEEL_DST"
-  [[ "$(omarchy-shell shell listShellConfig 2>/dev/null)" == *'"eggentic.modes"'* ]] || omarchy plugin enable eggentic.modes
+  # The shell learns of a new folder by itself, but maybe not yet.
+  omarchy-shell shell rescanPlugins >/dev/null
+  omarchy plugin list --json | jq -e '.[] | select(.id == "eggentic.modes") | .enabled' >/dev/null ||
+    omarchy plugin enable eggentic.modes
 fi
 
 mkdir -p "$UNIT_DIR"

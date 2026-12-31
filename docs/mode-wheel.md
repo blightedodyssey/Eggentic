@@ -24,7 +24,7 @@ off, and `mode.sh desktop on` back on. Today it does nothing.
 
 `./scripts/deploy-local.sh` installs the wheel as the plugin `eggentic.modes`
 and switches it on, and `./scripts/fit-desktop.sh` gives it Super+E. It refuses
-if Super+E is already taken on the computer. To take it away again:
+if Super+E is already taken on the computer, or the wheel isn't switched on. To take it away again:
 `./scripts/fit-desktop.sh --back`, `omarchy plugin disable eggentic.modes`, and
 remove `~/.config/omarchy/plugins/eggentic.modes`.
 
