@@ -78,3 +78,4 @@ lines up with the point the shell places the piece at.
 - Nothing that looks like Windows: no title-bar buttons, no blue bars.
 - Still in between: one still picture per state, no idle animation.
 - "Needs you" is the loudest thing on screen in every skin.
+- Costume hats never hide ears, horns or antennae: they poke up through the hat.

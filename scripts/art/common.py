@@ -51,6 +51,13 @@ EYES = {
 }
 
 
+# Ears, horns and antennae: columns in row 0 that poke up through the hat.
+EARS = {
+    "bytebat": [2, 7], "kernel-kit": [0, 6], "debuggle": [2, 6], "hoot-loop": [0, 8],
+    "bitbot": [4], "forkfox": [0, 4], "dragling": [1, 6],
+}
+
+
 def slug(name):
     return name.lower().replace(" ", "-")
 
@@ -256,6 +263,30 @@ class Costume:
             skin.add("c_%s_sleep" % s, shade(b, 0.72))
             skin.add("c_%s_sleep_belly" % s, shade(be, 0.72))
 
+    def ears(self, img, rows, s, x0, y0, hy, body, belly):
+        """Ears poke up through the hat, never hidden by it. An ear over the
+        crown comes out of a slit in the crown's top; an ear beside the crown
+        comes up through the brim. Either way the hat stays whole and the ear
+        stands 3 px above the hat."""
+        sk = self.skin
+        w = max(len(r) for r in rows)
+        top = hy - 3
+        hat = {sk.c(v) for v in self.hat_colours.values()}
+        for ex in EARS.get(s, []):
+            col = belly if rows[0][ex] == "+" else body
+            inward = 1 if ex < w / 2 else -1
+            xs = [x0 + ex] if s == "bitbot" else sorted({x0 + ex, x0 + ex + inward})
+            hits = [y for y in range(hy, y0 + 1) if any(img.getpixel((x, y)) in hat for x in xs)]
+            first = hits[0] if hits else y0
+            end = first if first <= hy + 1 else y0          # crown: one row in; brim: all the way down
+            for y in range(top, end + 1):
+                for x in (xs if y > top else [xs[0] if inward > 0 else xs[-1]]):
+                    img.putpixel((x, y), col)
+                if y >= hy:
+                    for x in (xs[0] - 1, xs[-1] + 1):
+                        if 0 <= x < CELL and img.getpixel((x, y)) in hat:
+                            img.putpixel((x, y), sk.c("ink"))
+
     # hooks
     def prop(self, img, state, box):
         pass
@@ -292,6 +323,7 @@ class Costume:
         hy = y0 - len(self.hat_rows) + 1 + (self.hat_sleep_drop if sleep else 0)
         put_rows(img, hx, hy, self.hat_rows, {k: sk.c(v) for k, v in self.hat_colours.items()})
         box.update(hx=hx, hy=hy, hw=hw)
+        self.ears(img, rows, s, x0, y0, hy, body, belly)
         self.prop(img, state, box)
         outline(img, sk.c("ink"))
         self.extra(img, state, box)
