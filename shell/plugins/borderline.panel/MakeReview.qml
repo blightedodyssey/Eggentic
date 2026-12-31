@@ -38,7 +38,7 @@ Column {
     MakeLabel {
       required property var modelData
       width: root.width
-      color: modelData.stops ? Look.orangeText(Commons.Color.popups) : Commons.Color.popups.text
+      color: modelData.stops ? Look.warningText(Commons.Color.popups, Commons.Color.warning) : Commons.Color.popups.text
       text: (modelData.stops ? "\u26A0 " : "") + modelData.text
     }
   }
@@ -112,7 +112,7 @@ Column {
         required property var modelData
         width: root.width
         quiet: true
-        color: modelData.pass ? Look.quiet(Commons.Color.popups) : Look.orangeText(Commons.Color.popups)
+        color: modelData.pass ? Look.quiet(Commons.Color.popups) : Look.warningText(Commons.Color.popups, Commons.Color.warning)
         text: modelData.pass ? "\u2713 " + modelData.name + ": " + modelData.got
           : "\u26A0 " + root.strings.t("make.case.failed").arg(modelData.name).arg(modelData.want).arg(modelData.got)
       }

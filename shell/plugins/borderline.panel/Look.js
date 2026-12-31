@@ -1,8 +1,6 @@
 // The panel's colours that Omarchy has no name for. All of them come from the
-// theme in use, except the orange of warnings and permissions, which means the
-// same in every theme. Free of Qt, so that Node tests can check them.
-
-var DARK = rgb("#A04800"), LIGHT = rgb("#F4B886") // The two shades of orange.
+// theme in use: warnings and permissions take the theme's own warning colour,
+// Omarchy's Color.warning. Free of Qt, so that Node tests can check them.
 
 function channel(v) {
   return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)
@@ -64,27 +62,34 @@ function on(fill, popups) {
   return hex(best)
 }
 
-// The frame of warnings and permissions.
-function orange(popups) {
-  return hex(contrast(LIGHT, popups.background) >= contrast(DARK, popups.background) ? LIGHT : DARK)
-}
-
-// The same as text, which needs more. On a background of middling light it is
-// a little darker or lighter than the frame.
-function orangeText(popups) {
-  var c = rgb(orange(popups))
-  var end = rgb(hex(c) === hex(LIGHT) ? "#ffffff" : "#000000")
+// The theme's warning colour, a little darker on a light panel or lighter on a
+// dark one until it reads on the panel and on a card at least as well as it
+// must. A theme whose warning already reads keeps its very colour.
+function readable(popups, warning, least) {
+  var c = { r: warning.r, g: warning.g, b: warning.b }
+  var end = contrast(rgb("#000000"), popups.background) > contrast(rgb("#ffffff"), popups.background)
+    ? rgb("#000000") : rgb("#ffffff")
   var card = mix(popups.background, popups.text, 0.08)
-  while (Math.min(contrast(c, popups.background), contrast(c, card)) < 4.5 && contrast(c, end) > 1.1) c = mix(c, end, 0.05)
+  for (var i = 0; i < 40 && Math.min(contrast(c, popups.background), contrast(c, card)) < least; i++) c = mix(c, end, 0.05)
   return hex(c)
 }
 
-function orangeSurface(popups) {
-  return hex(mix(popups.background, rgb(orange(popups)), 0.12))
+// The frame of warnings and permissions.
+function warning(popups, theme) {
+  return readable(popups, theme, 3)
+}
+
+// The same as text, which needs more.
+function warningText(popups, theme) {
+  return readable(popups, theme, 4.5)
+}
+
+function warningSurface(popups, theme) {
+  return hex(mix(popups.background, rgb(warning(popups, theme)), 0.12))
 }
 
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
-    contrast: contrast, rgb: rgb, surface: surface, quiet: quiet, line: line, on: on, orange: orange, orangeText: orangeText, orangeSurface: orangeSurface
+    contrast: contrast, rgb: rgb, surface: surface, quiet: quiet, line: line, on: on, warning: warning, warningText: warningText, warningSurface: warningSurface
   }
 }
