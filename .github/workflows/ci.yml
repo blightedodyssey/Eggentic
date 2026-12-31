@@ -21,3 +21,17 @@ jobs:
 
       - name: Run Eggentic checks
         run: ./scripts/check.sh
+
+  theme:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: theme
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Clippy for the wallpaper theme command
+        run: cargo clippy --locked --all-targets -- -D warnings
+
+      - name: Tests for the wallpaper theme command
+        run: cargo test --locked --no-fail-fast -- --nocapture

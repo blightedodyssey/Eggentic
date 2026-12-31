@@ -1,0 +1,674 @@
+{
+  "alpha": {
+    "swatches": [
+      {
+        "color": "#4a4060",
+        "weight": 0.16125
+      },
+      {
+        "color": "#4f6364",
+        "weight": 0.15375
+      },
+      {
+        "color": "#70787b",
+        "weight": 0.13458333333333333
+      },
+      {
+        "color": "#724e7c",
+        "weight": 0.13375
+      },
+      {
+        "color": "#908e8e",
+        "weight": 0.11458333333333333
+      },
+      {
+        "color": "#9c5c94",
+        "weight": 0.1125
+      },
+      {
+        "color": "#b776a2",
+        "weight": 0.095
+      },
+      {
+        "color": "#b5a8a1",
+        "weight": 0.09458333333333334
+      }
+    ],
+    "dark": {
+      "name": "Wallpaper",
+      "dark": true,
+      "ansi": [
+        "#222026",
+        "#cf5963",
+        "#76cf59",
+        "#cfa259",
+        "#5971cf",
+        "#cf59ca",
+        "#59aecf",
+        "#bab9bd",
+        "#5d5b61",
+        "#e48189",
+        "#99e481",
+        "#e4bf81",
+        "#8195e4",
+        "#e481e0",
+        "#81c9e4",
+        "#eae9ed"
+      ],
+      "semantic": {
+        "bg_base": "#110e15",
+        "bg_surface": "#1c1825",
+        "bg_glass": "#110e15b8",
+        "fg_primary": "#eae9ed",
+        "fg_muted": "#88868c",
+        "accent_primary": "#c76ba9",
+        "accent_secondary": "#886bc7",
+        "border_active": [
+          "#c76ba9",
+          "#886bc7",
+          "#c76ba9"
+        ],
+        "border_inactive": "#3b374366",
+        "border_glass": "#eae9ed1a"
+      },
+      "geometry": {
+        "gaps_inner": 4,
+        "gaps_outer": 8,
+        "bar_edge_gap": 5,
+        "bar_dot_gap": 6,
+        "bar_height": 34,
+        "bar_radius": 13,
+        "border_width": 2,
+        "corner_radius": 8,
+        "border_angle_deg": 45
+      },
+      "motion": {
+        "anim_duration_ms": 220,
+        "anim_bezier": [
+          0.16,
+          1,
+          0.3,
+          1
+        ],
+        "anim_fps": 60,
+        "wm_easing": "EaseOutExpo",
+        "workspace_duration_ms": 350
+      },
+      "opacity_active": 1,
+      "opacity_inactive": 0.92,
+      "opacity_shell": 0.85,
+      "font": {
+        "family": "JetBrainsMono Nerd Font Propo",
+        "mono": "CaskaydiaCove NFM",
+        "size": 13
+      }
+    },
+    "light": {
+      "name": "Wallpaper",
+      "dark": false,
+      "ansi": [
+        "#383230",
+        "#9e2e37",
+        "#4a9e2e",
+        "#9e742e",
+        "#2e459e",
+        "#9e2e9a",
+        "#2e7f9e",
+        "#c6c3c2",
+        "#777270",
+        "#871d25",
+        "#37871d",
+        "#875f1d",
+        "#1d3387",
+        "#871d83",
+        "#1d6987",
+        "#f4f2f1"
+      ],
+      "semantic": {
+        "bg_base": "#f4f2f1",
+        "bg_surface": "#e9e5e2",
+        "bg_glass": "#f4f2f1b8",
+        "fg_primary": "#231d1a",
+        "fg_muted": "#817d7b",
+        "accent_primary": "#b94694",
+        "accent_secondary": "#6a46b9",
+        "border_active": [
+          "#b94694",
+          "#6a46b9",
+          "#b94694"
+        ],
+        "border_inactive": "#cbc7c466",
+        "border_glass": "#231d1a1a"
+      },
+      "geometry": {
+        "gaps_inner": 4,
+        "gaps_outer": 8,
+        "bar_edge_gap": 5,
+        "bar_dot_gap": 6,
+        "bar_height": 34,
+        "bar_radius": 13,
+        "border_width": 2,
+        "corner_radius": 8,
+        "border_angle_deg": 45
+      },
+      "motion": {
+        "anim_duration_ms": 220,
+        "anim_bezier": [
+          0.16,
+          1,
+          0.3,
+          1
+        ],
+        "anim_fps": 60,
+        "wm_easing": "EaseOutExpo",
+        "workspace_duration_ms": 350
+      },
+      "opacity_active": 1,
+      "opacity_inactive": 0.92,
+      "opacity_shell": 0.85,
+      "font": {
+        "family": "JetBrainsMono Nerd Font Propo",
+        "mono": "CaskaydiaCove NFM",
+        "size": 13
+      }
+    }
+  },
+  "gradient": {
+    "swatches": [
+      {
+        "color": "#d99648",
+        "weight": 0.13449074074074074
+      },
+      {
+        "color": "#949571",
+        "weight": 0.13194444444444445
+      },
+      {
+        "color": "#a35968",
+        "weight": 0.13148148148148148
+      },
+      {
+        "color": "#605890",
+        "weight": 0.1287037037037037
+      },
+      {
+        "color": "#1e59b7",
+        "weight": 0.12638888888888888
+      },
+      {
+        "color": "#1c96b8",
+        "weight": 0.11736111111111111
+      },
+      {
+        "color": "#e15a44",
+        "weight": 0.1150462962962963
+      },
+      {
+        "color": "#569595",
+        "weight": 0.11458333333333333
+      }
+    ],
+    "dark": {
+      "name": "Wallpaper",
+      "dark": true,
+      "ansi": [
+        "#1e2628",
+        "#cf5b59",
+        "#6bcf59",
+        "#cfae59",
+        "#5966cf",
+        "#cf59bf",
+        "#59cfa6",
+        "#b8bdbe",
+        "#596062",
+        "#e48281",
+        "#90e481",
+        "#e4c881",
+        "#818ce4",
+        "#e481d7",
+        "#81e4c2",
+        "#e9eced"
+      ],
+      "semantic": {
+        "bg_base": "#0c1517",
+        "bg_surface": "#152428",
+        "bg_glass": "#0c1517b8",
+        "fg_primary": "#e9eced",
+        "fg_muted": "#868b8d",
+        "accent_primary": "#e3644f",
+        "accent_secondary": "#4ec3e4",
+        "border_active": [
+          "#e3644f",
+          "#4ec3e4",
+          "#e3644f"
+        ],
+        "border_inactive": "#35424666",
+        "border_glass": "#e9eced1a"
+      },
+      "geometry": {
+        "gaps_inner": 4,
+        "gaps_outer": 8,
+        "bar_edge_gap": 5,
+        "bar_dot_gap": 6,
+        "bar_height": 34,
+        "bar_radius": 13,
+        "border_width": 2,
+        "corner_radius": 8,
+        "border_angle_deg": 45
+      },
+      "motion": {
+        "anim_duration_ms": 220,
+        "anim_bezier": [
+          0.16,
+          1,
+          0.3,
+          1
+        ],
+        "anim_fps": 60,
+        "wm_easing": "EaseOutExpo",
+        "workspace_duration_ms": 350
+      },
+      "opacity_active": 1,
+      "opacity_inactive": 0.92,
+      "opacity_shell": 0.85,
+      "font": {
+        "family": "JetBrainsMono Nerd Font Propo",
+        "mono": "CaskaydiaCove NFM",
+        "size": 13
+      }
+    },
+    "light": {
+      "name": "Wallpaper",
+      "dark": false,
+      "ansi": [
+        "#38302f",
+        "#9e302e",
+        "#3f9e2e",
+        "#9e7f2e",
+        "#2e3a9e",
+        "#9e2e8f",
+        "#2e9e78",
+        "#c8c0bf",
+        "#77706f",
+        "#871e1d",
+        "#2c871d",
+        "#87691d",
+        "#1d2887",
+        "#871d78",
+        "#1d8762",
+        "#f6efee"
+      ],
+      "semantic": {
+        "bg_base": "#f6efee",
+        "bg_surface": "#ede0de",
+        "bg_glass": "#f6efeeb8",
+        "fg_primary": "#231b1a",
+        "fg_muted": "#827a79",
+        "accent_primary": "#dc3d23",
+        "accent_secondary": "#22b4dd",
+        "border_active": [
+          "#dc3d23",
+          "#22b4dd",
+          "#dc3d23"
+        ],
+        "border_inactive": "#cfc2c166",
+        "border_glass": "#231b1a1a"
+      },
+      "geometry": {
+        "gaps_inner": 4,
+        "gaps_outer": 8,
+        "bar_edge_gap": 5,
+        "bar_dot_gap": 6,
+        "bar_height": 34,
+        "bar_radius": 13,
+        "border_width": 2,
+        "corner_radius": 8,
+        "border_angle_deg": 45
+      },
+      "motion": {
+        "anim_duration_ms": 220,
+        "anim_bezier": [
+          0.16,
+          1,
+          0.3,
+          1
+        ],
+        "anim_fps": 60,
+        "wm_easing": "EaseOutExpo",
+        "workspace_duration_ms": 350
+      },
+      "opacity_active": 1,
+      "opacity_inactive": 0.92,
+      "opacity_shell": 0.85,
+      "font": {
+        "family": "JetBrainsMono Nerd Font Propo",
+        "mono": "CaskaydiaCove NFM",
+        "size": 13
+      }
+    }
+  },
+  "halves": {
+    "swatches": [
+      {
+        "color": "#1e64c8",
+        "weight": 0.625
+      },
+      {
+        "color": "#c83232",
+        "weight": 0.375
+      }
+    ],
+    "dark": {
+      "name": "Wallpaper",
+      "dark": true,
+      "ansi": [
+        "#1e2228",
+        "#cf597b",
+        "#59cf78",
+        "#bfcf59",
+        "#598acf",
+        "#bb59cf",
+        "#59c6cf",
+        "#b8babe",
+        "#595d62",
+        "#e4819e",
+        "#81e49b",
+        "#d7e481",
+        "#81aae4",
+        "#d381e4",
+        "#81dde4",
+        "#e9eaed"
+      ],
+      "semantic": {
+        "bg_base": "#0c1117",
+        "bg_surface": "#151d28",
+        "bg_glass": "#0c1117b8",
+        "fg_primary": "#e9eaed",
+        "fg_muted": "#86888d",
+        "accent_primary": "#4e8ce4",
+        "accent_secondary": "#d65c5c",
+        "border_active": [
+          "#4e8ce4",
+          "#d65c5c",
+          "#4e8ce4"
+        ],
+        "border_inactive": "#353c4666",
+        "border_glass": "#e9eaed1a"
+      },
+      "geometry": {
+        "gaps_inner": 4,
+        "gaps_outer": 8,
+        "bar_edge_gap": 5,
+        "bar_dot_gap": 6,
+        "bar_height": 34,
+        "bar_radius": 13,
+        "border_width": 2,
+        "corner_radius": 8,
+        "border_angle_deg": 45
+      },
+      "motion": {
+        "anim_duration_ms": 220,
+        "anim_bezier": [
+          0.16,
+          1,
+          0.3,
+          1
+        ],
+        "anim_fps": 60,
+        "wm_easing": "EaseOutExpo",
+        "workspace_duration_ms": 350
+      },
+      "opacity_active": 1,
+      "opacity_inactive": 0.92,
+      "opacity_shell": 0.85,
+      "font": {
+        "family": "JetBrainsMono Nerd Font Propo",
+        "mono": "CaskaydiaCove NFM",
+        "size": 13
+      }
+    },
+    "light": {
+      "name": "Wallpaper",
+      "dark": false,
+      "ansi": [
+        "#382f2f",
+        "#9e2e4e",
+        "#2e9e4c",
+        "#8f9e2e",
+        "#2e5d9e",
+        "#8b2e9e",
+        "#2e969e",
+        "#c8bfbf",
+        "#776f6f",
+        "#871d3b",
+        "#1d8739",
+        "#78871d",
+        "#1d4987",
+        "#751d87",
+        "#1d7f87",
+        "#f6eeee"
+      ],
+      "semantic": {
+        "bg_base": "#f6eeee",
+        "bg_surface": "#eddede",
+        "bg_glass": "#f6eeeeb8",
+        "fg_primary": "#231a1a",
+        "fg_muted": "#827979",
+        "accent_primary": "#216fde",
+        "accent_secondary": "#cc3333",
+        "border_active": [
+          "#216fde",
+          "#cc3333",
+          "#216fde"
+        ],
+        "border_inactive": "#cfc1c166",
+        "border_glass": "#231a1a1a"
+      },
+      "geometry": {
+        "gaps_inner": 4,
+        "gaps_outer": 8,
+        "bar_edge_gap": 5,
+        "bar_dot_gap": 6,
+        "bar_height": 34,
+        "bar_radius": 13,
+        "border_width": 2,
+        "corner_radius": 8,
+        "border_angle_deg": 45
+      },
+      "motion": {
+        "anim_duration_ms": 220,
+        "anim_bezier": [
+          0.16,
+          1,
+          0.3,
+          1
+        ],
+        "anim_fps": 60,
+        "wm_easing": "EaseOutExpo",
+        "workspace_duration_ms": 350
+      },
+      "opacity_active": 1,
+      "opacity_inactive": 0.92,
+      "opacity_shell": 0.85,
+      "font": {
+        "family": "JetBrainsMono Nerd Font Propo",
+        "mono": "CaskaydiaCove NFM",
+        "size": 13
+      }
+    }
+  },
+  "noise": {
+    "swatches": [
+      {
+        "color": "#8c3ca0",
+        "weight": 0.2
+      },
+      {
+        "color": "#5ab478",
+        "weight": 0.2
+      },
+      {
+        "color": "#e56d28",
+        "weight": 0.10226666666666667
+      },
+      {
+        "color": "#f0dbd2",
+        "weight": 0.10093333333333333
+      },
+      {
+        "color": "#1b1c2e",
+        "weight": 0.1008
+      },
+      {
+        "color": "#0d1422",
+        "weight": 0.0992
+      },
+      {
+        "color": "#f0f0d3",
+        "weight": 0.09906666666666666
+      },
+      {
+        "color": "#e78227",
+        "weight": 0.09773333333333334
+      }
+    ],
+    "dark": {
+      "name": "Wallpaper",
+      "dark": true,
+      "ansi": [
+        "#1e2128",
+        "#cf6059",
+        "#66cf59",
+        "#cfb359",
+        "#5961cf",
+        "#cf59ba",
+        "#59cfab",
+        "#b8babe",
+        "#595c62",
+        "#e48681",
+        "#8ce481",
+        "#e4cc81",
+        "#8188e4",
+        "#e481d3",
+        "#81e4c6",
+        "#e9eaed"
+      ],
+      "semantic": {
+        "bg_base": "#0c1017",
+        "bg_surface": "#151c28",
+        "bg_glass": "#0c1017b8",
+        "fg_primary": "#e9eaed",
+        "fg_muted": "#86888d",
+        "accent_primary": "#eb9547",
+        "accent_secondary": "#b56bc7",
+        "border_active": [
+          "#eb9547",
+          "#b56bc7",
+          "#eb9547"
+        ],
+        "border_inactive": "#353b4666",
+        "border_glass": "#e9eaed1a"
+      },
+      "geometry": {
+        "gaps_inner": 4,
+        "gaps_outer": 8,
+        "bar_edge_gap": 5,
+        "bar_dot_gap": 6,
+        "bar_height": 34,
+        "bar_radius": 13,
+        "border_width": 2,
+        "corner_radius": 8,
+        "border_angle_deg": 45
+      },
+      "motion": {
+        "anim_duration_ms": 220,
+        "anim_bezier": [
+          0.16,
+          1,
+          0.3,
+          1
+        ],
+        "anim_fps": 60,
+        "wm_easing": "EaseOutExpo",
+        "workspace_duration_ms": 350
+      },
+      "opacity_active": 1,
+      "opacity_inactive": 0.92,
+      "opacity_shell": 0.85,
+      "font": {
+        "family": "JetBrainsMono Nerd Font Propo",
+        "mono": "CaskaydiaCove NFM",
+        "size": 13
+      }
+    },
+    "light": {
+      "name": "Wallpaper",
+      "dark": false,
+      "ansi": [
+        "#38382f",
+        "#9e342e",
+        "#3a9e2e",
+        "#9e832e",
+        "#2e369e",
+        "#9e2e8a",
+        "#2e9e7c",
+        "#c8c8bf",
+        "#77776f",
+        "#87231d",
+        "#28871d",
+        "#876d1d",
+        "#1d2487",
+        "#871d74",
+        "#1d8766",
+        "#f6f6ee"
+      ],
+      "semantic": {
+        "bg_base": "#f6f6ee",
+        "bg_surface": "#ededde",
+        "bg_glass": "#f6f6eeb8",
+        "fg_primary": "#23231a",
+        "fg_muted": "#828279",
+        "accent_primary": "#e57a1a",
+        "accent_secondary": "#a246b9",
+        "border_active": [
+          "#e57a1a",
+          "#a246b9",
+          "#e57a1a"
+        ],
+        "border_inactive": "#cfcfc166",
+        "border_glass": "#23231a1a"
+      },
+      "geometry": {
+        "gaps_inner": 4,
+        "gaps_outer": 8,
+        "bar_edge_gap": 5,
+        "bar_dot_gap": 6,
+        "bar_height": 34,
+        "bar_radius": 13,
+        "border_width": 2,
+        "corner_radius": 8,
+        "border_angle_deg": 45
+      },
+      "motion": {
+        "anim_duration_ms": 220,
+        "anim_bezier": [
+          0.16,
+          1,
+          0.3,
+          1
+        ],
+        "anim_fps": 60,
+        "wm_easing": "EaseOutExpo",
+        "workspace_duration_ms": 350
+      },
+      "opacity_active": 1,
+      "opacity_inactive": 0.92,
+      "opacity_shell": 0.85,
+      "font": {
+        "family": "JetBrainsMono Nerd Font Propo",
+        "mono": "CaskaydiaCove NFM",
+        "size": 13
+      }
+    }
+  }
+}
