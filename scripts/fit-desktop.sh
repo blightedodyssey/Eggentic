@@ -2,7 +2,8 @@
 # Gives Border-line its place on the desktop:
 #
 #   ./scripts/fit-desktop.sh          Super+B opens the app, Super+Y its panel in
-#                                     the bar, the app has workspace 6 for itself
+#                                     the bar, Super+E the mode wheel, the app
+#                                     has workspace 6 for itself
 #                                     and is there after the login, and the bar
 #                                     shows the workspace numbers
 #   ./scripts/fit-desktop.sh --back   takes all of that away again
@@ -60,13 +61,13 @@ take_numbers() {
   ! on_bar "$NUMBERS"
 }
 
-# The shortcuts on Super and one of the two keys, as "key: what it does". A
-# shortcut can also go by the place of the key: 56 is B, 29 is Y.
+# The shortcuts on Super and one of the three keys, as "key: what it does". A
+# shortcut can also go by the place of the key: 56 is B, 29 is Y, 26 is E.
 shortcuts() {
   hyprctl binds -j | jq -r '.[]
     | select(.modmask == 64 and (.submap // "") == "")
-    | ({"56": "B", "29": "Y"}[.keycode | tostring] // (.key | ascii_upcase)) as $key
-    | select($key | IN("B", "Y"))
+    | ({"56": "B", "29": "Y", "26": "E"}[.keycode | tostring] // (.key | ascii_upcase)) as $key
+    | select($key | IN("B", "Y", "E"))
     | "Super+\($key): \(.description // .arg // "")"'
 }
 
@@ -89,7 +90,7 @@ put_back() {
   each_bar take_numbers || bad="the workspace numbers are still on the bar"
   rm -f "$FILE" "$FILE.new"
   reload >/dev/null
-  [[ -z "$(shortcuts | grep Border-line)" ]] || bad="the shortcuts are still there"
+  [[ -z "$(shortcuts | grep -E "Border-line|Eggentic")" ]] || bad="the shortcuts are still there"
   [[ -z "$bad" ]] || fail "$bad"
   set -e
 }
@@ -115,6 +116,8 @@ grep -Eqs '^[[:space:]]*require\("default\.hypr\.toggles"\)' "$CONFIG_HOME/hypr/
 command -v borderline >/dev/null || fail "the app is not installed: there is no command borderline. Nothing was changed."
 PANEL=borderline.panel
 on_bar "$PANEL" || fail "the panel is not on the bar. Install it first (./scripts/deploy-local.sh). Nothing was changed."
+omarchy plugin list --json | jq -e '.[] | select(.id == "eggentic.modes") | .enabled' >/dev/null ||
+  fail "the mode wheel is not switched on, so Super+E would do nothing. Install it first (./scripts/deploy-local.sh). Nothing was changed."
 OLD_ERRORS="$(reload)"
 [[ -z "$OLD_ERRORS" ]] || fail "Hyprland already has errors in its settings: $OLD_ERRORS. Nothing was changed."
 TAKEN="$(shortcuts)"
@@ -143,7 +146,7 @@ sed -e "s/@PANEL@/$PANEL/g; s/@WORKSPACE@/$WORKSPACE/g; s/@NUMBERS@/$MISSING/; s
 mv "$FILE.new" "$FILE"
 NEW_ERRORS="$(reload)"
 [[ -z "$NEW_ERRORS" ]] || fail "Hyprland doesn't take the new file: $NEW_ERRORS"
-[[ "$(shortcuts | grep -c Border-line)" == 2 ]] || fail "the shortcuts didn't come up: $(shortcuts)"
+[[ "$(shortcuts | grep -cE "Border-line|Eggentic")" == 3 ]] || fail "the shortcuts didn't come up: $(shortcuts)"
 each_bar put_numbers || fail "the workspace numbers didn't get onto the bar"
 
 echo "FIT_DESKTOP_OK. Back with: ./scripts/fit-desktop.sh --back"

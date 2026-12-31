@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "eggentic.modes",
+  "name": "Eggentic modes",
+  "version": "0.1.0",
+  "author": "eggentic",
+  "description": "The mode wheel: one key shows every mode with its creature, and Enter puts one on.",
+  "kinds": ["overlay"],
+  "entryPoints": {
+    "overlay": "Wheel.qml"
+  }
+}
