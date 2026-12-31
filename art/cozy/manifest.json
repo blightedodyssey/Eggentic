@@ -1,0 +1,978 @@
+{
+  "format": "eggentic-art/1",
+  "skin": "cozy",
+  "scale": "integer, nearest",
+  "palette": [
+    {
+      "slot": "clear",
+      "hex": "#00000000"
+    },
+    {
+      "slot": "ink",
+      "hex": "#33241F"
+    },
+    {
+      "slot": "paper",
+      "hex": "#FFF4E4"
+    },
+    {
+      "slot": "panel",
+      "hex": "#FFF4E4"
+    },
+    {
+      "slot": "panel_edge",
+      "hex": "#74462F"
+    },
+    {
+      "slot": "muted",
+      "hex": "#8E6B58"
+    },
+    {
+      "slot": "needs",
+      "hex": "#F07A2E"
+    },
+    {
+      "slot": "needs_ink",
+      "hex": "#33241F"
+    },
+    {
+      "slot": "done",
+      "hex": "#9DBFA5"
+    },
+    {
+      "slot": "stuck",
+      "hex": "#F0C2B5"
+    },
+    {
+      "slot": "asleep",
+      "hex": "#8E6B58"
+    },
+    {
+      "slot": "wall",
+      "hex": "#F2DCC2"
+    },
+    {
+      "slot": "wall_stripe",
+      "hex": "#EBD0B2"
+    },
+    {
+      "slot": "wall_shadow",
+      "hex": "#D6B494"
+    },
+    {
+      "slot": "wood",
+      "hex": "#B87A56"
+    },
+    {
+      "slot": "wood_dark",
+      "hex": "#74462F"
+    },
+    {
+      "slot": "floor",
+      "hex": "#C68B62"
+    },
+    {
+      "slot": "floor_alt",
+      "hex": "#BC8159"
+    },
+    {
+      "slot": "floor_seam",
+      "hex": "#A26C4A"
+    },
+    {
+      "slot": "rose",
+      "hex": "#E3A091"
+    },
+    {
+      "slot": "rose_light",
+      "hex": "#F0C2B5"
+    },
+    {
+      "slot": "sage",
+      "hex": "#9DBFA5"
+    },
+    {
+      "slot": "sage_dark",
+      "hex": "#6E9A78"
+    },
+    {
+      "slot": "sage_light",
+      "hex": "#B8D4BE"
+    },
+    {
+      "slot": "needs_light",
+      "hex": "#F7A46A"
+    },
+    {
+      "slot": "glow",
+      "hex": "#FFE4A6"
+    },
+    {
+      "slot": "pot",
+      "hex": "#C46A4A"
+    },
+    {
+      "slot": "peach",
+      "hex": "#F4A988"
+    },
+    {
+      "slot": "mint",
+      "hex": "#9FD3B5"
+    },
+    {
+      "slot": "lavender",
+      "hex": "#B9A6E0"
+    },
+    {
+      "slot": "butter",
+      "hex": "#F3D27A"
+    },
+    {
+      "slot": "sky_blue",
+      "hex": "#9CC7E8"
+    },
+    {
+      "slot": "pink",
+      "hex": "#EBA2B4"
+    },
+    {
+      "slot": "drop",
+      "hex": "#9CC7E8"
+    },
+    {
+      "slot": "morning_1",
+      "hex": "#CFE3F0"
+    },
+    {
+      "slot": "morning_2",
+      "hex": "#F6E3C8"
+    },
+    {
+      "slot": "morning_3",
+      "hex": "#F8CDB0"
+    },
+    {
+      "slot": "morning_4",
+      "hex": "#F4B9A6"
+    },
+    {
+      "slot": "day_1",
+      "hex": "#8EC3EA"
+    },
+    {
+      "slot": "day_2",
+      "hex": "#A7D2EF"
+    },
+    {
+      "slot": "day_3",
+      "hex": "#BFDDF2"
+    },
+    {
+      "slot": "day_4",
+      "hex": "#D5E9F5"
+    },
+    {
+      "slot": "evening_1",
+      "hex": "#F7C590"
+    },
+    {
+      "slot": "evening_2",
+      "hex": "#F1A88C"
+    },
+    {
+      "slot": "evening_3",
+      "hex": "#C98DA4"
+    },
+    {
+      "slot": "evening_4",
+      "hex": "#8E7BAA"
+    },
+    {
+      "slot": "night_1",
+      "hex": "#2B2A4A"
+    },
+    {
+      "slot": "night_2",
+      "hex": "#35345A"
+    },
+    {
+      "slot": "night_3",
+      "hex": "#403F68"
+    },
+    {
+      "slot": "night_4",
+      "hex": "#4C4A74"
+    },
+    {
+      "slot": "moon",
+      "hex": "#F6EBCF"
+    }
+  ],
+  "pieces": {
+    "wallpaper": {
+      "file": "wallpaper.png",
+      "size": [
+        640,
+        360
+      ],
+      "anchor": [
+        0,
+        0
+      ],
+      "perches": {
+        "shelf": {
+          "at": [
+            409,
+            247
+          ],
+          "note": "free end of the shelf, right of the plant"
+        },
+        "rug_left": {
+          "at": [
+            253,
+            333
+          ],
+          "note": "on the rug, left"
+        },
+        "rug_right": {
+          "at": [
+            347,
+            333
+          ],
+          "note": "on the rug, right"
+        },
+        "cushion": {
+          "at": [
+            76,
+            322
+          ],
+          "note": "top of the cushion"
+        },
+        "window_sill": {
+          "at": [
+            229,
+            265
+          ],
+          "note": "on the window's sill, with the window drawn behind"
+        }
+      },
+      "floor_top": 285,
+      "slots": [
+        "butter",
+        "floor",
+        "floor_alt",
+        "floor_seam",
+        "ink",
+        "lavender",
+        "pot",
+        "rose",
+        "rose_light",
+        "sage",
+        "sage_dark",
+        "sage_light",
+        "sky_blue",
+        "wall",
+        "wall_stripe",
+        "wood",
+        "wood_dark"
+      ]
+    },
+    "frame": {
+      "file": "frame.png",
+      "size": [
+        24,
+        24
+      ],
+      "nine_slice": [
+        8,
+        8,
+        8,
+        8
+      ],
+      "title_board": {
+        "rect": [
+          2,
+          2,
+          17,
+          6
+        ],
+        "text_slot": "paper"
+      },
+      "slots": [
+        "panel",
+        "panel_edge",
+        "wall_shadow",
+        "wood"
+      ]
+    },
+    "frame_needs": {
+      "file": "frame-needs.png",
+      "size": [
+        24,
+        24
+      ],
+      "nine_slice": [
+        8,
+        8,
+        8,
+        8
+      ],
+      "slots": [
+        "ink",
+        "needs",
+        "needs_light"
+      ]
+    },
+    "window_morning": {
+      "file": "window-morning.png",
+      "size": [
+        114,
+        93
+      ],
+      "anchor": [
+        0,
+        0
+      ],
+      "place_at": [
+        172,
+        177
+      ],
+      "time": "morning",
+      "slots": [
+        "glow",
+        "morning_1",
+        "morning_2",
+        "morning_3",
+        "morning_4",
+        "paper",
+        "rose",
+        "rose_light",
+        "wood",
+        "wood_dark"
+      ]
+    },
+    "window_day": {
+      "file": "window-day.png",
+      "size": [
+        114,
+        93
+      ],
+      "anchor": [
+        0,
+        0
+      ],
+      "place_at": [
+        172,
+        177
+      ],
+      "time": "day",
+      "slots": [
+        "day_1",
+        "day_2",
+        "day_3",
+        "day_4",
+        "glow",
+        "muted",
+        "paper",
+        "rose",
+        "rose_light",
+        "wood",
+        "wood_dark"
+      ]
+    },
+    "window_evening": {
+      "file": "window-evening.png",
+      "size": [
+        114,
+        93
+      ],
+      "anchor": [
+        0,
+        0
+      ],
+      "place_at": [
+        172,
+        177
+      ],
+      "time": "evening",
+      "slots": [
+        "evening_1",
+        "evening_2",
+        "evening_3",
+        "evening_4",
+        "glow",
+        "paper",
+        "rose",
+        "rose_light",
+        "wood",
+        "wood_dark"
+      ]
+    },
+    "window_night": {
+      "file": "window-night.png",
+      "size": [
+        114,
+        93
+      ],
+      "anchor": [
+        0,
+        0
+      ],
+      "place_at": [
+        172,
+        177
+      ],
+      "time": "night",
+      "slots": [
+        "glow",
+        "moon",
+        "night_1",
+        "night_2",
+        "night_3",
+        "night_4",
+        "rose",
+        "rose_light",
+        "wood",
+        "wood_dark"
+      ]
+    },
+    "wall_tile": {
+      "file": "wall-tile.png",
+      "size": [
+        20,
+        285
+      ],
+      "anchor": [
+        0,
+        0
+      ],
+      "note": "wall and skirting; lay at x = 0, 20, 40 ... to widen the wallpaper",
+      "slots": [
+        "wall",
+        "wall_stripe",
+        "wood",
+        "wood_dark"
+      ]
+    },
+    "floor_tile": {
+      "file": "floor-tile.png",
+      "size": [
+        100,
+        18
+      ],
+      "anchor": [
+        0,
+        0
+      ],
+      "note": "lay at x = 0, 100, 200 ... and y = floor_top, +18 ...; it matches the wallpaper's floor",
+      "slots": [
+        "floor",
+        "floor_alt",
+        "floor_seam"
+      ]
+    }
+  },
+  "creatures": {
+    "cell": [
+      24,
+      24
+    ],
+    "anchor": [
+      12,
+      23
+    ],
+    "states": [
+      "working",
+      "waiting",
+      "done",
+      "stuck",
+      "asleep"
+    ],
+    "body_slot": {
+      "bytebat": "sky_blue",
+      "kernel-kit": "lavender",
+      "debuggle": "mint",
+      "squidlet": "lavender",
+      "gloop": "pink",
+      "hoot-loop": "peach",
+      "daemon": "mint",
+      "frogram": "mint",
+      "bitbot": "sky_blue",
+      "forkfox": "peach",
+      "rubber-duck": "butter",
+      "dragling": "butter"
+    },
+    "files": {
+      "bytebat": {
+        "working": "creatures/bytebat-working.png",
+        "waiting": "creatures/bytebat-waiting.png",
+        "done": "creatures/bytebat-done.png",
+        "stuck": "creatures/bytebat-stuck.png",
+        "asleep": "creatures/bytebat-asleep.png"
+      },
+      "kernel-kit": {
+        "working": "creatures/kernel-kit-working.png",
+        "waiting": "creatures/kernel-kit-waiting.png",
+        "done": "creatures/kernel-kit-done.png",
+        "stuck": "creatures/kernel-kit-stuck.png",
+        "asleep": "creatures/kernel-kit-asleep.png"
+      },
+      "debuggle": {
+        "working": "creatures/debuggle-working.png",
+        "waiting": "creatures/debuggle-waiting.png",
+        "done": "creatures/debuggle-done.png",
+        "stuck": "creatures/debuggle-stuck.png",
+        "asleep": "creatures/debuggle-asleep.png"
+      },
+      "squidlet": {
+        "working": "creatures/squidlet-working.png",
+        "waiting": "creatures/squidlet-waiting.png",
+        "done": "creatures/squidlet-done.png",
+        "stuck": "creatures/squidlet-stuck.png",
+        "asleep": "creatures/squidlet-asleep.png"
+      },
+      "gloop": {
+        "working": "creatures/gloop-working.png",
+        "waiting": "creatures/gloop-waiting.png",
+        "done": "creatures/gloop-done.png",
+        "stuck": "creatures/gloop-stuck.png",
+        "asleep": "creatures/gloop-asleep.png"
+      },
+      "hoot-loop": {
+        "working": "creatures/hoot-loop-working.png",
+        "waiting": "creatures/hoot-loop-waiting.png",
+        "done": "creatures/hoot-loop-done.png",
+        "stuck": "creatures/hoot-loop-stuck.png",
+        "asleep": "creatures/hoot-loop-asleep.png"
+      },
+      "daemon": {
+        "working": "creatures/daemon-working.png",
+        "waiting": "creatures/daemon-waiting.png",
+        "done": "creatures/daemon-done.png",
+        "stuck": "creatures/daemon-stuck.png",
+        "asleep": "creatures/daemon-asleep.png"
+      },
+      "frogram": {
+        "working": "creatures/frogram-working.png",
+        "waiting": "creatures/frogram-waiting.png",
+        "done": "creatures/frogram-done.png",
+        "stuck": "creatures/frogram-stuck.png",
+        "asleep": "creatures/frogram-asleep.png"
+      },
+      "bitbot": {
+        "working": "creatures/bitbot-working.png",
+        "waiting": "creatures/bitbot-waiting.png",
+        "done": "creatures/bitbot-done.png",
+        "stuck": "creatures/bitbot-stuck.png",
+        "asleep": "creatures/bitbot-asleep.png"
+      },
+      "forkfox": {
+        "working": "creatures/forkfox-working.png",
+        "waiting": "creatures/forkfox-waiting.png",
+        "done": "creatures/forkfox-done.png",
+        "stuck": "creatures/forkfox-stuck.png",
+        "asleep": "creatures/forkfox-asleep.png"
+      },
+      "rubber-duck": {
+        "working": "creatures/rubber-duck-working.png",
+        "waiting": "creatures/rubber-duck-waiting.png",
+        "done": "creatures/rubber-duck-done.png",
+        "stuck": "creatures/rubber-duck-stuck.png",
+        "asleep": "creatures/rubber-duck-asleep.png"
+      },
+      "dragling": {
+        "working": "creatures/dragling-working.png",
+        "waiting": "creatures/dragling-waiting.png",
+        "done": "creatures/dragling-done.png",
+        "stuck": "creatures/dragling-stuck.png",
+        "asleep": "creatures/dragling-asleep.png"
+      }
+    },
+    "slots": {
+      "creatures/bytebat-working.png": [
+        "ink",
+        "paper",
+        "sky_blue",
+        "wood_dark"
+      ],
+      "creatures/bytebat-waiting.png": [
+        "ink",
+        "needs",
+        "needs_ink",
+        "paper",
+        "sky_blue"
+      ],
+      "creatures/bytebat-done.png": [
+        "done",
+        "ink",
+        "paper",
+        "sky_blue"
+      ],
+      "creatures/bytebat-stuck.png": [
+        "drop",
+        "ink",
+        "paper",
+        "sky_blue",
+        "stuck"
+      ],
+      "creatures/bytebat-asleep.png": [
+        "asleep",
+        "ink",
+        "paper",
+        "sky_blue"
+      ],
+      "creatures/kernel-kit-working.png": [
+        "ink",
+        "lavender",
+        "paper",
+        "wood_dark"
+      ],
+      "creatures/kernel-kit-waiting.png": [
+        "ink",
+        "lavender",
+        "needs",
+        "needs_ink",
+        "paper"
+      ],
+      "creatures/kernel-kit-done.png": [
+        "done",
+        "ink",
+        "lavender",
+        "paper"
+      ],
+      "creatures/kernel-kit-stuck.png": [
+        "drop",
+        "ink",
+        "lavender",
+        "paper",
+        "stuck"
+      ],
+      "creatures/kernel-kit-asleep.png": [
+        "asleep",
+        "ink",
+        "lavender",
+        "paper"
+      ],
+      "creatures/debuggle-working.png": [
+        "ink",
+        "mint",
+        "paper",
+        "wood_dark"
+      ],
+      "creatures/debuggle-waiting.png": [
+        "ink",
+        "mint",
+        "needs",
+        "needs_ink",
+        "paper"
+      ],
+      "creatures/debuggle-done.png": [
+        "done",
+        "ink",
+        "mint",
+        "paper"
+      ],
+      "creatures/debuggle-stuck.png": [
+        "drop",
+        "ink",
+        "mint",
+        "paper",
+        "stuck"
+      ],
+      "creatures/debuggle-asleep.png": [
+        "asleep",
+        "ink",
+        "mint",
+        "paper"
+      ],
+      "creatures/squidlet-working.png": [
+        "ink",
+        "lavender",
+        "paper",
+        "wood_dark"
+      ],
+      "creatures/squidlet-waiting.png": [
+        "ink",
+        "lavender",
+        "needs",
+        "needs_ink",
+        "paper"
+      ],
+      "creatures/squidlet-done.png": [
+        "done",
+        "ink",
+        "lavender",
+        "paper"
+      ],
+      "creatures/squidlet-stuck.png": [
+        "drop",
+        "ink",
+        "lavender",
+        "paper",
+        "stuck"
+      ],
+      "creatures/squidlet-asleep.png": [
+        "asleep",
+        "ink",
+        "lavender",
+        "paper"
+      ],
+      "creatures/gloop-working.png": [
+        "ink",
+        "paper",
+        "pink",
+        "wood_dark"
+      ],
+      "creatures/gloop-waiting.png": [
+        "ink",
+        "needs",
+        "needs_ink",
+        "paper",
+        "pink"
+      ],
+      "creatures/gloop-done.png": [
+        "done",
+        "ink",
+        "paper",
+        "pink"
+      ],
+      "creatures/gloop-stuck.png": [
+        "drop",
+        "ink",
+        "paper",
+        "pink",
+        "stuck"
+      ],
+      "creatures/gloop-asleep.png": [
+        "asleep",
+        "ink",
+        "paper",
+        "pink"
+      ],
+      "creatures/hoot-loop-working.png": [
+        "ink",
+        "paper",
+        "peach",
+        "wood_dark"
+      ],
+      "creatures/hoot-loop-waiting.png": [
+        "ink",
+        "needs",
+        "needs_ink",
+        "paper",
+        "peach"
+      ],
+      "creatures/hoot-loop-done.png": [
+        "done",
+        "ink",
+        "paper",
+        "peach"
+      ],
+      "creatures/hoot-loop-stuck.png": [
+        "drop",
+        "ink",
+        "paper",
+        "peach",
+        "stuck"
+      ],
+      "creatures/hoot-loop-asleep.png": [
+        "asleep",
+        "ink",
+        "paper",
+        "peach"
+      ],
+      "creatures/daemon-working.png": [
+        "ink",
+        "mint",
+        "paper",
+        "wood_dark"
+      ],
+      "creatures/daemon-waiting.png": [
+        "ink",
+        "mint",
+        "needs",
+        "needs_ink",
+        "paper"
+      ],
+      "creatures/daemon-done.png": [
+        "done",
+        "ink",
+        "mint",
+        "paper"
+      ],
+      "creatures/daemon-stuck.png": [
+        "drop",
+        "ink",
+        "mint",
+        "paper",
+        "stuck"
+      ],
+      "creatures/daemon-asleep.png": [
+        "asleep",
+        "ink",
+        "mint",
+        "paper"
+      ],
+      "creatures/frogram-working.png": [
+        "ink",
+        "mint",
+        "paper",
+        "wood_dark"
+      ],
+      "creatures/frogram-waiting.png": [
+        "ink",
+        "mint",
+        "needs",
+        "needs_ink",
+        "paper"
+      ],
+      "creatures/frogram-done.png": [
+        "done",
+        "ink",
+        "mint",
+        "paper"
+      ],
+      "creatures/frogram-stuck.png": [
+        "drop",
+        "ink",
+        "mint",
+        "paper",
+        "stuck"
+      ],
+      "creatures/frogram-asleep.png": [
+        "asleep",
+        "ink",
+        "mint",
+        "paper"
+      ],
+      "creatures/bitbot-working.png": [
+        "ink",
+        "paper",
+        "sky_blue",
+        "wood_dark"
+      ],
+      "creatures/bitbot-waiting.png": [
+        "ink",
+        "needs",
+        "needs_ink",
+        "paper",
+        "sky_blue"
+      ],
+      "creatures/bitbot-done.png": [
+        "done",
+        "ink",
+        "paper",
+        "sky_blue"
+      ],
+      "creatures/bitbot-stuck.png": [
+        "drop",
+        "ink",
+        "paper",
+        "sky_blue",
+        "stuck"
+      ],
+      "creatures/bitbot-asleep.png": [
+        "asleep",
+        "ink",
+        "paper",
+        "sky_blue"
+      ],
+      "creatures/forkfox-working.png": [
+        "ink",
+        "paper",
+        "peach",
+        "wood_dark"
+      ],
+      "creatures/forkfox-waiting.png": [
+        "ink",
+        "needs",
+        "needs_ink",
+        "paper",
+        "peach"
+      ],
+      "creatures/forkfox-done.png": [
+        "done",
+        "ink",
+        "paper",
+        "peach"
+      ],
+      "creatures/forkfox-stuck.png": [
+        "drop",
+        "ink",
+        "paper",
+        "peach",
+        "stuck"
+      ],
+      "creatures/forkfox-asleep.png": [
+        "asleep",
+        "ink",
+        "paper",
+        "peach"
+      ],
+      "creatures/rubber-duck-working.png": [
+        "butter",
+        "ink",
+        "paper",
+        "wood_dark"
+      ],
+      "creatures/rubber-duck-waiting.png": [
+        "butter",
+        "ink",
+        "needs",
+        "needs_ink",
+        "paper"
+      ],
+      "creatures/rubber-duck-done.png": [
+        "butter",
+        "done",
+        "ink",
+        "paper"
+      ],
+      "creatures/rubber-duck-stuck.png": [
+        "butter",
+        "drop",
+        "ink",
+        "paper",
+        "stuck"
+      ],
+      "creatures/rubber-duck-asleep.png": [
+        "asleep",
+        "butter",
+        "ink",
+        "paper"
+      ],
+      "creatures/dragling-working.png": [
+        "butter",
+        "ink",
+        "paper",
+        "wood_dark"
+      ],
+      "creatures/dragling-waiting.png": [
+        "butter",
+        "ink",
+        "needs",
+        "needs_ink",
+        "paper"
+      ],
+      "creatures/dragling-done.png": [
+        "butter",
+        "done",
+        "ink",
+        "paper"
+      ],
+      "creatures/dragling-stuck.png": [
+        "butter",
+        "drop",
+        "ink",
+        "paper",
+        "stuck"
+      ],
+      "creatures/dragling-asleep.png": [
+        "asleep",
+        "butter",
+        "ink",
+        "paper"
+      ]
+    }
+  }
+}
