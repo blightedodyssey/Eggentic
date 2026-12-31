@@ -4,7 +4,7 @@
   "name": "Border-line",
   "version": "0.1.0",
   "author": "eggentic",
-  "description": "Bar indicator and Do / Make / Arrange panel that show what the agents do.",
+  "description": "Bar indicator and a keyboard-driven notification panel that show what the agents do.",
   "kinds": ["bar-widget"],
   "activation": "on-demand",
   "entryPoints": {

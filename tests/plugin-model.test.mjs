@@ -295,3 +295,135 @@ test('every string key the model can return exists, and the plugin ships no samp
     assert.doesNotMatch(readFileSync(new URL(file, dir), 'utf8'), /fixture|sample/i, file)
   }
 })
+
+// The panel as a notification centre run from the keyboard (Notices.js).
+const Notices = require('../shell/plugins/borderline.panel/Notices.js')
+const Pixels = require('../shell/plugins/borderline.panel/Pixels.js')
+const panelDir = new URL('../shell/plugins/borderline.panel/', import.meta.url)
+const readView = (f) => readFileSync(new URL(f, panelDir), 'utf8')
+const { KEY } = Notices
+
+test('every step of the panel has a key: open is Super+Y, then move, read, dismiss and close', () => {
+  const at = (k, mods = 0) => Notices.keyAction(k, mods)
+  for (const k of [KEY.DOWN, KEY.J, KEY.TAB]) assert.equal(at(k), 'down')
+  for (const k of [KEY.UP, KEY.K, KEY.BACKTAB]) assert.equal(at(k), 'up')
+  assert.equal(at(KEY.HOME), 'first')
+  assert.equal(at(KEY.END), 'last')
+  for (const k of [KEY.RETURN, KEY.ENTER, KEY.SPACE]) assert.equal(at(k), 'read')
+  for (const k of [KEY.D, KEY.DELETE, KEY.BACKSPACE]) assert.equal(at(k), 'dismiss')
+  assert.equal(at(KEY.U), 'undo')
+  for (const k of [KEY.ESCAPE, KEY.Q]) assert.equal(at(k), 'close')
+  // Shift+Tab comes as its own key, and Shift on a letter changes nothing.
+  assert.equal(at(KEY.J, 0x02000000), 'down')
+  const binds = readFileSync(new URL('../shell/hypr/borderline.lua', import.meta.url), 'utf8')
+  assert.match(binds, /o\.bind\("SUPER \+ Y", [^\n]*panel = "@PANEL@"/, 'Super+Y opens the panel')
+})
+
+test('with Super, Ctrl or Alt held, a key is left to the desktop', () => {
+  for (const mod of [Notices.META, Notices.CTRL, Notices.ALT]) {
+    for (const k of Object.keys(Notices.KEYMAP)) assert.equal(Notices.keyAction(Number(k), mod), '', `key ${k}`)
+  }
+})
+
+test('no key and no part of the panel can answer or approve for an agent', () => {
+  const actions = new Set(Object.values(Notices.KEYMAP))
+  assert.deepEqual([...actions].sort(), ['back', 'close', 'dismiss', 'down', 'first', 'go', 'last', 'read', 'refresh', 'undo', 'up'])
+  // Y, N, A and Enter's neighbours do nothing, so a yes can't slip in.
+  for (const ch of 'YNA') assert.equal(Notices.keyAction(ch.charCodeAt(0), 0), '')
+  for (const f of ['PanelContent.qml', 'NoticeCard.qml', 'KeyHints.qml', 'BarWidget.qml', 'Notices.js']) {
+    assert.doesNotMatch(readView(f), /signal\s+\w*(approve|allow|accept|answer|yes|reply)/i, f)
+  }
+  assert.equal(Model.buildClientFrame('approve'), null)
+  assert.equal(Model.buildClientFrame('dismiss'), null, 'dismissing stays in the panel and never reaches the service')
+})
+
+test('a plain question never looks like a card that is still working', () => {
+  const [question, working, yes, done] = Model.sanitizeItems([
+    { id: 'q', observedState: 'blocked' },
+    { id: 'w', observedState: 'working' },
+    { id: 'y', observedState: 'blocked', trustedStructuredApproval: true },
+    { id: 'd', observedState: 'done' }
+  ])
+  assert.equal(Notices.cardKind(question), 'question')
+  assert.equal(Notices.cardKind(working), 'working')
+  assert.equal(Notices.cardKind(yes), 'yes')
+  assert.equal(Notices.cardKind(done), 'done')
+  const icons = [question, working, yes, done].map(Notices.iconOf)
+  assert.equal(new Set(icons).size, 4, 'each kind has an icon of its own')
+  for (const name of Object.values(Notices.ICON)) assert.ok(Pixels.has(name), name)
+  const card = readView('NoticeCard.qml')
+  // The question has a bar in the accent and a filled tag; work has neither.
+  assert.match(card, /visible: root\.kind === "question"[\s\S]{0,120}color: Commons\.Color\.accent/)
+  assert.match(card, /readonly property bool asks: kind === "question" \|\| kind === "yes"/)
+  assert.notEqual(Notices.readKey(question), Notices.readKey(working))
+})
+
+test('nothing in the notification centre moves by itself', () => {
+  for (const f of ['NoticeCard.qml', 'KeyHints.qml']) {
+    assert.doesNotMatch(readView(f), /\b(Timer|Animation|Behavior|Canvas|ShaderEffect)\b/, f)
+  }
+})
+
+test('a dismissed card stays hidden only while it is the same card', () => {
+  const frame = (state, summary) => Model.parseIpcFrame(JSON.stringify({
+    protocol: Model.IPC_PROTOCOL, kind: 'queue_snapshot', epoch: 1, stale: false,
+    items: [
+      { id: 'app-a/1', project_id: 'p', agent_name: 'one', state, summary },
+      { id: 'app-a/2', project_id: 'p', agent_name: 'two', state: 'working', summary: 'tests' }
+    ]
+  })).items
+  let items = frame('blocked', 'which port?')
+  let gone = Notices.dismiss({}, items[0])
+  assert.equal(Notices.visible(items, gone).length, 1)
+  assert.equal(Notices.hiddenCount(items, gone), 1)
+  assert.equal(Model.countActionable(Notices.visible(items, gone)), 0, 'the bar stops counting it')
+  // The same card on the next snapshot stays hidden.
+  items = frame('blocked', 'which port?')
+  gone = Notices.prune(items, gone)
+  assert.equal(Notices.hiddenCount(items, gone), 1)
+  // A new question from the same agent comes back.
+  items = frame('blocked', 'which branch?')
+  gone = Notices.prune(items, gone)
+  assert.equal(Notices.hiddenCount(items, gone), 0)
+  assert.deepEqual(gone, {}, 'the set never keeps marks of cards that are gone')
+  // Dismissing leaves the old set as it was, so QML sees a new one.
+  const before = {}
+  Notices.dismiss(before, items[0])
+  assert.deepEqual(before, {})
+})
+
+test('the choice moves one card at a time, stops at the ends, and follows its card', () => {
+  assert.equal(Notices.moved(3, 0, 'down'), 1)
+  assert.equal(Notices.moved(3, 2, 'down'), 2)
+  assert.equal(Notices.moved(3, 0, 'up'), 0)
+  assert.equal(Notices.moved(3, 1, 'last'), 2)
+  assert.equal(Notices.moved(3, 2, 'first'), 0)
+  assert.equal(Notices.moved(0, 0, 'down'), -1)
+  const items = [{ key: 'a' }, { key: 'b' }, { key: 'c' }]
+  assert.equal(Notices.chosenIndex(items, 'c', 0), 2)
+  assert.equal(Notices.chosenIndex(items, 'gone', 5), 2, 'a card that went away passes the choice on')
+  assert.equal(Notices.chosenIndex([], 'a', 0), -1)
+})
+
+test('the hints show only keys that do something now, and all of their words exist', () => {
+  const strings = JSON.parse(readView('i18n/en.json'))
+  const all = Notices.hints({ count: 3, reading: true, hidden: 1, canGo: true, canGoBack: true })
+  assert.deepEqual(all.map((h) => h.keys), ['\u2191\u2193', 'Enter', 'D', 'U', 'G', 'B', 'R', 'Esc'])
+  for (const h of all.concat(Notices.hints({ count: 1 }))) assert.ok(strings[h.what], h.what)
+  assert.deepEqual(Notices.hints({ count: 0 }).map((h) => h.keys), ['R', 'Esc'])
+  for (const state of ['blocked', 'working', 'idle', 'done', 'unknown']) {
+    const [item] = Model.sanitizeItems([{ id: 'x', observedState: state }])
+    assert.ok(strings[Notices.readKey(item)], state)
+  }
+  assert.ok(strings['panel.hidden'].one && strings['panel.hidden'].other)
+})
+
+test('Make and Arrange are switched off, and their code stays', () => {
+  assert.deepEqual(Model.shownVerbs(false), ['do'])
+  assert.equal(Model.shownVerb('make', false), 'do')
+  assert.equal(Model.shownVerb('arrange', undefined), 'do')
+  assert.equal(Model.shownVerb('make', true), 'make')
+  assert.deepEqual(Model.shownVerbs(true), Model.VERBS)
+  assert.match(readView('BarWidget.qml'), /property bool moreTabs: setting\("moreTabs", false\) === true/)
+  for (const f of ['MakeContent.qml', 'MakeLink.qml', 'ArrangePane.qml', 'ArrangeLink.qml']) assert.ok(readView(f).length > 0, f)
+})
