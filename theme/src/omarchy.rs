@@ -3,15 +3,21 @@
 //!
 //! The colours come from the same engine as Waifer's own themes (`extract`, `modes`,
 //! `presets`), then go through [`readable`](crate::readable) so every text and terminal colour
-//! reads on the background. The folder follows Omarchy 3.8's theme layout: `colors.toml` (which
-//! `omarchy-theme-set-templates` turns into the Ghostty, Alacritty, Kitty, btop, Hyprland, Mako,
-//! Walker, Waybar and other configs), the wallpaper in `backgrounds/`, and `preview.png` for the
-//! theme picker. Dark only: no `light.mode` is written.
+//! reads on the background. The folder works on both kinds of Omarchy:
 //!
-//! Square corners: Omarchy already draws Hyprland windows, Waybar, Mako, SwayOSD and Hyprlock
-//! square; the theme's `hyprland.conf` also squares popped windows (rounded 8 by default), and
-//! when Omarchy's screen-share picker template is installed its rendered copy has every radius set
-//! to 0.
+//! - `colors.toml` holds the colours twice: by name (`muted`, `red`, `bright_red` and so on, as
+//!   Omarchy quattro's themes have them) and as `color0` to `color15` (Omarchy 3.x). Each Omarchy
+//!   renders its terminal, Hyprland, bar and other configs from the keys it knows; quattro gives
+//!   the names precedence, and both say the same. See [`omarchy_colors`](crate::omarchy_colors).
+//! - `hyprland.lua` (quattro, whose Hyprland settings are Lua) and `hyprland.conf` (3.x): the
+//!   border colours and square corners, popped windows included.
+//! - the wallpaper in `backgrounds/`, and `preview.png` for the theme picker.
+//!
+//! Dark only: no `light.mode` is written, and `mode = "dark"` is.
+//!
+//! Square corners: Omarchy already draws windows, the bar and its popups square; the theme's
+//! Hyprland file also squares popped windows (rounded 8 by default), and when Omarchy's
+//! screen-share picker template is installed its rendered copy has every radius set to 0.
 
 use std::path::{Path, PathBuf};
 
@@ -24,6 +30,7 @@ use crate::decode::{decode_file, RgbaImage};
 use crate::extract::extract_swatches;
 use crate::modes::{theme_from_swatches_mode, Mode, Tuning};
 use crate::presets;
+use crate::omarchy_colors;
 use crate::readable::{faint, readable, sink, TEXT_MIN};
 
 /// Omarchy's template for the screen-share picker, relative to its install folder.
@@ -111,16 +118,83 @@ pub fn palette(theme: &Value) -> Result<Palette, String> {
     Ok(Palette { accent, cursor: fg, foreground: fg, background: bg, selection_foreground: fg, selection_background, colors })
 }
 
-/// `colors.toml` as Omarchy's themes write it.
+/// The ANSI number behind each of quattro's colour names, in the order its themes list them.
+const NAMED: [(&str, usize); 12] = [
+    ("red", 1),
+    ("green", 2),
+    ("yellow", 3),
+    ("blue", 4),
+    ("magenta", 5),
+    ("cyan", 6),
+    ("bright_red", 9),
+    ("bright_green", 10),
+    ("bright_yellow", 11),
+    ("bright_blue", 12),
+    ("bright_magenta", 13),
+    ("bright_cyan", 14),
+];
+
+/// `colors.toml` for both kinds of Omarchy. First the names quattro's themes use, which it reads
+/// ahead of the old keys: `muted` is colour 8, `selection` the selection background and
+/// `bright_foreground` the cursor (quattro takes its cursor and selected text from it), and the
+/// twelve hues are colours 1-6 and 9-14. Then the 22 keys of Omarchy 3.x, the same colours again.
+/// Quattro's own resolver ([`omarchy_colors::palette_from_toml`]) reads this back as the same
+/// palette, but for colours 0 and 7: Omarchy always shows the background and foreground there.
 pub fn colors_toml(p: &Palette) -> String {
-    let mut out = String::new();
+    let mut out = String::from("mode = \"dark\"\n\n");
+    let line = |out: &mut String, k: &str, c: Rgb| out.push_str(&format!("{k} = \"{}\"\n", c.hex()));
+    line(&mut out, "accent", p.accent);
+    line(&mut out, "selection", p.selection_background);
+    line(&mut out, "muted", p.colors[8]);
+    out.push('\n');
+    line(&mut out, "background", p.background);
+    line(&mut out, "foreground", p.foreground);
+    line(&mut out, "bright_foreground", p.cursor);
+    out.push('\n');
+    for (i, (k, n)) in NAMED.iter().enumerate() {
+        if i == 6 {
+            out.push('\n');
+        }
+        line(&mut out, k, p.colors[*n]);
+    }
+    out.push_str("\n# The same colours for Omarchy 3.x.\n");
     for (i, (k, c)) in p.entries().iter().enumerate() {
         if i == 6 {
             out.push('\n');
         }
-        out.push_str(&format!("{k} = \"{}\"\n", c.hex()));
+        line(&mut out, k, *c);
     }
     out
+}
+
+/// The palette quattro shows for `p` once written: colour 0 is the background and colour 7 the
+/// foreground, whatever the theme says (Omarchy's `resolveColors`).
+pub fn as_omarchy_shows(p: &Palette) -> Palette {
+    let mut q = p.clone();
+    q.colors[0] = p.background;
+    q.colors[7] = p.foreground;
+    q
+}
+
+/// The theme's `hyprland.lua`, for Omarchy quattro, which loads it after its own settings. Like
+/// `hyprland.conf` it takes the place of the file Omarchy renders from its template
+/// (`default/themed/hyprland.lua.tpl`), so it keeps that template's border colours (the accent,
+/// and its default grey for inactive windows) and adds the square corners.
+pub fn hyprland_lua(p: &Palette) -> String {
+    format!(
+        "-- Written by eggentic-theme. Omarchy quattro loads this after its own settings.\n\
+         local active_border_color = \"{}\"\n\
+         local inactive_border_color = \"rgba(595959aa)\"\n\n\
+         hl.config({{\n\
+         \x20 general = {{\n    col = {{\n      active_border = active_border_color,\n      inactive_border = inactive_border_color,\n    }},\n  }},\n\n\
+         \x20 group = {{\n    col = {{\n      border_active = active_border_color,\n      border_inactive = inactive_border_color,\n    }},\n  }},\n\n\
+         \x20 -- Square corners everywhere.\n\
+         \x20 decoration = {{\n    rounding = 0,\n  }},\n\
+         }})\n\n\
+         -- Popped windows too (Omarchy rounds those by 8).\n\
+         o.window({{ tag = \"pop\" }}, {{ rounding = 0 }})\n",
+        p.accent.hex()
+    )
 }
 
 /// The theme's `hyprland.conf`. A theme that ships one replaces the one Omarchy renders from its
@@ -134,18 +208,81 @@ pub fn hyprland_conf(p: &Palette) -> String {
     )
 }
 
-/// Fills an Omarchy template as `omarchy-theme-set-templates` does (`{{ key }}`,
-/// `{{ key_strip }}` without the `#`, `{{ key_rgb }}` as `r,g,b`), then sets every CSS
-/// `border-radius` to 0.
-pub fn render_template(tpl: &str, p: &Palette) -> String {
-    let mut s = tpl.to_string();
-    for (k, c) in p.entries() {
-        let hex = c.hex();
-        s = s.replace(&format!("{{{{ {k} }}}}"), &hex);
-        s = s.replace(&format!("{{{{ {k}_strip }}}}"), &hex[1..]);
-        s = s.replace(&format!("{{{{ {k}_rgb }}}}"), &format!("{},{},{}", c.r, c.g, c.b));
+/// Fills an Omarchy template as `omarchy-theme-set-templates` does, from the whole palette
+/// Omarchy would resolve from this theme's `colors.toml` (`{{ key }}`, `{{ key_strip }}` without
+/// the `#`, `{{ key_rgb }}` as `r,g,b`, and `{{ mix a b 15% }}`), then sets every CSS
+/// `border-radius` to 0. A placeholder it can't fill is an error, so a template that needs more
+/// than this is left to Omarchy.
+pub fn render_template(tpl: &str, p: &Palette) -> Result<String, String> {
+    let colors = omarchy_colors::resolve(&omarchy_colors::parse(&colors_toml(p)), false);
+    let mut out = String::with_capacity(tpl.len());
+    for (i, line) in tpl.split('\n').enumerate() {
+        if i > 0 {
+            out.push('\n');
+        }
+        out.push_str(&render_line(line, &colors)?);
     }
-    square_corners(&s)
+    Ok(square_corners(&out))
+}
+
+fn rgb_string(hex: &str) -> Option<String> {
+    parse_hex(hex).ok().filter(|_| hex.len() == 7).map(|(c, _)| format!("{},{},{}", c.r, c.g, c.b))
+}
+
+fn token_value(token: &str, colors: &std::collections::HashMap<String, String>) -> Option<String> {
+    let inner = token.strip_prefix("{{ ")?.strip_suffix(" }}")?;
+    if let Some(v) = colors.get(inner) {
+        return Some(v.clone());
+    }
+    if let Some(k) = inner.strip_suffix("_strip") {
+        if let Some(v) = colors.get(k) {
+            return Some(v.trim_start_matches('#').to_string());
+        }
+    }
+    if let Some(k) = inner.strip_suffix("_rgb") {
+        if let Some(v) = colors.get(k) {
+            return rgb_string(v);
+        }
+    }
+    let words: Vec<&str> = inner.split_whitespace().collect();
+    if let ["mix" | "mix_strip" | "mix_rgb", a, b, amount] = words.as_slice() {
+        let (a, b) = (parse_hex(colors.get(*a)?).ok()?.0, parse_hex(colors.get(*b)?).ok()?.0);
+        let t = match amount.strip_suffix('%') {
+            Some(n) => n.parse::<f64>().ok()? / 100.0,
+            None => {
+                let n = amount.parse::<f64>().ok()?;
+                if n > 1.0 { n / 100.0 } else { n }
+            }
+        }
+        .clamp(0.0, 1.0);
+        let m = |x: u8, y: u8| (x as f64 * (1.0 - t) + y as f64 * t + 0.5) as u8;
+        let hex = Rgb::new(m(a.r, b.r), m(a.g, b.g), m(a.b, b.b)).hex();
+        return match words[0] {
+            "mix" => Some(hex),
+            "mix_strip" => Some(hex[1..].to_string()),
+            _ => rgb_string(&hex),
+        };
+    }
+    None
+}
+
+fn render_line(line: &str, colors: &std::collections::HashMap<String, String>) -> Result<String, String> {
+    let mut out = String::with_capacity(line.len());
+    let mut rest = line;
+    while let Some(open) = rest.find("{{") {
+        let Some(span) = rest[open + 2..].find("}}") else { break };
+        let token = &rest[open..open + 2 + span + 2];
+        match token_value(token, colors) {
+            Some(v) => {
+                out.push_str(&rest[..open]);
+                out.push_str(&v);
+                rest = &rest[open + token.len()..];
+            }
+            None => return Err(format!("the template has {token}, which this can't fill")),
+        }
+    }
+    out.push_str(rest);
+    Ok(out)
 }
 
 /// Every `border-radius: ...;` in a stylesheet becomes `border-radius: 0;`.
@@ -243,12 +380,16 @@ pub fn write(wallpaper: &Path, dir: &Path, opts: &Options, force: bool, share_pi
         Ok(())
     };
     put("colors.toml", colors_toml(&pal))?;
+    put("hyprland.lua", hyprland_lua(&pal))?;
     put("hyprland.conf", hyprland_conf(&pal))?;
     let mut notes = Vec::new();
     match share_picker {
         Some(tpl) => {
             let text = std::fs::read_to_string(tpl).map_err(|e| io(tpl, e))?;
-            put("hyprland-preview-share-picker.css", render_template(&text, &pal))?;
+            match render_template(&text, &pal) {
+                Ok(css) => put("hyprland-preview-share-picker.css", css)?,
+                Err(e) => notes.push(format!("Omarchy's {SHARE_PICKER_TEMPLATE} was left to Omarchy ({e}), so the screen-share picker keeps its own corners")),
+            }
         }
         None => notes.push(format!("Omarchy's {SHARE_PICKER_TEMPLATE} was not found, so the screen-share picker keeps its 5 px corners")),
     }
