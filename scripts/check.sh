@@ -18,10 +18,12 @@ go run ./cmd/borderline-panel measure >/dev/null
 echo "[3/9] Plugin model tests"
 node --test tests/plugin-model.test.mjs tests/arrange-model.test.mjs tests/look.test.mjs tests/sharp-look.test.mjs tests/look-script.test.mjs
 node --test tests/egg.test.mjs
+node --test tests/mode-wheel.test.mjs
 
 echo "[4/9] Omarchy plugin validation"
 if command -v omarchy >/dev/null 2>&1; then
   omarchy plugin validate shell/plugins/borderline.panel
+  omarchy plugin validate shell/plugins/eggentic.modes
 else
   echo "  skipped (omarchy CLI not installed in this environment)"
 fi
@@ -40,7 +42,7 @@ while IFS= read -r f; do
     echo "FAIL: $f has $lines lines (limit: 500)" >&2
     exit 1
   fi
-done < <(find cmd internal shell/plugins/borderline.panel -type f \( -name '*.go' -o -name '*.js' -o -name '*.qml' \) | sort)
+done < <(find cmd internal shell/plugins -type f \( -name '*.go' -o -name '*.js' -o -name '*.qml' \) | sort)
 
 echo "[7/9] QML Text.PlainText guard"
 while IFS= read -r f; do
@@ -51,7 +53,7 @@ while IFS= read -r f; do
     echo "FAIL: raw Text{} found in $f; use PlainText instead" >&2
     exit 1
   fi
-done < <(find shell/plugins/borderline.panel -type f -name '*.qml' | sort)
+done < <(find shell/plugins -type f -name '*.qml' | sort)
 
 echo "[8/9] Public release redaction audit"
 REDACT_RE='(/home/[a-zA-Z0-9._-]+/|[A-Za-z]:\\Users\\|[A-Za-z0-9-]+\.ts\.net|\b192\.168\.[0-9]+\.[0-9]+\b|\b10\.[0-9]+\.[0-9]+\.[0-9]+\b|BEGIN [A-Z ]*PRIVATE KEY|ghp_[A-Za-z0-9]{10,}|sk-[A-Za-z0-9]{10,})'
