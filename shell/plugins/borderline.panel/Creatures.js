@@ -52,6 +52,7 @@ var CREATURES = [
   },
   {
     "name": "Squidlet",
+    "label": "Inky",
     "rows": [
       "...###...",
       ".#######.",
@@ -175,6 +176,20 @@ var CREATURES = [
       ".#++++##..",
       "..#..#...."
     ]
+  },
+  {
+    "name": "Patch",
+    "rows": [
+      ".#####....",
+      "####++#...",
+      "##.#.+#...",
+      "###+###..#",
+      "#######.##",
+      "#.#######.",
+      ".####+#+#.",
+      ".########.",
+      ".#.#..#.#."
+    ]
   }
 ]
 
@@ -233,6 +248,12 @@ function has(name) {
   return find(name) !== null
 }
 
+// The name people see: the label where there is one, and the id otherwise.
+function label(name) {
+  var c = find(name)
+  return c !== null && typeof c.label === "string" ? c.label : name
+}
+
 function rows(name) {
   var c = find(name)
   return c !== null ? c.rows : []
@@ -288,7 +309,7 @@ function parseToday(text, now) {
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
     CREATURES: CREATURES, FRAMES: FRAMES, FRAME_MS: FRAME_MS, FRESH_MS: FRESH_MS,
-    find: find, has: has, rows: rows, frame: frame, width: width, cells: cells,
+    find: find, has: has, label: label, rows: rows, frame: frame, width: width, cells: cells,
     cellSize: cellSize, parseToday: parseToday
   }
 }

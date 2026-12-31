@@ -1,4 +1,4 @@
-// The egg in the bar: twelve creatures drawn ahead of time, a short hatch once a
+// The egg in the bar: thirteen creatures drawn ahead of time, a short hatch once a
 // login, well after the desktop is up, and nothing that keeps moving.
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -13,10 +13,10 @@ const dir = new URL('../shell/plugins/borderline.panel/', import.meta.url)
 const hatchling = readFileSync(new URL('Hatchling.qml', dir), 'utf8')
 const bar = readFileSync(new URL('BarWidget.qml', dir), 'utf8')
 
-test('twelve creatures, each a whole grid in the two colours', () => {
-  assert.equal(Creatures.CREATURES.length, 12)
+test('thirteen creatures, each a whole grid in the two colours', () => {
+  assert.equal(Creatures.CREATURES.length, 13)
   const names = Creatures.CREATURES.map((c) => c.name)
-  assert.equal(new Set(names).size, 12)
+  assert.equal(new Set(names).size, 13)
   for (const c of Creatures.CREATURES) {
     assert.equal(c.rows.length, 9, c.name)
     for (const row of c.rows) {
@@ -26,6 +26,23 @@ test('twelve creatures, each a whole grid in the two colours', () => {
     const cells = Creatures.cells(c.rows)
     assert.ok(cells.some((x) => x.second) && cells.some((x) => !x.second), `${c.name} wears both colours`)
   }
+})
+
+test('the twelve keep their order and the dog comes last, so the egg can hatch it', () => {
+  assert.deepEqual(Creatures.CREATURES.map((c) => c.name), ['Bytebat', 'Kernel Kit', 'Debuggle', 'Squidlet', 'Gloop',
+    'Hoot Loop', 'Daemon', 'Frogram', 'Bitbot', 'Forkfox', 'Rubber Duck', 'Dragling', 'Patch'])
+  assert.ok(Creatures.has('Patch'))
+  assert.equal(Creatures.width(Creatures.rows('Patch')), 10)
+  const now = 1_800_000_000_000
+  assert.equal(Creatures.parseToday(JSON.stringify({ name: 'Patch', at: now }), now).ok, true)
+})
+
+test('Squidlet is shown as Inky and keeps its id', () => {
+  assert.equal(Creatures.label('Squidlet'), 'Inky')
+  assert.equal(Creatures.has('Inky'), false)
+  const now = 1_800_000_000_000
+  assert.equal(Creatures.parseToday(JSON.stringify({ name: 'Squidlet', at: now }), now).name, 'Squidlet')
+  for (const c of Creatures.CREATURES) if (c.name !== 'Squidlet') assert.equal(Creatures.label(c.name), c.name)
 })
 
 test('the hatch starts from the bar\'s own egg', () => {

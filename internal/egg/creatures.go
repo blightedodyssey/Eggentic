@@ -6,13 +6,28 @@ package egg
 // shell/plugins/borderline.panel/Creatures.js for the bar; a test keeps the two
 // the same.
 
-// Creature is one kind that can hatch.
+// Creature is one kind that can hatch. Name is its id: the collection keeps it,
+// so it never changes. Label gives the name people see.
 type Creature struct {
 	Name string
 	Rows []string
 }
 
-// Creatures are the first twelve, in the order of the collection.
+// labels are the names people see where they differ from the id.
+var labels = map[string]string{"Squidlet": "Inky"}
+
+// Label is the name people see for this creature.
+func (c Creature) Label() string { return Label(c.Name) }
+
+// Label is the name people see for the creature with this id.
+func Label(name string) string {
+	if l, ok := labels[name]; ok {
+		return l
+	}
+	return name
+}
+
+// Creatures are the first thirteen, in the order of the collection.
 var Creatures = []Creature{
 	{"Bytebat", []string{
 		"..#....#..",
@@ -145,6 +160,17 @@ var Creatures = []Creature{
 		".#++++###.",
 		".#++++##..",
 		"..#..#....",
+	}},
+	{"Patch", []string{
+		".#####....",
+		"####++#...",
+		"##.#.+#...",
+		"###+###..#",
+		"#######.##",
+		"#.#######.",
+		".####+#+#.",
+		".########.",
+		".#.#..#.#.",
 	}},
 }
 
