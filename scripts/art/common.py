@@ -51,10 +51,19 @@ EYES = {
 }
 
 
-# Ears, horns and antennae: columns in row 0 that poke up through the hat.
+# Ears, horns and antennae: the columns in row 0 they grow from, and the
+# shape of the left one above the hat ("#" body, "+" belly). The right one is
+# the mirror. The number is the shape column that sits on the creature's
+# own ear column. Each keeps its bare look: short cat and fox triangles,
+# wide bat ears, owl tufts, beetle feelers, a robot's bulb, dragon horns.
 EARS = {
-    "bytebat": [2, 7], "kernel-kit": [0, 6], "debuggle": [2, 6], "hoot-loop": [0, 8],
-    "bitbot": [4], "forkfox": [0, 4], "dragling": [1, 6],
+    "bytebat": ([2, 7], ["##.", "###"], 1),          # wide bat ears
+    "kernel-kit": ([0, 6], ["#.", "##"], 0),         # short cat triangles
+    "forkfox": ([0, 4], ["#.", "##"], 0),            # short fox triangles
+    "hoot-loop": ([0, 8], ["#..", ".##"], 0),        # owl tufts, swept out
+    "debuggle": ([2, 6], ["#.", ".#", ".#"], 1),     # feelers with a bend
+    "bitbot": ([4], ["+", "#", "#"], 0),             # antenna with a bulb
+    "dragling": ([1, 6], ["+..", ".++"], 1),         # small horns
 }
 
 
@@ -264,28 +273,50 @@ class Costume:
             skin.add("c_%s_sleep_belly" % s, shade(be, 0.72))
 
     def ears(self, img, rows, s, x0, y0, hy, body, belly):
-        """Ears poke up through the hat, never hidden by it. An ear over the
-        crown comes out of a slit in the crown's top; an ear beside the crown
-        comes up through the brim. Either way the hat stays whole and the ear
-        stands 3 px above the hat."""
+        """Ears poke up through the hat, never hidden by it. Over the crown,
+        the ear sits on the hat and its base goes one row into a slit in the
+        crown. Beside the crown, a 1 px stalk comes up through the brim."""
+        if s not in EARS:
+            return
         sk = self.skin
+        cols, shape, anchor = EARS[s]
         w = max(len(r) for r in rows)
-        top = hy - 3
         hat = {sk.c(v) for v in self.hat_colours.values()}
-        for ex in EARS.get(s, []):
-            col = belly if rows[0][ex] == "+" else body
-            inward = 1 if ex < w / 2 else -1
-            xs = [x0 + ex] if s == "bitbot" else sorted({x0 + ex, x0 + ex + inward})
-            hits = [y for y in range(hy, y0 + 1) if any(img.getpixel((x, y)) in hat for x in xs)]
+        colour = {"#": body, "+": belly}
+        # Ears go through the crown, side by side about its middle, so a pair
+        # always matches even when the head is off-centre under the hat.
+        hx = 12 - max(len(r) for r in self.hat_rows) // 2
+        crown = [hx + i for i, ch in enumerate(self.hat_rows[0]) if ch in self.hat_colours]
+        cl, cr = min(crown), max(crown)
+        if len(cols) == 2:
+            gap = min(cols[1] - cols[0], cr - cl)
+            lx = int((cl + cr - gap) / 2 + 0.5)
+            spots = [(lx, True), (lx + gap, False)]
+        else:
+            spots = [(x0 + cols[0], True)]
+        for (ax_cell, left) in spots:
+            sh = shape if left else [r[::-1] for r in shape]
+            ax = anchor if left else len(shape[0]) - 1 - anchor
+            ox = ax_cell - ax                                   # shape's left edge in the cell
+            ex = ax_cell - x0
+            hits = [y for y in range(hy, y0 + 1) if img.getpixel((ax_cell, y)) in hat]
             first = hits[0] if hits else y0
-            end = first if first <= hy + 1 else y0          # crown: one row in; brim: all the way down
-            for y in range(top, end + 1):
-                for x in (xs if y > top else [xs[0] if inward > 0 else xs[-1]]):
-                    img.putpixel((x, y), col)
-                if y >= hy:
-                    for x in (xs[0] - 1, xs[-1] + 1):
-                        if 0 <= x < CELL and img.getpixel((x, y)) in hat:
-                            img.putpixel((x, y), sk.c("ink"))
+            beside = first > hy + 1                             # no crown above this column
+            base = hy - 1 if beside else first - 1              # bottom row sits on top of the hat
+            top = base - len(sh) + 1
+            put_rows(img, ox, top, sh, colour)
+            bottom = sh[-1]
+            fill = [ox + i for i, ch in enumerate(bottom) if ch in colour]
+            start, reach = (hy, y0) if beside else (first, first)   # beside: a stalk down to the body; crown: one row in
+            if beside:
+                fill = [x0 + ex]
+            ch = bottom[ax] if bottom[ax] in colour else "#"
+            for y in range(start, reach + 1):
+                for x in fill:
+                    img.putpixel((x, y), colour[ch])
+                for x in (min(fill) - 1, max(fill) + 1):
+                    if 0 <= x < CELL and img.getpixel((x, y)) in hat:
+                        img.putpixel((x, y), sk.c("ink"))
 
     # hooks
     def prop(self, img, state, box):
