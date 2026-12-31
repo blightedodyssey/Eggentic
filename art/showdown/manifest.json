@@ -1,0 +1,521 @@
+{
+  "format": "eggentic-art/1",
+  "skin": "showdown",
+  "scale": "integer, nearest",
+  "palette": [
+    {
+      "slot": "clear",
+      "hex": "#000000"
+    },
+    {
+      "slot": "ink",
+      "hex": "#2a1610"
+    },
+    {
+      "slot": "paper",
+      "hex": "#f8e8c4"
+    },
+    {
+      "slot": "panel",
+      "hex": "#f3dcae"
+    },
+    {
+      "slot": "panel_edge",
+      "hex": "#6b3a26"
+    },
+    {
+      "slot": "muted",
+      "hex": "#a5785a"
+    },
+    {
+      "slot": "needs",
+      "hex": "#f26b1d"
+    },
+    {
+      "slot": "needs_ink",
+      "hex": "#fff3d6"
+    },
+    {
+      "slot": "done",
+      "hex": "#f2c14e"
+    },
+    {
+      "slot": "stuck",
+      "hex": "#8e8a80"
+    },
+    {
+      "slot": "asleep",
+      "hex": "#7d6a9e"
+    },
+    {
+      "slot": "sky_hi",
+      "hex": "#f8ecc9"
+    },
+    {
+      "slot": "sky",
+      "hex": "#f5d7a1"
+    },
+    {
+      "slot": "sky_low",
+      "hex": "#f0b678"
+    },
+    {
+      "slot": "glow",
+      "hex": "#e9935a"
+    },
+    {
+      "slot": "sun",
+      "hex": "#fff6d8"
+    },
+    {
+      "slot": "mesa",
+      "hex": "#c96b45"
+    },
+    {
+      "slot": "mesa_dark",
+      "hex": "#a04b31"
+    },
+    {
+      "slot": "mesa_far",
+      "hex": "#dc9466"
+    },
+    {
+      "slot": "sand",
+      "hex": "#e9c38c"
+    },
+    {
+      "slot": "sand_dark",
+      "hex": "#d8a96f"
+    },
+    {
+      "slot": "sand_deep",
+      "hex": "#c48f58"
+    },
+    {
+      "slot": "wood",
+      "hex": "#8a5333"
+    },
+    {
+      "slot": "wood_dark",
+      "hex": "#5c3220"
+    },
+    {
+      "slot": "wood_lite",
+      "hex": "#a8693f"
+    },
+    {
+      "slot": "gold_dark",
+      "hex": "#b8802a"
+    },
+    {
+      "slot": "gold_lite",
+      "hex": "#fbe08a"
+    },
+    {
+      "slot": "cactus",
+      "hex": "#4b9a3e"
+    },
+    {
+      "slot": "cactus_dark",
+      "hex": "#2f6c2b"
+    },
+    {
+      "slot": "hat",
+      "hex": "#6e3e24"
+    },
+    {
+      "slot": "hat_dark",
+      "hex": "#4a2716"
+    },
+    {
+      "slot": "band",
+      "hex": "#c8352c"
+    },
+    {
+      "slot": "rope",
+      "hex": "#d9b27a"
+    },
+    {
+      "slot": "weed",
+      "hex": "#a77c4a"
+    },
+    {
+      "slot": "c_bytebat",
+      "hex": "#7a68b8"
+    },
+    {
+      "slot": "c_bytebat_belly",
+      "hex": "#c9bdf0"
+    },
+    {
+      "slot": "c_bytebat_sleep",
+      "hex": "#574a84"
+    },
+    {
+      "slot": "c_bytebat_sleep_belly",
+      "hex": "#9088ac"
+    },
+    {
+      "slot": "c_kernel-kit",
+      "hex": "#ee9a86"
+    },
+    {
+      "slot": "c_kernel-kit_belly",
+      "hex": "#fbd3c6"
+    },
+    {
+      "slot": "c_kernel-kit_sleep",
+      "hex": "#ab6e60"
+    },
+    {
+      "slot": "c_kernel-kit_sleep_belly",
+      "hex": "#b4978e"
+    },
+    {
+      "slot": "c_debuggle",
+      "hex": "#5fb8a2"
+    },
+    {
+      "slot": "c_debuggle_belly",
+      "hex": "#c4ecdc"
+    },
+    {
+      "slot": "c_debuggle_sleep",
+      "hex": "#448474"
+    },
+    {
+      "slot": "c_debuggle_sleep_belly",
+      "hex": "#8da99e"
+    },
+    {
+      "slot": "c_squidlet",
+      "hex": "#e591b4"
+    },
+    {
+      "slot": "c_squidlet_belly",
+      "hex": "#f8cfe0"
+    },
+    {
+      "slot": "c_squidlet_sleep",
+      "hex": "#a46881"
+    },
+    {
+      "slot": "c_squidlet_sleep_belly",
+      "hex": "#b295a1"
+    },
+    {
+      "slot": "c_gloop",
+      "hex": "#9ccd5e"
+    },
+    {
+      "slot": "c_gloop_belly",
+      "hex": "#dbf0b5"
+    },
+    {
+      "slot": "c_gloop_sleep",
+      "hex": "#709343"
+    },
+    {
+      "slot": "c_gloop_sleep_belly",
+      "hex": "#9dac82"
+    },
+    {
+      "slot": "c_hoot-loop",
+      "hex": "#c49a62"
+    },
+    {
+      "slot": "c_hoot-loop_belly",
+      "hex": "#f1dcb6"
+    },
+    {
+      "slot": "c_hoot-loop_sleep",
+      "hex": "#8d6e46"
+    },
+    {
+      "slot": "c_hoot-loop_sleep_belly",
+      "hex": "#ad9e83"
+    },
+    {
+      "slot": "c_daemon",
+      "hex": "#a58adf"
+    },
+    {
+      "slot": "c_daemon_belly",
+      "hex": "#ddd0f6"
+    },
+    {
+      "slot": "c_daemon_sleep",
+      "hex": "#7663a0"
+    },
+    {
+      "slot": "c_daemon_sleep_belly",
+      "hex": "#9f95b1"
+    },
+    {
+      "slot": "c_frogram",
+      "hex": "#6cc99b"
+    },
+    {
+      "slot": "c_frogram_belly",
+      "hex": "#cdf1dc"
+    },
+    {
+      "slot": "c_frogram_sleep",
+      "hex": "#4d906f"
+    },
+    {
+      "slot": "c_frogram_sleep_belly",
+      "hex": "#93ad9e"
+    },
+    {
+      "slot": "c_bitbot",
+      "hex": "#9fb4c8"
+    },
+    {
+      "slot": "c_bitbot_belly",
+      "hex": "#e0e9f1"
+    },
+    {
+      "slot": "c_bitbot_sleep",
+      "hex": "#728190"
+    },
+    {
+      "slot": "c_bitbot_sleep_belly",
+      "hex": "#a1a7ad"
+    },
+    {
+      "slot": "c_forkfox",
+      "hex": "#e98a4a"
+    },
+    {
+      "slot": "c_forkfox_belly",
+      "hex": "#f9d2ad"
+    },
+    {
+      "slot": "c_forkfox_sleep",
+      "hex": "#a76335"
+    },
+    {
+      "slot": "c_forkfox_sleep_belly",
+      "hex": "#b3977c"
+    },
+    {
+      "slot": "c_rubber-duck",
+      "hex": "#f2cf4a"
+    },
+    {
+      "slot": "c_rubber-duck_belly",
+      "hex": "#fbeeb0"
+    },
+    {
+      "slot": "c_rubber-duck_sleep",
+      "hex": "#ae9535"
+    },
+    {
+      "slot": "c_rubber-duck_sleep_belly",
+      "hex": "#b4ab7e"
+    },
+    {
+      "slot": "c_dragling",
+      "hex": "#6fa6e6"
+    },
+    {
+      "slot": "c_dragling_belly",
+      "hex": "#cde1f8"
+    },
+    {
+      "slot": "c_dragling_sleep",
+      "hex": "#4f77a5"
+    },
+    {
+      "slot": "c_dragling_sleep_belly",
+      "hex": "#93a2b2"
+    }
+  ],
+  "pieces": {
+    "wallpaper": {
+      "file": "wallpaper.png",
+      "size": [
+        640,
+        360
+      ],
+      "anchor": [
+        0,
+        0
+      ]
+    },
+    "frame": {
+      "file": "frame.png",
+      "size": [
+        24,
+        24
+      ],
+      "nine_slice": [
+        8,
+        8,
+        8,
+        8
+      ]
+    },
+    "frame_needs": {
+      "file": "frame-needs.png",
+      "size": [
+        24,
+        24
+      ],
+      "nine_slice": [
+        8,
+        8,
+        8,
+        8
+      ]
+    },
+    "star": {
+      "file": "star.png",
+      "size": [
+        64,
+        64
+      ],
+      "anchor": [
+        32,
+        33
+      ],
+      "score_box": [
+        13,
+        28,
+        38,
+        13
+      ],
+      "note": "sheriff's star; the shell writes the score in score_box with digits.png"
+    },
+    "digits": {
+      "file": "digits.png",
+      "size": [
+        66,
+        7
+      ],
+      "glyph": [
+        5,
+        7
+      ],
+      "pitch": 6,
+      "order": "0123456789|"
+    },
+    "star_sample": {
+      "file": "star-sample.png",
+      "size": [
+        64,
+        64
+      ],
+      "anchor": [
+        32,
+        33
+      ],
+      "note": "example only: 41|38"
+    }
+  },
+  "creatures": {
+    "cell": [
+      24,
+      24
+    ],
+    "anchor": [
+      12,
+      23
+    ],
+    "states": [
+      "working",
+      "waiting",
+      "done",
+      "stuck",
+      "asleep"
+    ],
+    "files": {
+      "bytebat": {
+        "working": "creatures/bytebat-working.png",
+        "waiting": "creatures/bytebat-waiting.png",
+        "done": "creatures/bytebat-done.png",
+        "stuck": "creatures/bytebat-stuck.png",
+        "asleep": "creatures/bytebat-asleep.png"
+      },
+      "kernel-kit": {
+        "working": "creatures/kernel-kit-working.png",
+        "waiting": "creatures/kernel-kit-waiting.png",
+        "done": "creatures/kernel-kit-done.png",
+        "stuck": "creatures/kernel-kit-stuck.png",
+        "asleep": "creatures/kernel-kit-asleep.png"
+      },
+      "debuggle": {
+        "working": "creatures/debuggle-working.png",
+        "waiting": "creatures/debuggle-waiting.png",
+        "done": "creatures/debuggle-done.png",
+        "stuck": "creatures/debuggle-stuck.png",
+        "asleep": "creatures/debuggle-asleep.png"
+      },
+      "squidlet": {
+        "working": "creatures/squidlet-working.png",
+        "waiting": "creatures/squidlet-waiting.png",
+        "done": "creatures/squidlet-done.png",
+        "stuck": "creatures/squidlet-stuck.png",
+        "asleep": "creatures/squidlet-asleep.png"
+      },
+      "gloop": {
+        "working": "creatures/gloop-working.png",
+        "waiting": "creatures/gloop-waiting.png",
+        "done": "creatures/gloop-done.png",
+        "stuck": "creatures/gloop-stuck.png",
+        "asleep": "creatures/gloop-asleep.png"
+      },
+      "hoot-loop": {
+        "working": "creatures/hoot-loop-working.png",
+        "waiting": "creatures/hoot-loop-waiting.png",
+        "done": "creatures/hoot-loop-done.png",
+        "stuck": "creatures/hoot-loop-stuck.png",
+        "asleep": "creatures/hoot-loop-asleep.png"
+      },
+      "daemon": {
+        "working": "creatures/daemon-working.png",
+        "waiting": "creatures/daemon-waiting.png",
+        "done": "creatures/daemon-done.png",
+        "stuck": "creatures/daemon-stuck.png",
+        "asleep": "creatures/daemon-asleep.png"
+      },
+      "frogram": {
+        "working": "creatures/frogram-working.png",
+        "waiting": "creatures/frogram-waiting.png",
+        "done": "creatures/frogram-done.png",
+        "stuck": "creatures/frogram-stuck.png",
+        "asleep": "creatures/frogram-asleep.png"
+      },
+      "bitbot": {
+        "working": "creatures/bitbot-working.png",
+        "waiting": "creatures/bitbot-waiting.png",
+        "done": "creatures/bitbot-done.png",
+        "stuck": "creatures/bitbot-stuck.png",
+        "asleep": "creatures/bitbot-asleep.png"
+      },
+      "forkfox": {
+        "working": "creatures/forkfox-working.png",
+        "waiting": "creatures/forkfox-waiting.png",
+        "done": "creatures/forkfox-done.png",
+        "stuck": "creatures/forkfox-stuck.png",
+        "asleep": "creatures/forkfox-asleep.png"
+      },
+      "rubber-duck": {
+        "working": "creatures/rubber-duck-working.png",
+        "waiting": "creatures/rubber-duck-waiting.png",
+        "done": "creatures/rubber-duck-done.png",
+        "stuck": "creatures/rubber-duck-stuck.png",
+        "asleep": "creatures/rubber-duck-asleep.png"
+      },
+      "dragling": {
+        "working": "creatures/dragling-working.png",
+        "waiting": "creatures/dragling-waiting.png",
+        "done": "creatures/dragling-done.png",
+        "stuck": "creatures/dragling-stuck.png",
+        "asleep": "creatures/dragling-asleep.png"
+      }
+    }
+  },
+  "signature": "star"
+}
