@@ -206,6 +206,14 @@
     {
       "slot": "moon",
       "hex": "#F6EBCF"
+    },
+    {
+      "slot": "coat",
+      "hex": "#FFFFFF"
+    },
+    {
+      "slot": "coat_shade",
+      "hex": "#DCD3CE"
     }
   ],
   "pieces": {
@@ -511,7 +519,8 @@
       "bitbot": "sky_blue",
       "forkfox": "peach",
       "rubber-duck": "butter",
-      "dragling": "butter"
+      "dragling": "butter",
+      "patch": "coat"
     },
     "files": {
       "bytebat": {
@@ -597,6 +606,13 @@
         "done": "creatures/dragling-done.png",
         "stuck": "creatures/dragling-stuck.png",
         "asleep": "creatures/dragling-asleep.png"
+      },
+      "patch": {
+        "working": "creatures/patch-working.png",
+        "waiting": "creatures/patch-waiting.png",
+        "done": "creatures/patch-done.png",
+        "stuck": "creatures/patch-stuck.png",
+        "asleep": "creatures/patch-asleep.png"
       }
     },
     "slots": {
@@ -983,6 +999,41 @@
         "butter",
         "ink",
         "paper"
+      ],
+      "creatures/patch-working.png": [
+        "coat",
+        "coat_shade",
+        "ink",
+        "paper",
+        "wood_dark"
+      ],
+      "creatures/patch-waiting.png": [
+        "coat",
+        "coat_shade",
+        "ink",
+        "needs",
+        "needs_ink",
+        "paper"
+      ],
+      "creatures/patch-done.png": [
+        "coat",
+        "coat_shade",
+        "done",
+        "ink"
+      ],
+      "creatures/patch-stuck.png": [
+        "coat",
+        "coat_shade",
+        "drop",
+        "ink",
+        "paper",
+        "stuck"
+      ],
+      "creatures/patch-asleep.png": [
+        "asleep",
+        "coat",
+        "coat_shade",
+        "ink"
       ]
     }
   }

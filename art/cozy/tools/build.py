@@ -71,6 +71,8 @@ PALETTE = [
     ("night_3", "#403F68"),
     ("night_4", "#4C4A74"),
     ("moon", "#F6EBCF"),
+    ("coat", "#FFFFFF"),        # Patch the dog's white coat
+    ("coat_shade", "#DCD3CE"),  # the dog's floppy ears, a shade darker than its coat
 ]
 SLOT = {n: i for i, (n, _) in enumerate(PALETTE)}
 
@@ -301,12 +303,17 @@ EYES = {
     "Hoot Loop": [(1, 3), (2, 3), (6, 3), (7, 3), (1, 4), (2, 4), (6, 4), (7, 4)],
     "Daemon": [(2, 2), (5, 2)], "Frogram": [(2, 1), (7, 1)], "Bitbot": [(2, 3), (6, 3)],
     "Forkfox": [(1, 3), (3, 3)], "Rubber Duck": [(3, 2)], "Dragling": [(2, 2), (5, 2)],
+    "Patch": [(2, 2), (4, 2)],
 }
 BODY = {
     "Bytebat": "sky_blue", "Kernel Kit": "lavender", "Debuggle": "mint", "Squidlet": "lavender",
     "Gloop": "pink", "Hoot Loop": "peach", "Daemon": "mint", "Frogram": "mint", "Bitbot": "sky_blue",
-    "Forkfox": "peach", "Rubber Duck": "butter", "Dragling": "butter",
+    "Forkfox": "peach", "Rubber Duck": "butter", "Dragling": "butter", "Patch": "coat",
 }
+# The colour of "+" where it is not paper: the dog's patch, spots and nose are black.
+SECOND = {"Patch": "ink"}
+# Cells drawn a shade darker than the body, so the dog's floppy ears show on its white head.
+SHADE = {"Patch": ("coat_shade", [(0, 1), (0, 2), (0, 3), (0, 4), (0, 5), (6, 1), (6, 2), (6, 3), (6, 4)])}
 STATES = ["working", "waiting", "done", "stuck", "asleep"]
 CELL_SIZE, ANCHOR = (24, 24), (12, 23)
 
@@ -341,12 +348,17 @@ def creature(name, rows, state):
                 if (x + dx, y + dy) not in cells:
                     a.px(ox + x + dx, oy + y + dy, "ink")
     for (x, y), k in cells.items():
-        a.px(ox + x, oy + y, body if k == "m" else "paper")
+        a.px(ox + x, oy + y, body if k == "m" else SECOND.get(name, "paper"))
+    if name in SHADE:
+        shade, where = SHADE[name]
+        for (x, y) in where:
+            if cells.get((x, y)) == "m":
+                a.px(ox + x, oy + y, shade)
     eyes = EYES[name]
 
     def lid(ex, ey):
         near = [cells.get((ex + d, ey)) for d in (-1, 1)]
-        return "paper" if "s" in near and "m" not in near else body
+        return SECOND.get(name, "paper") if "s" in near and "m" not in near else body
 
     big = len(eyes) == 8  # Hoot Loop: each eye is 2x2
     for (ex, ey) in eyes:
