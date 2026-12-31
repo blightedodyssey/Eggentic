@@ -1,0 +1,510 @@
+{
+  "format": "eggentic-art/1",
+  "skin": "detective",
+  "scale": "integer, nearest",
+  "palette": [
+    {
+      "slot": "clear",
+      "hex": "#000000"
+    },
+    {
+      "slot": "ink",
+      "hex": "#0e0e0f"
+    },
+    {
+      "slot": "paper",
+      "hex": "#ecebe4"
+    },
+    {
+      "slot": "panel",
+      "hex": "#141415"
+    },
+    {
+      "slot": "panel_edge",
+      "hex": "#c9c9c4"
+    },
+    {
+      "slot": "muted",
+      "hex": "#5a5a5e"
+    },
+    {
+      "slot": "needs",
+      "hex": "#d6262b"
+    },
+    {
+      "slot": "needs_ink",
+      "hex": "#fff4f0"
+    },
+    {
+      "slot": "done",
+      "hex": "#8a8a8f"
+    },
+    {
+      "slot": "stuck",
+      "hex": "#6d6d72"
+    },
+    {
+      "slot": "asleep",
+      "hex": "#8a8a8e"
+    },
+    {
+      "slot": "deep",
+      "hex": "#161617"
+    },
+    {
+      "slot": "stripe",
+      "hex": "#1b1b1d"
+    },
+    {
+      "slot": "dark",
+      "hex": "#202022"
+    },
+    {
+      "slot": "mid",
+      "hex": "#2e2e31"
+    },
+    {
+      "slot": "mid2",
+      "hex": "#48484c"
+    },
+    {
+      "slot": "light",
+      "hex": "#8a8a8f"
+    },
+    {
+      "slot": "pale",
+      "hex": "#c9c9c4"
+    },
+    {
+      "slot": "glass",
+      "hex": "#232326"
+    },
+    {
+      "slot": "lens",
+      "hex": "#a9aeb0"
+    },
+    {
+      "slot": "hat",
+      "hex": "#56565b"
+    },
+    {
+      "slot": "hat_band",
+      "hex": "#1f1f21"
+    },
+    {
+      "slot": "string",
+      "hex": "#d6262b"
+    },
+    {
+      "slot": "board",
+      "hex": "#3a3a3e"
+    },
+    {
+      "slot": "board_dot",
+      "hex": "#333337"
+    },
+    {
+      "slot": "c_bytebat",
+      "hex": "#f4f3ee"
+    },
+    {
+      "slot": "c_bytebat_belly",
+      "hex": "#8a8a8f"
+    },
+    {
+      "slot": "c_bytebat_sleep",
+      "hex": "#afaeab"
+    },
+    {
+      "slot": "c_bytebat_sleep_belly",
+      "hex": "#636366"
+    },
+    {
+      "slot": "c_kernel-kit",
+      "hex": "#dcdbd4"
+    },
+    {
+      "slot": "c_kernel-kit_belly",
+      "hex": "#5f5f63"
+    },
+    {
+      "slot": "c_kernel-kit_sleep",
+      "hex": "#9e9d98"
+    },
+    {
+      "slot": "c_kernel-kit_sleep_belly",
+      "hex": "#444447"
+    },
+    {
+      "slot": "c_debuggle",
+      "hex": "#e8e7e0"
+    },
+    {
+      "slot": "c_debuggle_belly",
+      "hex": "#a3a3a6"
+    },
+    {
+      "slot": "c_debuggle_sleep",
+      "hex": "#a7a6a1"
+    },
+    {
+      "slot": "c_debuggle_sleep_belly",
+      "hex": "#757577"
+    },
+    {
+      "slot": "c_squidlet",
+      "hex": "#cfcec8"
+    },
+    {
+      "slot": "c_squidlet_belly",
+      "hex": "#6d6d72"
+    },
+    {
+      "slot": "c_squidlet_sleep",
+      "hex": "#959490"
+    },
+    {
+      "slot": "c_squidlet_sleep_belly",
+      "hex": "#4e4e52"
+    },
+    {
+      "slot": "c_gloop",
+      "hex": "#f0efe8"
+    },
+    {
+      "slot": "c_gloop_belly",
+      "hex": "#5f5f63"
+    },
+    {
+      "slot": "c_gloop_sleep",
+      "hex": "#acaca7"
+    },
+    {
+      "slot": "c_gloop_sleep_belly",
+      "hex": "#444447"
+    },
+    {
+      "slot": "c_hoot-loop",
+      "hex": "#d6d5ce"
+    },
+    {
+      "slot": "c_hoot-loop_belly",
+      "hex": "#8a8a8f"
+    },
+    {
+      "slot": "c_hoot-loop_sleep",
+      "hex": "#9a9994"
+    },
+    {
+      "slot": "c_hoot-loop_sleep_belly",
+      "hex": "#636366"
+    },
+    {
+      "slot": "c_daemon",
+      "hex": "#e4e3dc"
+    },
+    {
+      "slot": "c_daemon_belly",
+      "hex": "#6d6d72"
+    },
+    {
+      "slot": "c_daemon_sleep",
+      "hex": "#a4a39e"
+    },
+    {
+      "slot": "c_daemon_sleep_belly",
+      "hex": "#4e4e52"
+    },
+    {
+      "slot": "c_frogram",
+      "hex": "#c8c7c0"
+    },
+    {
+      "slot": "c_frogram_belly",
+      "hex": "#a3a3a6"
+    },
+    {
+      "slot": "c_frogram_sleep",
+      "hex": "#908f8a"
+    },
+    {
+      "slot": "c_frogram_sleep_belly",
+      "hex": "#757577"
+    },
+    {
+      "slot": "c_bitbot",
+      "hex": "#ecebe4"
+    },
+    {
+      "slot": "c_bitbot_belly",
+      "hex": "#6d6d72"
+    },
+    {
+      "slot": "c_bitbot_sleep",
+      "hex": "#a9a9a4"
+    },
+    {
+      "slot": "c_bitbot_sleep_belly",
+      "hex": "#4e4e52"
+    },
+    {
+      "slot": "c_forkfox",
+      "hex": "#dfded7"
+    },
+    {
+      "slot": "c_forkfox_belly",
+      "hex": "#a3a3a6"
+    },
+    {
+      "slot": "c_forkfox_sleep",
+      "hex": "#a09f9a"
+    },
+    {
+      "slot": "c_forkfox_sleep_belly",
+      "hex": "#757577"
+    },
+    {
+      "slot": "c_rubber-duck",
+      "hex": "#f7f6f1"
+    },
+    {
+      "slot": "c_rubber-duck_belly",
+      "hex": "#5f5f63"
+    },
+    {
+      "slot": "c_rubber-duck_sleep",
+      "hex": "#b1b1ad"
+    },
+    {
+      "slot": "c_rubber-duck_sleep_belly",
+      "hex": "#444447"
+    },
+    {
+      "slot": "c_dragling",
+      "hex": "#d2d1ca"
+    },
+    {
+      "slot": "c_dragling_belly",
+      "hex": "#8a8a8f"
+    },
+    {
+      "slot": "c_dragling_sleep",
+      "hex": "#979691"
+    },
+    {
+      "slot": "c_dragling_sleep_belly",
+      "hex": "#636366"
+    }
+  ],
+  "pieces": {
+    "wallpaper": {
+      "file": "wallpaper.png",
+      "size": [
+        640,
+        360
+      ],
+      "anchor": [
+        0,
+        0
+      ]
+    },
+    "frame": {
+      "file": "frame.png",
+      "size": [
+        24,
+        24
+      ],
+      "nine_slice": [
+        8,
+        8,
+        8,
+        8
+      ]
+    },
+    "frame_needs": {
+      "file": "frame-needs.png",
+      "size": [
+        24,
+        24
+      ],
+      "nine_slice": [
+        8,
+        8,
+        8,
+        8
+      ]
+    },
+    "board": {
+      "file": "board.png",
+      "size": [
+        24,
+        24
+      ],
+      "nine_slice": [
+        8,
+        8,
+        8,
+        8
+      ],
+      "note": "evidence board"
+    },
+    "note": {
+      "file": "note.png",
+      "size": [
+        16,
+        16
+      ],
+      "nine_slice": [
+        3,
+        3,
+        4,
+        4
+      ],
+      "note": "clue card; hard shadow in the right and bottom slices"
+    },
+    "pin": {
+      "file": "pin.png",
+      "size": [
+        5,
+        5
+      ],
+      "anchor": [
+        2,
+        4
+      ]
+    },
+    "pin_needs": {
+      "file": "pin-needs.png",
+      "size": [
+        5,
+        5
+      ],
+      "anchor": [
+        2,
+        4
+      ],
+      "note": "only on the card that needs you"
+    },
+    "board_sample": {
+      "file": "board-sample.png",
+      "size": [
+        220,
+        130
+      ],
+      "anchor": [
+        0,
+        0
+      ],
+      "note": "example only: red string from each clue to the proven cause"
+    }
+  },
+  "creatures": {
+    "cell": [
+      24,
+      24
+    ],
+    "anchor": [
+      12,
+      23
+    ],
+    "states": [
+      "working",
+      "waiting",
+      "done",
+      "stuck",
+      "asleep"
+    ],
+    "files": {
+      "bytebat": {
+        "working": "creatures/bytebat-working.png",
+        "waiting": "creatures/bytebat-waiting.png",
+        "done": "creatures/bytebat-done.png",
+        "stuck": "creatures/bytebat-stuck.png",
+        "asleep": "creatures/bytebat-asleep.png"
+      },
+      "kernel-kit": {
+        "working": "creatures/kernel-kit-working.png",
+        "waiting": "creatures/kernel-kit-waiting.png",
+        "done": "creatures/kernel-kit-done.png",
+        "stuck": "creatures/kernel-kit-stuck.png",
+        "asleep": "creatures/kernel-kit-asleep.png"
+      },
+      "debuggle": {
+        "working": "creatures/debuggle-working.png",
+        "waiting": "creatures/debuggle-waiting.png",
+        "done": "creatures/debuggle-done.png",
+        "stuck": "creatures/debuggle-stuck.png",
+        "asleep": "creatures/debuggle-asleep.png"
+      },
+      "squidlet": {
+        "working": "creatures/squidlet-working.png",
+        "waiting": "creatures/squidlet-waiting.png",
+        "done": "creatures/squidlet-done.png",
+        "stuck": "creatures/squidlet-stuck.png",
+        "asleep": "creatures/squidlet-asleep.png"
+      },
+      "gloop": {
+        "working": "creatures/gloop-working.png",
+        "waiting": "creatures/gloop-waiting.png",
+        "done": "creatures/gloop-done.png",
+        "stuck": "creatures/gloop-stuck.png",
+        "asleep": "creatures/gloop-asleep.png"
+      },
+      "hoot-loop": {
+        "working": "creatures/hoot-loop-working.png",
+        "waiting": "creatures/hoot-loop-waiting.png",
+        "done": "creatures/hoot-loop-done.png",
+        "stuck": "creatures/hoot-loop-stuck.png",
+        "asleep": "creatures/hoot-loop-asleep.png"
+      },
+      "daemon": {
+        "working": "creatures/daemon-working.png",
+        "waiting": "creatures/daemon-waiting.png",
+        "done": "creatures/daemon-done.png",
+        "stuck": "creatures/daemon-stuck.png",
+        "asleep": "creatures/daemon-asleep.png"
+      },
+      "frogram": {
+        "working": "creatures/frogram-working.png",
+        "waiting": "creatures/frogram-waiting.png",
+        "done": "creatures/frogram-done.png",
+        "stuck": "creatures/frogram-stuck.png",
+        "asleep": "creatures/frogram-asleep.png"
+      },
+      "bitbot": {
+        "working": "creatures/bitbot-working.png",
+        "waiting": "creatures/bitbot-waiting.png",
+        "done": "creatures/bitbot-done.png",
+        "stuck": "creatures/bitbot-stuck.png",
+        "asleep": "creatures/bitbot-asleep.png"
+      },
+      "forkfox": {
+        "working": "creatures/forkfox-working.png",
+        "waiting": "creatures/forkfox-waiting.png",
+        "done": "creatures/forkfox-done.png",
+        "stuck": "creatures/forkfox-stuck.png",
+        "asleep": "creatures/forkfox-asleep.png"
+      },
+      "rubber-duck": {
+        "working": "creatures/rubber-duck-working.png",
+        "waiting": "creatures/rubber-duck-waiting.png",
+        "done": "creatures/rubber-duck-done.png",
+        "stuck": "creatures/rubber-duck-stuck.png",
+        "asleep": "creatures/rubber-duck-asleep.png"
+      },
+      "dragling": {
+        "working": "creatures/dragling-working.png",
+        "waiting": "creatures/dragling-waiting.png",
+        "done": "creatures/dragling-done.png",
+        "stuck": "creatures/dragling-stuck.png",
+        "asleep": "creatures/dragling-asleep.png"
+      }
+    }
+  },
+  "signature": "board",
+  "string": {
+    "slot": "string",
+    "width": 1,
+    "note": "1 px straight line from a clue's pin to the cause's pin"
+  }
+}
