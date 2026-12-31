@@ -90,7 +90,7 @@ Column {
     Rectangle {
       visible: root.currentVerb === "do"
       anchors.verticalCenter: parent.verticalCenter
-      radius: Style.space(8)
+      radius: 0
       color: Look.surface(Commons.Color.popups)
       width: badgeText.implicitWidth + Style.space(12)
       height: badgeText.implicitHeight + Style.space(4)
@@ -120,9 +120,9 @@ Column {
         required property string modelData
         readonly property bool selected: root.currentVerb === modelData
 
-        radius: Style.space(8)
+        radius: 0
         height: Style.space(28)
-        width: verbLabel.implicitWidth + Style.space(20)
+        width: verbIcon.implicitWidth + Style.space(6) + verbLabel.implicitWidth + Style.space(20)
         color: selected ? Commons.Color.accent : "transparent"
         border.width: 1
         border.color: selected ? Commons.Color.accent : Look.line(Commons.Color.popups)
@@ -134,9 +134,22 @@ Column {
           }
         }
 
+        PixelIcon {
+          id: verbIcon
+          name: modelData
+          room: Style.font.body
+          anchors.left: parent.left
+          anchors.leftMargin: Style.space(10)
+          anchors.verticalCenter: parent.verticalCenter
+          color: verbLabel.color
+          secondColor: selected ? verbLabel.color : Commons.Color.accent
+        }
+
         PlainText {
           id: verbLabel
-          anchors.centerIn: parent
+          anchors.left: verbIcon.right
+          anchors.leftMargin: Style.space(6)
+          anchors.verticalCenter: parent.verticalCenter
           text: root.strings.t("verb." + modelData)
           color: selected ? Look.on(Commons.Color.accent, Commons.Color.popups) : Commons.Color.popups.text
           font.family: Style.font.family
@@ -158,14 +171,24 @@ Column {
     visible: root.bannerKey !== ""
     width: parent.width
     height: visible ? bannerLabel.implicitHeight + Style.space(12) : 0
-    radius: Style.space(8)
+    radius: 0
     color: Look.orangeSurface(Commons.Color.popups)
     border.width: 1
     border.color: Look.orange(Commons.Color.popups)
 
+    PixelIcon {
+      id: bannerIcon
+      name: "warn"
+      room: Style.font.body
+      anchors.left: parent.left
+      anchors.top: parent.top
+      anchors.margins: Style.space(8)
+      color: Look.orangeText(Commons.Color.popups)
+    }
+
     PlainText {
       id: bannerLabel
-      anchors.left: parent.left
+      anchors.left: bannerIcon.right
       anchors.right: parent.right
       anchors.verticalCenter: parent.verticalCenter
       anchors.margins: Style.space(6)
@@ -214,7 +237,7 @@ Column {
         required property var modelData
         width: parent.width
         height: cardCol.implicitHeight + Style.space(16)
-        radius: Style.space(10)
+        radius: 0
         color: Look.surface(Commons.Color.popups)
         border.width: modelData.isApproval ? 2 : 1
         border.color: modelData.isApproval
@@ -265,7 +288,7 @@ Column {
 
             Rectangle {
               readonly property bool enabledAction: Model.canFocusItem(modelData, root.queueStale, root.focusEnabled)
-              radius: Style.space(8)
+              radius: 0
               height: Style.space(26)
               width: focusLbl.implicitWidth + Style.space(16)
               color: enabledAction ? Commons.Color.accent : "transparent"
@@ -301,7 +324,7 @@ Column {
 
       Rectangle {
         visible: root.focusEnabled
-        radius: Style.space(8)
+        radius: 0
         height: Style.space(26)
         width: backLbl.implicitWidth + Style.space(16)
         opacity: root.canGoBack ? 1.0 : 0.45
@@ -327,7 +350,7 @@ Column {
       }
 
       Rectangle {
-        radius: Style.space(8)
+        radius: 0
         height: Style.space(26)
         width: refreshLbl.implicitWidth + Style.space(16)
         color: "transparent"

@@ -12,7 +12,7 @@ Rectangle {
   property bool strong: false
   signal chosen()
 
-  radius: Style.space(8)
+  radius: 0
   width: Math.min(row.implicitWidth + Style.space(16), parent ? parent.width : Infinity)
   height: Style.space(26)
   opacity: enabled ? 1.0 : 0.45

@@ -28,7 +28,7 @@ Rectangle {
   onHeldChanged: if (!held) shown = after
 
   height: Math.round(width / Math.max(0.5, Math.min(4, aspect)))
-  radius: Style.space(8)
+  radius: 0
   color: Commons.Color.background
   border.width: 1
   border.color: Look.line(Commons.Color.popups)
@@ -49,7 +49,7 @@ Rectangle {
         width: modelData.place.w * area.width
         height: modelData.place.h * area.height
         color: "transparent"
-        radius: Style.space(4)
+        radius: 0
         border.width: 1
         border.color: Look.quiet(Commons.Color.popups)
         opacity: 0.35
@@ -71,7 +71,7 @@ Rectangle {
         z: mouse.drag.active ? 3 : modelData.pinned ? 2 : modelData.floating ? 1 : 0
         width: Math.max(Style.space(10), modelData.place.w * area.width - 2)
         height: Math.max(Style.space(10), modelData.place.h * area.height - 2)
-        radius: Style.space(4)
+        radius: 0
         color: Look.surface(Commons.Color.popups)
         opacity: modelData.leaving ? 0.35 : modelData.floating ? 0.92 : 1
         border.width: isChosen ? 2 : 1

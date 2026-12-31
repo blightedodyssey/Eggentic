@@ -9,10 +9,12 @@ Rectangle {
 
   property string text: ""
   property bool warns: false
+  // Code, a file or a command: a size smaller. The font is the one coding font
+  // of the whole panel either way.
   property bool mono: false
 
   height: label.implicitHeight + Style.space(12)
-  radius: Style.space(8)
+  radius: 0
   color: warns ? Look.orangeSurface(Commons.Color.popups) : Look.surface(Commons.Color.popups)
   border.width: 1
   border.color: warns ? Look.orange(Commons.Color.popups) : Look.line(Commons.Color.popups)
@@ -25,7 +27,7 @@ Rectangle {
     anchors.margins: Style.space(6)
     text: root.text
     color: Commons.Color.popups.text
-    font.family: root.mono ? "monospace" : Style.font.family
+    font.family: Style.font.family
     font.pixelSize: root.mono ? Math.max(10, Style.font.body - 2) : Style.font.body
   }
 }

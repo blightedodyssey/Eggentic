@@ -17,8 +17,12 @@ import "Model.js" as Model
 BarWidget {
   id: root
   moduleName: "borderline.panel"
-  implicitWidth: button.implicitWidth
-  implicitHeight: button.implicitHeight
+  // The egg sits before the label on a bar across the screen, and above it on
+  // one along its side.
+  readonly property bool vertical: root.bar !== null && root.bar.vertical === true
+  readonly property real markInset: Style.spaceReal(5)
+  implicitWidth: vertical ? button.implicitWidth : markInset + mark.implicitWidth + button.implicitWidth
+  implicitHeight: vertical ? markInset + mark.implicitHeight + button.implicitHeight : button.implicitHeight
 
   // Previewable properties for `omarchy agent look plugin --set ...`.
   property int pendingCount: 0
@@ -222,7 +226,7 @@ BarWidget {
     if (root.serviceState === "unavailable") return tr.t("bar.offline")
     if (root.queueStale) return tr.t("bar.stale")
     if (root.clampedPending > 0) {
-      return "\u2022 " + tr.tn("bar.needs_you", root.clampedPending).arg(Commons.I18n.formatNumber(root.clampedPending))
+      return tr.tn("bar.needs_you", root.clampedPending).arg(Commons.I18n.formatNumber(root.clampedPending))
     }
     return tr.t("bar.idle")
   }
@@ -244,13 +248,40 @@ BarWidget {
     return Model.sanitizeText(tr.t(key), Model.MAX_TOOLTIP_LEN)
   }
 
+  // Border-line's mark, in the bar's own colours: the colour of its text, and
+  // the theme's accent for the cheeks. While something needs the person, both
+  // take the colour that the label takes then.
+  PixelIcon {
+    id: mark
+    name: "egg"
+    room: Style.bar.iconSize
+    x: root.vertical ? (root.width - width) / 2 : root.markInset
+    y: root.vertical ? root.markInset : (root.height - height) / 2
+    color: button.active ? button.activeColor : button.foreground
+    secondColor: button.active ? button.activeColor : Commons.Color.accent
+
+    MouseArea {
+      anchors.fill: parent
+      hoverEnabled: true
+      cursorShape: Qt.PointingHandCursor
+      onEntered: if (root.bar) root.bar.showTooltip(button, button.tooltipText)
+      onExited: if (root.bar) root.bar.hideTooltip(button)
+      onClicked: root.togglePanel()
+    }
+  }
+
+  // The label never dims: on an idle bar it has the bar's full text
+  // colour, so "Border-line" reads like the rest of the bar.
   WidgetButton {
     id: button
-    anchors.fill: parent
+    x: root.vertical ? 0 : mark.x + mark.width
+    y: root.vertical ? mark.y + mark.height : 0
+    width: root.vertical ? root.width : implicitWidth
+    height: root.vertical ? implicitHeight : root.height
+    horizontalMargin: 5
     bar: root.bar
     text: root.barLabelText
     active: root.clampedPending > 0 || root.queueStale
-    dimmed: !active
     tooltipText: root.safeTooltipText
 
     onPressed: function(mouseButton) {
