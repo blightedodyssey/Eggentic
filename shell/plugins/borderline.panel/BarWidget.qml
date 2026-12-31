@@ -259,6 +259,9 @@ BarWidget {
     y: root.vertical ? root.markInset : (root.height - height) / 2
     color: button.active ? button.activeColor : button.foreground
     secondColor: button.active ? button.activeColor : Commons.Color.accent
+    // The hatchling stands in its place once it hatches. Still there, so that
+    // a click on the creature opens the panel too.
+    opacity: hatchling.showing ? 0 : 1
 
     MouseArea {
       anchors.fill: parent
@@ -268,6 +271,20 @@ BarWidget {
       onExited: if (root.bar) root.bar.hideTooltip(button)
       onClicked: root.togglePanel()
     }
+  }
+
+  // What hatches from the egg, once a login, over the egg's place. It has no
+  // mouse area of its own, so clicks reach the egg's.
+  Hatchling {
+    id: hatchling
+    live: root.bar !== null
+    room: Style.bar.iconSize
+    x: mark.x + (mark.width - width) / 2
+    y: mark.y + (mark.height - height) / 2
+    textColor: button.foreground
+    accentColor: Commons.Color.accent
+    alert: button.active
+    alertColor: button.activeColor
   }
 
   // The label never dims: on an idle bar it has the bar's full text
