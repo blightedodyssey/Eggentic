@@ -1,5 +1,6 @@
 //! `eggentic-theme wallpaper <file>`: writes a dark Omarchy theme folder from a wallpaper and
 //! lists what it wrote, with the lowest contrasts. Apply it with `omarchy-theme-set <name>`.
+//! `eggentic-theme mood ...` reshapes the current theme for a mood (see `MOODS.md`).
 
 use std::io::Write;
 use std::path::PathBuf;
@@ -7,9 +8,10 @@ use std::process::ExitCode;
 
 use eggentic_theme::env::Env;
 use eggentic_theme::modes::Mode;
+use eggentic_theme::mood;
 use eggentic_theme::omarchy;
 
-const USAGE: &str = "usage: eggentic-theme wallpaper <file> [--out DIR] [--name N] [--mode M] [--vibrance N] [--contrast N] [--preset NAME] [--force]\n  writes a dark Omarchy theme folder (default ~/.config/omarchy/themes/<name>); apply it with omarchy-theme-set <name>";
+const USAGE: &str = "usage: eggentic-theme wallpaper <file> [--out DIR] [--name N] [--mode M] [--vibrance N] [--contrast N] [--preset NAME] [--force]\n  writes a dark Omarchy theme folder (default ~/.config/omarchy/themes/<name>); apply it with omarchy-theme-set <name>\n       eggentic-theme mood \"WORDS\" | last | use NAME | save NAME | list | off   (eggentic-theme mood --help)";
 
 fn main() -> ExitCode {
     let env = Env::from_vars(std::env::vars_os());
@@ -32,6 +34,12 @@ fn report(result: Result<String, String>, out: &mut dyn Write, err: &mut dyn Wri
 fn run(args: Vec<String>, env: &Env) -> Result<String, String> {
     match args.split_first() {
         Some((cmd, rest)) if cmd == "wallpaper" => wallpaper_cmd(rest, env),
+        Some((cmd, rest)) if cmd == "mood" => {
+            let agent = mood::agent::command(env.mood_agent.as_deref());
+            let mut ask = |prompt: &str| mood::agent::ask(&agent, prompt, mood::agent::TIMEOUT);
+            let mut world = mood::cli::World { env, runner: &mut mood::desktop::SystemRunner, ask: &mut ask, stdin: &mut std::io::stdin() };
+            mood::cli::run(rest, &mut world)
+        }
         Some((cmd, _)) if cmd == "--help" || cmd == "-h" => Ok(USAGE.into()),
         Some((cmd, _)) => Err(format!("unknown command {cmd}\n{USAGE}")),
         None => Err(USAGE.into()),
