@@ -38,7 +38,17 @@ test('an agent keeps its creature, and the drawing follows its state', () => {
   for (const id of ['a/1', 'a/2', 'borderline-x/7', '']) {
     assert.equal(name(id, 'working'), name(id, 'done'))
   }
-  assert.ok(new Set(Array.from({ length: 40 }, (_, i) => name(`a/${i}`, 'done'))).size === 3, 'all of them turn up')
+  assert.ok(new Set(Array.from({ length: 200 }, (_, i) => name(`a/${i}`, 'done'))).size === 3, 'all of them turn up')
+  const many = good()
+  for (let i = 0; i < 10; i++) many.creatures[`c${i}`] = drawings(`c${i}`)
+  const row = new Set([1, 2, 3, 4, 5, 6].map((i) => Skin.pictureOf(parse(many), `borderline-20261231/${i}`, 'done')))
+  assert.ok(row.size >= 4, `agents of one window look different: ${row.size}`)
+  const more = good()
+  more.creatures.patch = drawings('patch')
+  for (let i = 0; i < 40; i++) {
+    const now = Skin.pictureOf(parse(more), `a/${i}`, 'done')
+    assert.ok(now.includes('patch') || now === Skin.pictureOf(skin, `a/${i}`, 'done'), 'one more creature takes nobody else\'s place')
+  }
   const state = (observedState, isApproval = false) => Skin.stateOf({ observedState, isApproval })
   assert.deepEqual(['blocked', 'working', 'done', 'idle', 'unknown'].map((s) => state(s)), ['waiting', 'working', 'done', 'asleep', 'asleep'])
   assert.equal(state('working', true), 'waiting', 'an open yes is louder than work')

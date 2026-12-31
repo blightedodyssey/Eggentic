@@ -129,7 +129,7 @@ function standing(m, target, over, behind, count) {
   if (target && target.words) left = Math.max(left, target.at[0] + 2 * FRAME + target.words * LETTER)
   var right = target ? target.at[0] + target.size[0] : room.right - FLOOR
   if (edge > room.bottom) return null
-  for (var scale = 2; scale >= 1; scale--) {
+  for (var scale = 3; scale >= 1; scale--) {
     var side = CELL * scale
     if (edge - side < room.y) continue // it would stand over the bar
     var band = clear(box(Math.ceil(Math.max(left, room.x)), edge - side, Math.floor(Math.min(right, room.right)), edge), over)

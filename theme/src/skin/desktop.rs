@@ -1,7 +1,7 @@
 //! Puts a skin on the desktop and takes it off again. What it touches, and nothing else:
 //!
 //! - the theme folder `eggentic-skin`, Eggentic's own, set with `omarchy-theme-set`;
-//! - `eggentic-skin.lua` in the folder Omarchy loads after the person's settings. It gives tiled
+//! - `zz-eggentic-skin.lua` in the folder Omarchy loads after the person's settings. It gives tiled
 //!   windows the title strip that Omarchy otherwise keeps for floating ones;
 //! - `state.json` and `now.json` in `~/.local/state/eggentic/skin`. The second tells the panel what
 //!   is on;
@@ -26,15 +26,27 @@ use super::pack::{Pack, Shelf};
 use super::state::{gone, put, Before, State};
 
 pub const SKIN_THEME: &str = "eggentic-skin";
-pub const SKIN_FILE: &str = "eggentic-skin.lua";
+pub const SKIN_FILE: &str = "zz-eggentic-skin.lua";
 /// Marks the theme folder as Eggentic's. A folder of that name without it is never touched.
 pub const MARKER: &str = ".eggentic-skin";
 /// Set for the programs a skin starts, so Eggentic's own `theme-set` hook knows it isn't needed.
 pub const BUSY: &str = "EGGENTIC_SKIN_BUSY";
 
-const TITLE_STRIPS: &str = "-- Eggentic's skin. `eggentic-theme skin` writes this file and `eggentic-theme skin off` takes it\n\
--- away. Omarchy gives title strips to floating windows only; in a skin, tiled ones have them too.\n\
-if hl.plugin.hyprbars then\n  hl.config({ plugin = { hyprbars = { workspace_tag = \"\" } } })\nend\n";
+/// Omarchy loads these files by name. This one comes after its switch for windows without gaps,
+/// `window-no-gaps.lua`, so the creatures have their room above the windows there too.
+const OLD_SKIN_FILE: &str = "eggentic-skin.lua";
+
+fn skin_lua() -> String {
+    format!(
+        "-- Eggentic's skin. `eggentic-theme skin` writes this file and `eggentic-theme skin off` takes it\n\
+         -- away. Omarchy gives title strips to floating windows only; in a skin, tiled ones have them too.\n\
+         if hl.plugin.hyprbars then\n  hl.config({{ plugin = {{ hyprbars = {{ workspace_tag = \"\" }} }} }})\nend\n\n\
+         -- Room above the windows for the creatures. The other sides stay as they are.\n\
+         local gaps = hl.get_config(\"general.gaps_out\")\n\
+         if type(gaps) == \"table\" and gaps.top < {top} then\n  gaps.top = {top}\n  hl.config({{ general = {{ gaps_out = gaps }} }})\nend\n",
+        top = build::ROOM_ABOVE,
+    )
+}
 
 pub struct Desk<'a> {
     pub places: Places,
@@ -231,7 +243,8 @@ impl<'a> Desk<'a> {
             std::fs::rename(&theme, &aside).map_err(io)?;
         }
         std::fs::rename(new, &theme).map_err(io)?;
-        put(&self.skin_file(), TITLE_STRIPS)?;
+        gone(&self.places.toggles.join(OLD_SKIN_FILE))?;
+        put(&self.skin_file(), &skin_lua())?;
         if first && before.mood_look.is_some() {
             gone(&self.mood_file())?;
         }
@@ -262,6 +275,7 @@ impl<'a> Desk<'a> {
 
     fn take_off(&mut self, old: &State, before: &Before) -> Result<(), String> {
         gone(&self.skin_file())?;
+        gone(&self.places.toggles.join(OLD_SKIN_FILE))?;
         match &before.mood_look {
             Some(text) => put(&self.mood_file(), text)?,
             None if old.mood.is_some() => gone(&self.mood_file())?,
@@ -279,7 +293,7 @@ impl<'a> Desk<'a> {
         if self.theme().join(MARKER).is_file() {
             gone(&self.theme())?;
         }
-        for p in [self.beside("new"), self.beside("old"), self.skin_file(), self.state_file()] {
+        for p in [self.beside("new"), self.beside("old"), self.skin_file(), self.places.toggles.join(OLD_SKIN_FILE), self.state_file()] {
             gone(&p)?;
         }
         Ok(())

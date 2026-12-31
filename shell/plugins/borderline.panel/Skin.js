@@ -49,9 +49,24 @@ function stateOf(item) {
   }
 }
 
-// The same agent has the same creature, today and after a restart.
+// The same agent has the same creature, today and after a restart. Each name
+// has a number for the agent, and the highest wins. So a skin with one creature
+// more or less changes only the agents that have that one.
 function creatureOf(skin, id) {
-  return skin.names[hash(String(id)) % skin.names.length]
+  var best = "", most = -1
+  skin.names.forEach(function(name) {
+    var n = hash(name + "\n" + id)
+    // Numbers of ids that differ only at the end are close together, and then
+    // one name would win for all. This spreads them.
+    n = Math.imul(n ^ n >>> 16, 0x85ebca6b)
+    n = Math.imul(n ^ n >>> 13, 0xc2b2ae35)
+    n = (n ^ n >>> 16) >>> 0
+    if (n > most) {
+      best = name
+      most = n
+    }
+  })
+  return best
 }
 
 function pictureOf(skin, id, state) {

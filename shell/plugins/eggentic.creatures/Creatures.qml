@@ -10,16 +10,17 @@ Item {
   function open(payloadJson) {}
   function close() {}
 
-  SkinSource { id: source }
+  // Not called "source": a Loader has a property of that name, and it would win.
+  SkinSource { id: wardrobe }
 
   Loader {
-    active: source.skin !== null
+    active: wardrobe.skin !== null
     sourceComponent: Crew {
       // The last skin while this one is on its way out.
       property var last: null
-      Component.onCompleted: last = source.skin
-      skin: source.skin !== null ? source.skin : last
-      family: source.family
+      Component.onCompleted: last = wardrobe.skin
+      skin: wardrobe.skin !== null ? wardrobe.skin : last
+      family: wardrobe.family
     }
   }
 }

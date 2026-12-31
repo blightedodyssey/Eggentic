@@ -13,7 +13,7 @@ const APP = 'org.omarchy.borderline'
 const BAR = 26
 const monitor = (more) => ({ id: 0, name: 'one', x: 0, y: 0, width: 1920, height: 1080, scale: 1, transform: 0, reserved: [0, BAR, 0, 0], activeWorkspace: { name: '6' }, specialWorkspace: { name: '' }, focused: true, ...more })
 // A tiled window that fills the workspace, as a skin places it.
-const TOP = BAR + 14 + Stand.FRAME + Stand.STRIP
+const TOP = BAR + 36 + Stand.FRAME + Stand.STRIP
 const win = (more) => ({ class: 'term', at: [19, TOP], size: [1882, 1080 - TOP - 19], workspace: { name: '6' }, monitor: 0, floating: false, fullscreen: 0, focusHistoryID: 1, mapped: true, hidden: false, grouped: [], ...more })
 const agent = (key, observedState, more) => ({ key, id: key, observedState, isApproval: false, ...more })
 const cast = (items, lost = false) => Stand.cast(items, lost, Skin.stateOf)
@@ -25,7 +25,7 @@ test('they stand on Border-line, else on the window used last, else on the floor
   const on = Stand.place([left, app], [monitor()], 3)
   assert.equal(bottom(on), TOP, 'the feet are on the upper edge of the window')
   assert.ok(on.x >= 966 + 935 / 2 && on.x + on.width === 966 + 935, 'on its right half, away from the name')
-  assert.equal(on.scale, 2)
+  assert.equal(on.scale, 3)
 
   assert.equal(Stand.place([left, { ...app, workspace: { name: '2' } }], [monitor()], 3).x, Math.ceil(19 + 935 / 2))
   const second = win({ at: [966, TOP], size: [935, 900], focusHistoryID: 2 })
@@ -51,8 +51,16 @@ test('nothing of the bar is ever covered', () => {
   assert.deepEqual(room, { x: 1970, y: 100, right: 1920 + 960 - 60, bottom: 100 + 1440 - 70 })
   const s = Stand.place([win({ at: [1900, 300], size: [1200, 400], floating: true })], [m], 6)
   assert.ok(s.x >= 50 && s.x + s.width <= 960 - 60)
-  assert.equal(s.y, 300 - 100 - 48)
+  assert.equal(s.y, 300 - 100 - 24 * s.scale)
   assert.equal(Stand.place([win({ at: [1980, 1550], size: [300, 300], floating: true })], [m], 1), null, 'below the lower bar')
+})
+
+test('on a laptop with a sharp screen they are as big as they get, once the skin has made room', () => {
+  const sharp = monitor({ width: 3000, height: 2000, scale: 2, reserved: [0, 30, 0, 0] })
+  const app = (y) => win({ class: APP, at: [11, y], size: [1478, 990 - y] })
+  const s = Stand.place([app(30 + 36 + Stand.FRAME + Stand.STRIP)], [sharp], 3)
+  assert.deepEqual([s.scale, s.y, s.floor], [3, 30, false], 'right below the bar')
+  assert.equal(Stand.place([app(67)], [sharp], 3).scale, 1, 'as it was without gaps')
 })
 
 test('smaller where there is little room, and nowhere where there is none', () => {
@@ -79,7 +87,7 @@ test('no other window that lies above is covered', () => {
   // Over a floating window's own frame and strip, and nothing behind it.
   const loose = win({ class: APP, at: [300, 300], size: [800, 500], floating: true })
   assert.equal(Stand.place([win({ focusHistoryID: 3 }), loose], [monitor()], 3).scale, 1)
-  assert.equal(Stand.place([loose], [monitor()], 3).scale, 2)
+  assert.equal(Stand.place([loose], [monitor()], 3).scale, 3)
   assert.equal(Stand.place([win(), { ...loose, csd: true }], [monitor()], 3), null, 'one that draws its own frame has no strip')
   // The mouse can choose a floating window that lies below another one.
   const other = win({ at: [600, 200], size: [900, 500], floating: true, focusHistoryID: 5 })
@@ -149,10 +157,24 @@ test('the plugin asks nothing of anybody: no keys, no clicks, no commands', () =
   const files = readdirSync(DIR).filter((f) => f.endsWith('.qml')).map((f) => readFileSync(new URL(f, DIR), 'utf8')).join('\n')
   assert.match(files, /mask: Region \{\}/)
   assert.match(files, /WlrKeyboardFocus\.None/)
+  // Hyprland can miss a change of the layer, so each surface keeps its own.
+  assert.deepEqual([...files.matchAll(/WlrLayershell\.layer: (.*)/g)].map((m) => m[1]).sort(), ['WlrLayer.Bottom', 'WlrLayer.Top'])
   assert.doesNotMatch(files, /MouseArea|TapHandler|Process \{|dispatch|WlrLayer\.Overlay/)
   assert.doesNotMatch(files, /radius: [^0]/)
   // What an agent writes never gets on the screen this way.
   assert.doesNotMatch(files, /summary|\.project|\.agent\b/)
   const { kinds, keepLoaded, entryPoints } = JSON.parse(readFileSync(new URL('manifest.json', DIR), 'utf8'))
   assert.deepEqual([kinds, keepLoaded, entryPoints], [['panel'], true, { panel: 'Creatures.qml' }])
+})
+
+test('no id has the name of a property that QML would take instead', () => {
+  // `source.skin` inside a Loader was the Loader's own `source`, so on a real
+  // desktop the creatures had no skin and nothing showed.
+  const taken = /^(source|item|active|status|parent|data|state|states|visible|enabled|width|height|model|text|color|children|screen|mask|index|layer|focus|clip|scale)$/
+  for (const plugin of ['eggentic.creatures', 'eggentic.modes']) {
+    const dir = new URL(`../shell/plugins/${plugin}/`, import.meta.url)
+    for (const f of readdirSync(dir).filter((f) => f.endsWith('.qml'))) {
+      for (const [, id] of readFileSync(new URL(f, dir), 'utf8').matchAll(/(?:^|[{;])\s*id: (\w+)/gm)) assert.doesNotMatch(id, taken, `${plugin}/${f}`)
+    }
+  }
 })

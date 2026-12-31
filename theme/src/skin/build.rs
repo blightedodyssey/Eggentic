@@ -13,6 +13,9 @@ use super::pack::{Art, Pack, CELL, CORNER, ROOM};
 
 /// A pixel of the drawings on the screen, in the frames and strips of windows.
 const PIXEL: u32 = 3;
+/// The room above the windows. With the strip and the frame below it, 72 pixels: a creature of 24
+/// at three times its size.
+pub const ROOM_ABOVE: u32 = 36;
 /// The frame around the shell's cards: the corners of 8 pixels at twice their size.
 pub const CARD: u32 = CORNER * 2;
 
@@ -191,7 +194,7 @@ fn theme_toml(pack: &Pack, l: &Look) -> String {
     let mut t = format!(
         "# Made by `eggentic-theme skin {name}`. `eggentic-theme skin off` takes it away.\n\
          [theme]\nname = \"Eggentic: {title}\"\nmode = \"dark\"\n\n\
-         [hyprland]\ngaps_in = 6\ngaps_out = [14, 10, 10, 10]\nrounding = 0\n\n\
+         [hyprland]\ngaps_in = 6\ngaps_out = [{top}, 10, 10, 10]\nrounding = 0\n\n\
          [hyprland.blur]\nenabled = false\n\n[hyprland.shadow]\nenabled = false\n\n\
          [windows.titlebar]\nheight = {side}\ncolor = \"{strip}\"\ncolor_inactive = \"{quiet}\"\nimage = \"art/strip.svg\"\nimage_inactive = \"art/strip-quiet.svg\"\n\
          icon = false\ntitle = true\nfont = \"{font}\"\nfont_size = {size}\nalign = \"left\"\ntext_color = \"{text}\"\ntext_color_inactive = \"{text_quiet}\"\npadding = 9\nbuttons = []\n\n\
@@ -200,6 +203,7 @@ fn theme_toml(pack: &Pack, l: &Look) -> String {
         name = pack.name,
         title = pack.title,
         side = 9 * PIXEL,
+        top = ROOM_ABOVE,
         strip = l.strip[4].hex(),
         quiet = l.strip_quiet[4].hex(),
         font = pack.font.family,

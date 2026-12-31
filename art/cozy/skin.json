@@ -358,6 +358,27 @@
         "My spark fizzled.",
         "My fire went out."
       ]
+    },
+    "patch": {
+      "working": [
+        "Sniffing the code.",
+        "Paws ready for work.",
+        "Tail up, work time."
+      ],
+      "waiting": [
+        "Show me which way.",
+        "Please give me a choice.",
+        "Which way? Point it out."
+      ],
+      "done": [
+        "Job finished. Woof.",
+        "My paw work is done.",
+        "Work's done. Woof."
+      ],
+      "stuck": [
+        "Barked up a snag.",
+        "My paws are tangled."
+      ]
     }
   }
 }

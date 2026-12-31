@@ -58,8 +58,9 @@ missing creature, in one sentence, and the desktop stays as it is.
 
 - the theme folder `~/.config/omarchy/themes/eggentic-skin`, put on with
   `omarchy-theme-set`;
-- `eggentic-skin.lua` in `~/.local/state/omarchy/toggles/hypr`, which gives tiled
-  windows a title strip too;
+- `zz-eggentic-skin.lua` in `~/.local/state/omarchy/toggles/hypr`, which gives
+  tiled windows a title strip too, and 36 pixels of room above the windows for the
+  creatures, also when the gaps are switched off;
 - `~/.local/state/eggentic/skin`: the way back (`state.json`) and what the panel
   reads (`now.json`).
 
@@ -88,7 +89,7 @@ skin it does nothing at all.
   window's own name. With little room they are drawn smaller, with less they
   stay away.
 - **How many.** Six, and `+3` for the rest. Those that need you go first.
-- **What they say** ([picture](../docs/img/creature-lines.png)). One line of the pack for six seconds when something
+- **What they say**. One line of the pack for six seconds when something
   changes, one creature at a time, and none in the first ten seconds. Never an
   agent's own words.
 - **Movement.** Less than a second at a change, none on battery or with Omarchy's

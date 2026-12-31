@@ -112,34 +112,52 @@ Item {
     onTriggered: Hyprland.refreshToplevels()
   }
 
-  PanelWindow {
-    screen: root.screen
-    visible: root.screen !== null && root.crew.shown.length > 0
+  // Two surfaces, and each keeps its layer. Hyprland misses a change of the
+  // layer that comes before a surface is on the screen, and then the creatures
+  // would stand behind the window for good.
+  component Ground: PanelWindow {
+    id: ground
+    required property var crowd
+    required property bool floor
+    readonly property var spot: crowd.spot !== null && crowd.spot.floor === floor ? crowd.spot : null
+
+    screen: crowd.screen
+    visible: spot !== null && crowd.screen !== null && crowd.crew.shown.length > 0
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
     // Every click goes through to what is below.
     mask: Region {}
-    WlrLayershell.layer: root.spot !== null && root.spot.floor ? WlrLayer.Bottom : WlrLayer.Top
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
     WlrLayershell.namespace: "eggentic-creatures"
 
     anchors { top: true; left: true }
-    implicitWidth: root.spot !== null ? root.spot.width : 1
-    implicitHeight: root.spot !== null ? root.spot.height : 1
+    implicitWidth: spot !== null ? spot.width : 1
+    implicitHeight: spot !== null ? spot.height : 1
     margins {
-      left: root.spot !== null ? root.spot.x : 0
-      top: root.spot !== null ? root.spot.y : 0
+      left: ground.spot !== null ? ground.spot.x : 0
+      top: ground.spot !== null ? ground.spot.y : 0
     }
 
     CreatureRow {
       anchors.fill: parent
-      skin: root.skin
-      family: root.family
-      scaling: root.spot !== null ? root.spot.scale : 1
-      shown: root.crew.shown
-      more: root.crew.more
-      speaking: root.speaking
+      skin: ground.crowd.skin
+      family: ground.crowd.family
+      scaling: ground.spot !== null ? ground.spot.scale : 1
+      shown: ground.spot !== null ? ground.crowd.crew.shown : []
+      more: ground.crowd.crew.more
+      speaking: ground.crowd.speaking
       moving: !UPower.onBattery && !Style.reduceMotion
     }
+  }
+
+  Ground {
+    crowd: root
+    floor: false
+    WlrLayershell.layer: WlrLayer.Top
+  }
+  Ground {
+    crowd: root
+    floor: true
+    WlrLayershell.layer: WlrLayer.Bottom
   }
 }

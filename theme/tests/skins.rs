@@ -196,7 +196,7 @@ fn every_pack_reads_well_in_its_own_colours_and_in_every_dark_theme() {
     for name in PACKS {
         let pack = load(&art(name)).unwrap();
         assert_eq!(pack.name, name);
-        assert_eq!(pack.creatures.len(), 12);
+        assert!(pack.creatures.len() >= 12);
         let own = look(&pack, None, None).unwrap();
         assert_eq!(own.slots, pack.slots.iter().map(|(_, c)| *c).collect::<Vec<_>>(), "nothing is recoloured");
         for theme in presets::names() {
@@ -605,4 +605,33 @@ fn a_mood_goes_over_the_skin_and_off_again() {
     assert!(!h.file(LOOK_FILE).exists());
     h.ok(&["off"]);
     assert_eq!(files(&h.root), mood);
+}
+
+/// Runs the skin's settings file in Lua, where there is one, with these gaps set before it.
+fn gaps_after(file: &Path, gaps: &str) -> Option<String> {
+    let lua = ["lua5.4", "lua"].into_iter().find(|l| std::process::Command::new(l).arg("-v").output().is_ok())?;
+    let script = format!(
+        "local g = {gaps}\nhl = {{ plugin = {{}}, get_config = function() return g end, config = function(c) g = c.general.gaps_out end }}\n\
+         dofile('{}')\nprint(string.format('%d %d %d %d', g.top, g.right, g.bottom, g.left))",
+        file.display()
+    );
+    let out = std::process::Command::new(lua).args(["-e", &script]).output().unwrap();
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    Some(String::from_utf8_lossy(&out.stdout).trim().to_string())
+}
+
+#[test]
+fn a_skin_makes_room_above_the_windows_and_gives_it_back() {
+    let h = Home::new("room");
+    // An older skin's file, under its old name.
+    std::fs::write(h.file("eggentic-skin.lua"), "-- old").unwrap();
+    h.ok(&["cozy"]);
+    assert!(!h.file("eggentic-skin.lua").exists());
+    assert!(SKIN_FILE > "window-no-gaps.lua", "Omarchy loads it later, so it counts");
+    if let Some(gaps) = gaps_after(&h.file(SKIN_FILE), "{ top = 0, right = 2, bottom = 1, left = 2 }") {
+        assert_eq!(gaps, "36 2 1 2", "only the top changes");
+        assert_eq!(gaps_after(&h.file(SKIN_FILE), "{ top = 50, right = 9, bottom = 9, left = 9 }").unwrap(), "50 9 9 9");
+    }
+    h.ok(&["off"]);
+    assert!(!h.file(SKIN_FILE).exists());
 }
