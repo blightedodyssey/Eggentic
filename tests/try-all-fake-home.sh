@@ -4,6 +4,10 @@
 #   1. Super+Ctrl+M free: install, then put back.
 #   2. Super+Ctrl+M taken by the person: install leaves it alone, then put back.
 #   3. An install that fails halfway: it puts back by itself.
+#   4. Installed by an older try-all (OLD_TRY_ALL, the commit before --update
+#      came), updated with --update from this branch, then put back: the first
+#      backup is untouched by the update, and the put-back still makes the home
+#      as it was before try-all went on.
 #
 # After each put-back, the made-up home has to be the same as before, byte for
 # byte, with the same modes and links (diff -r and a listing of every entry).
@@ -31,7 +35,8 @@ stop_service() {
     rm -f "$FAKE/svc.pid"
   fi
 }
-trap 'stop_service; rm -rf -- "$T"' EXIT
+OLD_TRY_ALL="${OLD_TRY_ALL:-cdd91fc}"
+trap 'stop_service; git -C "$ROOT" worktree remove --force "$T/old" >/dev/null 2>&1 || true; rm -rf -- "$T"' EXIT
 
 # ---- stand-ins ----
 cat >"$STUBS/hyprctl" <<'EOF'
@@ -247,5 +252,39 @@ tail -n 3 "$T/install-3.log"
 grep -q PUT_BACK_OK "$T/install-3.log"
 test ! -e "$HOME/.local/share/eggentic-try-all/installed"
 same_as_before "case 3"
+
+# 4. Installed by an older try-all, then updated.
+run_case "4 update keeps the first backup" "$FREE"
+git -C "$ROOT" worktree add -q --detach "$T/old" "$OLD_TRY_ALL"
+"$T/old/scripts/try-all.sh" | tee "$T/install-4.log"
+grep -q TRY_ALL_OK "$T/install-4.log"
+DATA="$HOME/.local/share/eggentic-try-all"
+FIRST="$(readlink -f "$DATA/installed")"
+sums() { (cd "$1" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum); }
+sums "$FIRST" >"$T/backup-before-update"
+# The theme that is on is one of Omarchy quattro's, whose colours have names.
+mkdir -p "$HOME/.local/state/omarchy/current/theme"
+cp "$ROOT/theme/tests/fixtures/omarchy/quattro/tokyo-night/colors.toml" "$HOME/.local/state/omarchy/current/theme/colors.toml"
+echo tokyo-night >"$HOME/.local/state/omarchy/current/theme.name"
+VALUES="$ROOT/theme/tests/fixtures/moods/confident-contrastable.json"
+if "$HOME/.local/bin/eggentic-theme" mood --values "$VALUES" --dry-run >"$T/mood-old.log" 2>&1; then
+  echo "  the older mood command should have stopped on quattro's names"; exit 1
+fi
+grep -q "colors.toml has no color0" "$T/mood-old.log"
+echo "  before the update: $(tail -n 1 "$T/mood-old.log")"
+"$ROOT/scripts/try-all.sh" --update | tee "$T/update-4.log"
+grep -q TRY_ALL_UPDATE_OK "$T/update-4.log"
+test "$(readlink -f "$DATA/installed")" == "$FIRST"
+test "$(find "$DATA/backups" -mindepth 1 -maxdepth 1 | wc -l)" -eq 1
+sums "$FIRST" | cmp -s - "$T/backup-before-update" || { echo "  the update changed the first backup"; exit 1; }
+echo "  the first backup is untouched ($(wc -l <"$T/backup-before-update") files the same), and no other was made"
+cmp -s "$ROOT/theme/target/release/eggentic-theme" "$HOME/.local/bin/eggentic-theme"
+cmp -s "$ROOT/scripts/try-all.sh" "$DATA/try-all.sh"
+"$HOME/.local/bin/eggentic-theme" mood --values "$VALUES" --dry-run >"$T/mood-new.log"
+grep -q "nothing was changed" "$T/mood-new.log"
+echo "  after the update: $(grep -m1 'readability' "$T/mood-new.log")"
+"$DATA/try-all.sh" --back | tee "$T/back-4.log"
+grep -q PUT_BACK_OK "$T/back-4.log"
+same_as_before "case 4"
 
 echo "TRY_ALL_FAKE_HOME_OK"

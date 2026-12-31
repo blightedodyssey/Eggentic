@@ -27,6 +27,16 @@ Before anything changes it asks Hyprland whether Super+Ctrl+M is already used. I
 
 If a step fails, everything is put back by itself.
 
+## Update what is installed
+
+When the branch has newer code, from the Eggentic folder:
+
+```bash
+git switch try-all && git pull --ff-only origin try-all && ./scripts/try-all.sh --update
+```
+
+It builds and installs the theme command, the panel, its service and the egg again from the branch, and puts the newest put-back command in `~/.local/share/eggentic-try-all/`. It makes no new backup and changes nothing in the first one: it checks every file of it before and after, so the put-back still brings back how everything was before try-all first went on. The square look and Super+Ctrl+M stay as they are. Each update is written to `~/.local/share/eggentic-try-all/updates.log`. It refuses when try-all isn't installed.
+
 ## Put it all back
 
 ```bash
@@ -39,4 +49,4 @@ What it does not take away: the build caches of Go and Cargo (`~/.cache/go-build
 
 ## Tried on a made-up home
 
-`tests/try-all-fake-home.sh` runs both commands on a made-up Omarchy home with stand-ins for Hyprland, systemd and Omarchy (the panel's service, the egg and the theme command are real): once with Super+Ctrl+M free, once with it taken, and once with an install that fails halfway. After each put-back, the home has to be the same as before, by `diff -r` and by a listing of every entry with its mode and link. CI runs it too.
+`tests/try-all-fake-home.sh` runs both commands on a made-up Omarchy home with stand-ins for Hyprland, systemd and Omarchy (the panel's service, the egg and the theme command are real): once with Super+Ctrl+M free, once with it taken, once with an install that fails halfway, and once installed by an older try-all, updated with `--update`, then put back. After each put-back, the home has to be the same as before, by `diff -r` and by a listing of every entry with its mode and link. CI runs it too.

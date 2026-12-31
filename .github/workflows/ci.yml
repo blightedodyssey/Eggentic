@@ -43,6 +43,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # case 4 installs the older try-all from its commit first
 
       - uses: actions/setup-go@v5
         with:

@@ -6,6 +6,8 @@
 #   ~/.local/share/eggentic-try-all/try-all.sh --back
 #                                   puts back exactly what was saved
 #   ./scripts/try-all.sh --back DIR puts back one backup by its folder
+#   ./scripts/try-all.sh --update   puts this branch's newer code over what is
+#                                   installed, and keeps the first backup
 #
 # What is installed: the wallpaper theme command `eggentic-theme` (with its
 # moods), the panel and its service (scripts/deploy-local.sh, which brings the
@@ -25,6 +27,11 @@
 # and checks that they are. What changed in them since the install goes too, so
 # first it saves them as they are then, in before-put-back.tar in the same
 # backup folder. If the install fails halfway, it puts back by itself.
+#
+# The update builds and installs the same things again from this folder, and
+# leaves the backup alone: the put-back still brings back how it was before
+# try-all first went on. It checks that every file of the backup is the same
+# afterwards, and writes what it did to updates.log in the try-all folder.
 #
 # Nothing here runs in the background.
 set -euo pipefail
@@ -201,8 +208,57 @@ case "${1:-}" in
     put_back "$(cd "$dir" && pwd)"
     exit $?
     ;;
-  *) fail "I only know --back [DIR]. Nothing was changed." ;;
+  --update) UPDATE=1 ;;
+  *) fail "I only know --back [DIR] and --update. Nothing was changed." ;;
 esac
+
+# Builds and installs the theme command, the panel, its service and the egg
+# from this folder.
+install_code() {
+  say "building the wallpaper theme command"
+  cargo build --release --locked --quiet --manifest-path "$ROOT/theme/Cargo.toml"
+  install -Dm755 "$ROOT/theme/target/release/eggentic-theme" "$BIN_DIR/eggentic-theme"
+
+  say "installing the panel, its service and the egg"
+  "$ROOT/scripts/deploy-local.sh"
+}
+
+# Every file of a backup folder with its hash, the put-back's own copy of the
+# scripts included.
+backup_sums() {
+  (cd "$1" && find . -type f ! -name before-put-back.tar ! -name after-put-back.manifest ! -name put-back.diff -print0 | LC_ALL=C sort -z | xargs -0 sha256sum)
+}
+
+if [[ -n "${UPDATE:-}" ]]; then
+  [[ -f "$ROOT/scripts/deploy-local.sh" && -f "$ROOT/theme/Cargo.toml" ]] || fail "run this from the Eggentic folder on the try-all branch. Nothing was changed."
+  BACKUP="$(readlink -f "$POINTER" 2>/dev/null || true)"
+  [[ -n "$BACKUP" && -f "$BACKUP/meta" && -f "$BACKUP/places" && -f "$BACKUP/before.manifest" ]] ||
+    fail "try-all isn't installed, so there is nothing to update. Install it with ./scripts/try-all.sh. Nothing was changed."
+  for c in go cargo node jq hyprctl systemctl sha256sum; do
+    command -v "$c" >/dev/null 2>&1 || fail "$c is not installed. Nothing was changed."
+  done
+  hyprctl -j version >/dev/null 2>&1 || fail "Hyprland doesn't answer. Nothing was changed."
+  SUMS_BEFORE="$(backup_sums "$BACKUP")"
+  export PATH="$BIN_DIR:$PATH"
+  trap 'code=$?; ((code == 0)) || echo "try-all: the update stopped (reason above). The backup is untouched; run the update again, or put everything back with: $DATA/try-all.sh --back" >&2' EXIT
+  say "updating what is installed; the backup from before try-all stays as it is ($BACKUP)"
+  install_code
+  # The put-back of the newest code, for --back from anywhere. The backup keeps
+  # its own copy of the scripts as they were at the install.
+  rm -rf -- "$TOOL"
+  mkdir -p "$TOOL"
+  cp -a "$ROOT/scripts" "$ROOT/shell" "$TOOL/"
+  cp "$SELF" "$DATA/try-all.sh"
+  chmod 755 "$DATA/try-all.sh"
+  trap - EXIT
+  [[ "$(backup_sums "$BACKUP")" == "$SUMS_BEFORE" ]] || fail "the backup in $BACKUP changed during the update, which should never happen. Don't put back before checking it."
+  printf '%s updated to %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || echo unknown)" >>"$DATA/updates.log"
+  if [[ "$(theme_name)" == "eggentic-mood" ]]; then
+    say "a mood is on; it gets the new files the next time a mood goes on (eggentic-theme mood last)"
+  fi
+  say "TRY_ALL_UPDATE_OK. The backup is untouched ($(wc -l <"$BACKUP/before.manifest") entries); everything still goes back with: $DATA/try-all.sh --back"
+  exit 0
+fi
 
 # The install. Everything that can be known beforehand is checked before
 # anything changes.
@@ -288,12 +344,7 @@ trap 'exit 130' INT TERM HUP
 
 export PATH="$BIN_DIR:$PATH"
 
-say "building the wallpaper theme command"
-cargo build --release --locked --quiet --manifest-path "$ROOT/theme/Cargo.toml"
-install -Dm755 "$ROOT/theme/target/release/eggentic-theme" "$BIN_DIR/eggentic-theme"
-
-say "installing the panel, its service and the egg"
-"$ROOT/scripts/deploy-local.sh"
+install_code
 
 if [[ "$LOOK" == "ours" ]]; then
   say "square corners and one coding font"
