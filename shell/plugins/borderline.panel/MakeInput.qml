@@ -46,7 +46,7 @@ Item {
     visible: root.tall
     width: parent.width
     height: Math.max(Style.space(56), edit.implicitHeight + Style.space(12))
-    radius: Style.cornerRadius
+    radius: 0
     color: Style.controlFill(edit.activeFocus, false, Commons.Color.popups.text, Commons.Color.accent)
     borderSpec: spec
 
