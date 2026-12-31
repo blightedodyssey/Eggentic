@@ -40,7 +40,7 @@ Column {
       readonly property var row: root.rows[index] || {}
       width: root.width
       height: cells.implicitHeight + Style.space(16)
-      radius: Style.space(8)
+      radius: 0
       color: "transparent"
       border.width: 1
       border.color: Look.line(Commons.Color.popups)
