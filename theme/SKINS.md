@@ -18,6 +18,10 @@ eggentic-theme skin mode showdown | off    what Border-line and the mode wheel c
 eggentic-theme skin sync            finish a change that was cut off (the next command does it too)
 ```
 
+`./scripts/try-skin.sh` does all of it in one go over a panel that is installed
+already: it checks Omarchy first, saves what it replaces, and
+`~/.local/share/eggentic-try-skin/try-skin.sh --back` brings that back.
+
 It needs an Omarchy that draws window frames from a theme (since 27 December
 2026) and its package `omarchy-hyprland-titlebars`. Without them the command says
 so and changes nothing.
