@@ -51,6 +51,18 @@ function normalizeVerb(raw) {
   return "do"
 }
 
+// Make and Arrange are switched off: the panel is a list of notifications. Their
+// code stays, and the bar's setting moreTabs brings them back:
+// omarchy bar set borderline.panel moreTabs true --json
+function shownVerbs(moreTabs) {
+  return moreTabs === true ? VERBS : ["do"]
+}
+
+function shownVerb(raw, moreTabs) {
+  var verb = normalizeVerb(raw)
+  return shownVerbs(moreTabs).indexOf(verb) !== -1 ? verb : "do"
+}
+
 // Bound the fields of one item; preserve the strict distinction between a
 // plain blocked state and a trusted structured approval.
 function sanitizeItem(entry, index) {
@@ -337,6 +349,8 @@ if (typeof module !== "undefined" && module.exports) {
     sanitizeText: sanitizeText,
     normalizeState: normalizeState,
     normalizeVerb: normalizeVerb,
+    shownVerbs: shownVerbs,
+    shownVerb: shownVerb,
     sanitizeItems: sanitizeItems,
     stateLabelKey: stateLabelKey,
     clampCount: clampCount,

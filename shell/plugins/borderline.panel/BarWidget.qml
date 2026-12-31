@@ -5,6 +5,7 @@ import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
 import "Model.js" as Model
+import "Notices.js" as Notices
 
 // Isolated Border-line pilot bar widget.
 // - No polling loop, timer, or background process at idle. While the bar lives,
@@ -31,6 +32,12 @@ BarWidget {
   // omarchy bar set borderline.panel focusEnabled true --json
   property bool focusEnabled: setting("focusEnabled", false) === true
   property bool hasPriorWindow: false
+  // Make and Arrange are switched off and their code kept. Omarchy can bring
+  // them back: omarchy bar set borderline.panel moreTabs true --json
+  property bool moreTabs: setting("moreTabs", false) === true
+  // Cards dismissed in the panel, by Notices.markOf. Kept in memory only, and
+  // only while the card is the same: one that changes comes back.
+  property var dismissed: ({})
   property string activeVerb: "do"
   property string previewSummary: ""
   property bool popupOpen: false
@@ -76,11 +83,34 @@ BarWidget {
     root.queueItems = frame.items
     root.snapshotEpoch = frame.epoch
     root.queueStale = frame.stale
-    root.pendingCount = frame.actionable
-    root.previewSummary = Model.firstActionableText(frame.items)
+    root.dismissed = Notices.prune(frame.items, root.dismissed)
+    root.recount()
     root.fetching = false
     root.serviceState = "ready"
     root.retriesLeft = 3
+  }
+
+  // What the bar says needs the person leaves out the cards they dismissed.
+  function recount() {
+    var shown = Notices.visible(root.queueItems, root.dismissed)
+    root.pendingCount = Model.countActionable(shown)
+    root.previewSummary = Model.firstActionableText(shown)
+  }
+
+  // Each monitor has its own copy of this widget, and all of them hide the same
+  // cards.
+  function everyWidget() {
+    return root.bar !== null && typeof root.bar.moduleWidgets === "function"
+      ? root.bar.moduleWidgets(root.moduleName) : [root]
+  }
+
+  function setDismissed(next) {
+    var all = root.everyWidget()
+    for (var i = 0; i < all.length; i++) {
+      if (!all[i]) continue
+      all[i].dismissed = next
+      all[i].recount()
+    }
   }
 
   // Nothing comes from the service any more, so the cards on show are stale.
@@ -117,8 +147,7 @@ BarWidget {
   // time it opens.
   function arrived() {
     var result = Model.parseClick(goer.answer)
-    var all = root.bar !== null && typeof root.bar.moduleWidgets === "function"
-      ? root.bar.moduleWidgets(root.moduleName) : [root]
+    var all = root.everyWidget()
     if (result.back !== null) for (var i = 0; i < all.length; i++) if (all[i]) all[i].hasPriorWindow = result.back
     if (result.went) return
     root.notice = Model.noticeKey(goer.verb, result.why)
@@ -214,7 +243,7 @@ BarWidget {
   // Runs Make's own program while its tab is on show, and no longer.
   MakeLink {
     id: maker
-    wanted: root.popupOpen && root.bar !== null && Model.normalizeVerb(root.activeVerb) === "make"
+    wanted: root.popupOpen && root.bar !== null && Model.shownVerb(root.activeVerb, root.moreTabs) === "make"
   }
 
   Commons.Translations {
@@ -329,6 +358,12 @@ BarWidget {
               contentY = Math.max(0, Math.min(contentHeight - height, contentY + dy))
             }
 
+            // The chosen card in full view, with as little scrolling as can be.
+            function reveal(y, h) {
+              if (y < contentY) scrollBy(y - contentY)
+              else if (y + h > contentY + height) scrollBy(y + h - contentY - height)
+            }
+
             WheelScroll { flickable: scroller }
 
             PanelContent {
@@ -343,6 +378,11 @@ BarWidget {
               notice: root.notice
               items: root.queueItems
               makeLink: maker
+              moreTabs: root.moreTabs
+              dismissed: root.dismissed
+              onDismissRequested: function(item) { root.setDismissed(Notices.dismiss(root.dismissed, item)) }
+              onUndoRequested: root.setDismissed({})
+              onShowRequested: function(y, h) { scroller.reveal(y, h) }
               onVerbChosen: function(v) { root.activeVerb = v }
               onRefreshRequested: root.requestSnapshotEverywhere()
               onFocusRequested: function(itemId) { root.go(["show", itemId]) }

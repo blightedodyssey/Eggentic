@@ -3,10 +3,13 @@ import Quickshell
 import qs.Commons
 import qs.Commons as Commons
 import "Model.js" as Model
+import "Notices.js" as Notices
 import "Look.js" as Look
 
-// Single Border-line pilot panel surface: three verbs (Do / Make / Arrange) and an
-// explicit, non-approval-assuming review queue.
+// Border-line's panel: a notification centre for the agents that runs from the
+// keyboard alone (Notices.js has the keys). It shows, moves through, reads and
+// dismisses cards, and never answers an agent. Make and Arrange are switched
+// off; with the bar's setting moreTabs they come back as tabs 2 and 3.
 Column {
   id: root
 
@@ -23,6 +26,15 @@ Column {
   property var items: []
   // Talks to Make's program, see MakeLink.qml.
   property var makeLink: null
+  property bool moreTabs: false
+  // Marks of dismissed cards, from Notices.dismiss. The bar keeps them, so all
+  // screens agree.
+  property var dismissed: ({})
+  // The chosen card by its key, and where it was, so a card that goes away
+  // passes the choice to the one after it.
+  property string chosenKey: ""
+  property int chosenAt: 0
+  property string readingKey: ""
 
   signal verbChosen(string verb)
   signal focusRequested(string itemId)
@@ -30,9 +42,19 @@ Column {
   signal refreshRequested()
   signal closeRequested()
   signal keyboardNeeded()
+  signal dismissRequested(var item)
+  signal undoRequested()
+  // Where the chosen card is, in this item's own coordinates, so the panel can
+  // scroll it into view.
+  signal showRequested(real y, real h)
 
   readonly property bool canGoBack: focusEnabled && hasPriorWindow
-  readonly property string currentVerb: Model.normalizeVerb(activeVerb)
+  readonly property string currentVerb: Model.shownVerb(activeVerb, moreTabs)
+  readonly property var shown: Notices.visible(items, dismissed)
+  readonly property int hidden: items.length - shown.length
+  readonly property int chosenIndex: Notices.chosenIndex(shown, chosenKey, chosenAt)
+  readonly property var chosenItem: chosenIndex >= 0 ? shown[chosenIndex] : null
+  readonly property bool readingChosen: chosenItem !== null && readingKey === chosenItem.key
   readonly property string bannerKey: Model.bannerKey(serviceState, queueStale, items.length)
   readonly property string emptyKey: Model.emptyKey(serviceState, queueStale)
 
@@ -49,22 +71,83 @@ Column {
     if (make.item !== null) make.item.begin()
   }
 
+  function choose(index) {
+    if (index < 0 || index >= root.shown.length) return
+    root.chosenKey = root.shown[index].key
+    root.chosenAt = index
+    Qt.callLater(root.reveal)
+  }
+
+  function reveal() {
+    var card = cards.itemAt(root.chosenIndex)
+    if (card === null) return
+    var at = card.mapToItem(root, 0, 0)
+    root.showRequested(at.y, card.height)
+  }
+
+  // One key on the list of cards. True when it did something.
+  function act(action) {
+    var item = root.chosenItem
+    switch (action) {
+      case "down": case "up": case "first": case "last":
+        root.choose(Notices.moved(root.shown.length, root.chosenIndex, action))
+        return root.shown.length > 0
+      case "read":
+        if (item === null) return false
+        root.readingKey = root.readingChosen ? "" : item.key
+        Qt.callLater(root.reveal)
+        return true
+      case "dismiss":
+        if (item === null) return false
+        // The choice goes on to the card after it, or the one before the last.
+        var at = root.chosenIndex
+        var next = root.shown[at + 1] || root.shown[at - 1] || null
+        root.chosenAt = at
+        root.chosenKey = next !== null ? next.key : ""
+        if (root.readingKey === item.key) root.readingKey = ""
+        root.dismissRequested(item)
+        Qt.callLater(root.reveal)
+        return true
+      case "undo":
+        if (root.hidden === 0) return false
+        root.undoRequested()
+        return true
+      case "go":
+        if (!Model.canFocusItem(item, root.queueStale, root.focusEnabled)) return false
+        root.focusRequested(item.id)
+        return true
+      case "back":
+        if (!root.canGoBack) return false
+        root.backRequested()
+        return true
+      case "refresh":
+        root.refreshRequested()
+        return true
+      case "close":
+        root.closeRequested()
+        return true
+    }
+    return false
+  }
+
   Keys.onPressed: function(event) {
     if (arrange.item !== null && arrange.item.key(event)) {
       event.accepted = true
-    } else if (event.key === Qt.Key_1) {
+    } else if (root.moreTabs && event.key === Qt.Key_1) {
       root.verbChosen("do")
       event.accepted = true
-    } else if (event.key === Qt.Key_2) {
+    } else if (root.moreTabs && event.key === Qt.Key_2) {
       root.verbChosen("make")
       event.accepted = true
-    } else if (event.key === Qt.Key_3) {
+    } else if (root.moreTabs && event.key === Qt.Key_3) {
       root.verbChosen("arrange")
       event.accepted = true
-    } else if (event.key === Qt.Key_R) {
-      if (arrange.item !== null) arrange.item.refresh()
+    } else if (event.key === Qt.Key_R && arrange.item !== null) {
+      arrange.item.refresh()
       root.refreshRequested()
       event.accepted = true
+    } else if (root.currentVerb === "do") {
+      event.accepted = root.act(Notices.keyAction(event.key, event.modifiers))
     } else if (event.key === Qt.Key_B && root.canGoBack) {
       root.backRequested()
       event.accepted = true
@@ -108,13 +191,14 @@ Column {
     }
   }
 
-  // Three-verb selector: Do / Make / Arrange.
+  // Three-verb selector: Do / Make / Arrange, only while moreTabs is on.
   Row {
+    visible: root.moreTabs
     width: parent.width
     spacing: Style.space(8)
 
     Repeater {
-      model: Model.VERBS
+      model: Model.shownVerbs(root.moreTabs)
 
       Rectangle {
         required property string modelData
@@ -226,96 +310,37 @@ Column {
     }
 
     Repeater {
+      id: cards
       // A card stays the same one while its agent changes. Otherwise a change
       // between press and release would lose the click.
       model: ScriptModel {
-        values: root.items
+        values: root.shown
         objectProp: "key"
       }
 
-      Rectangle {
+      NoticeCard {
         required property var modelData
+        required property int index
         width: parent.width
-        height: cardCol.implicitHeight + Style.space(16)
-        radius: 0
-        color: Look.surface(Commons.Color.popups)
-        border.width: modelData.isApproval ? 2 : 1
-        border.color: modelData.isApproval
-          ? Look.warning(Commons.Color.popups, Commons.Color.warning)
-          : Look.line(Commons.Color.popups)
-
-        Column {
-          id: cardCol
-          anchors.left: parent.left
-          anchors.right: parent.right
-          anchors.top: parent.top
-          anchors.margins: Style.space(8)
-          spacing: Style.space(4)
-
-          PlainText {
-            width: parent.width
-            text: modelData.project + " / " + modelData.agent
-            color: Commons.Color.popups.text
-            font.family: Style.font.family
-            font.pixelSize: Style.font.body
-            font.bold: true
-          }
-
-          PlainText {
-            width: parent.width
-            wrapMode: Text.WordWrap
-            maximumLineCount: 2
-            text: root.strings.t(Model.stateLabelKey(modelData)) + " · " + modelData.source
-            color: Look.quiet(Commons.Color.popups)
-            font.family: Style.font.family
-            font.pixelSize: Math.max(10, Style.font.body - 2)
-          }
-
-          PlainText {
-            width: parent.width
-            visible: modelData.summary !== ""
-            wrapMode: Text.WordWrap
-            maximumLineCount: 2
-            text: modelData.summary
-            color: Commons.Color.popups.text
-            font.family: Style.font.family
-            font.pixelSize: Style.font.body
-          }
-
-          Row {
-            visible: root.focusEnabled
-            spacing: Style.space(8)
-
-            Rectangle {
-              readonly property bool enabledAction: Model.canFocusItem(modelData, root.queueStale, root.focusEnabled)
-              radius: 0
-              height: Style.space(26)
-              width: focusLbl.implicitWidth + Style.space(16)
-              color: enabledAction ? Commons.Color.accent : "transparent"
-              border.width: 1
-              border.color: enabledAction ? Commons.Color.accent : Look.line(Commons.Color.popups)
-              opacity: enabledAction ? 1.0 : 0.72
-
-              PlainText {
-                id: focusLbl
-                anchors.centerIn: parent
-                text: root.strings.t("action.focus")
-                color: parent.enabledAction ? Look.on(Commons.Color.accent, Commons.Color.popups) : Look.quiet(Commons.Color.popups)
-                font.family: Style.font.family
-                font.pixelSize: Math.max(10, Style.font.body - 1)
-                font.bold: parent.enabledAction
-              }
-
-              MouseArea {
-                anchors.fill: parent
-                enabled: parent.enabledAction
-                cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                onClicked: root.focusRequested(modelData.id)
-              }
-            }
-          }
-        }
+        item: modelData
+        strings: root.strings
+        chosen: index === root.chosenIndex
+        reading: modelData.key === root.readingKey
+        focusEnabled: root.focusEnabled
+        queueStale: root.queueStale
+        onPicked: root.choose(index)
+        onGoRequested: function(itemId) { root.focusRequested(itemId) }
       }
+    }
+
+    PlainText {
+      visible: root.hidden > 0
+      width: parent.width
+      wrapMode: Text.WordWrap
+      text: root.strings.tn("panel.hidden", root.hidden).arg(root.hidden)
+      color: Look.quiet(Commons.Color.popups)
+      font.family: Style.font.family
+      font.pixelSize: Math.max(10, Style.font.body - 1)
     }
 
     // Footer actions: Back (independent prior window) and Refresh (read-only).
@@ -373,6 +398,19 @@ Column {
         }
       }
     }
+  }
+
+  KeyHints {
+    visible: root.currentVerb === "do"
+    width: parent.width
+    strings: root.strings
+    hints: Notices.hints({
+      count: root.shown.length,
+      reading: root.readingChosen,
+      hidden: root.hidden,
+      canGo: Model.canFocusItem(root.chosenItem, root.queueStale, root.focusEnabled),
+      canGoBack: root.canGoBack
+    })
   }
 
   Loader {
