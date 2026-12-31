@@ -15,6 +15,9 @@ pub struct Env {
     /// `~/.local/state`).
     pub config_home: Option<PathBuf>,
     pub state_home: Option<PathBuf>,
+    /// `OMARCHY_PACKAGED_THEMES_PATH`: where Omarchy's packaged themes are (Omarchy's own default
+    /// is `/usr/share/omarchy/themes`).
+    pub packaged_themes: Option<PathBuf>,
     /// `EGGENTIC_MOOD_AGENT`: the agent that fills in a mood's values (default `claude -p`).
     pub mood_agent: Option<String>,
 }
@@ -35,6 +38,7 @@ impl Env {
                 Some("OMARCHY_PATH") => env.omarchy_path = Some(PathBuf::from(value.into())),
                 Some("XDG_CONFIG_HOME") => env.config_home = Some(PathBuf::from(value.into())),
                 Some("XDG_STATE_HOME") => env.state_home = Some(PathBuf::from(value.into())),
+                Some("OMARCHY_PACKAGED_THEMES_PATH") => env.packaged_themes = Some(PathBuf::from(value.into())),
                 Some("EGGENTIC_MOOD_AGENT") => env.mood_agent = value.into().into_string().ok(),
                 _ => {}
             }
@@ -53,5 +57,7 @@ mod tests {
         assert_eq!(env, Env { home: Some("/h2".into()), omarchy_path: Some("/o".into()), ..Env::default() });
         let env = Env::from_vars([("XDG_CONFIG_HOME", "/c"), ("XDG_STATE_HOME", "/s"), ("EGGENTIC_MOOD_AGENT", "codex exec"), ("SHELL", "/bin/sh")]);
         assert_eq!(env, Env { config_home: Some("/c".into()), state_home: Some("/s".into()), mood_agent: Some("codex exec".into()), ..Env::default() });
+        let env = Env::from_vars([("OMARCHY_PACKAGED_THEMES_PATH", "/p")]);
+        assert_eq!(env, Env { packaged_themes: Some("/p".into()), ..Env::default() });
     }
 }

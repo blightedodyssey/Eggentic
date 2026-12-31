@@ -11,7 +11,8 @@
 use std::path::{Path, PathBuf};
 
 use crate::env::Env;
-use crate::omarchy::{colors_toml, hyprland_conf, Palette};
+use crate::omarchy::{colors_toml, hyprland_conf, hyprland_lua, Palette};
+use crate::omarchy_colors::palette_from_toml;
 
 use super::values::Mood;
 
@@ -49,6 +50,9 @@ pub struct Places {
     pub builtin_themes: Vec<PathBuf>,
     /// The files that may name the current theme, first found wins.
     pub current_name: Vec<PathBuf>,
+    /// The folders that may hold the current theme as Omarchy staged it, first found wins:
+    /// `~/.local/state/omarchy/current/theme` (quattro), `~/.config/omarchy/current/theme` (3.x).
+    pub current_dir: Vec<PathBuf>,
     /// `~/.local/state/omarchy/toggles/hypr`.
     pub toggles: PathBuf,
     /// `~/.local/state/eggentic/moods`.
@@ -65,10 +69,12 @@ impl Places {
             builtin.push(o.join("themes"));
         }
         builtin.push(home.join(".local/share/omarchy/themes"));
+        builtin.push(env.packaged_themes.clone().unwrap_or_else(|| PathBuf::from("/usr/share/omarchy/themes")));
         Ok(Places {
             themes: config.join("omarchy/themes"),
             builtin_themes: builtin,
             current_name: vec![state.join("omarchy/current/theme.name"), config.join("omarchy/current/theme.name")],
+            current_dir: vec![state.join("omarchy/current/theme"), config.join("omarchy/current/theme")],
             toggles: state.join("omarchy/toggles/hypr"),
             moods: state.join("eggentic/moods"),
         })
@@ -87,10 +93,12 @@ impl Places {
         Err(format!("no theme name in {}", self.current_name.iter().map(|p| p.display().to_string()).collect::<Vec<_>>().join(" or ")))
     }
 
-    /// A theme folder by name, or a folder given as a path.
+    /// A theme folder by name, or a folder given as a path: the first with a `colors.toml` or a
+    /// `theme.toml` (Omarchy quattro's themes can have only that).
     pub fn theme_dir(&self, name: &str) -> Result<PathBuf, String> {
+        let has_colors = |d: &Path| d.join("colors.toml").is_file() || d.join("theme.toml").is_file();
         let as_path = Path::new(name);
-        if as_path.is_absolute() && as_path.join("colors.toml").is_file() {
+        if as_path.is_absolute() && has_colors(as_path) {
             return Ok(as_path.to_path_buf());
         }
         if name.contains('/') || name.starts_with('.') {
@@ -99,8 +107,44 @@ impl Places {
         std::iter::once(&self.themes)
             .chain(&self.builtin_themes)
             .map(|r| r.join(name))
-            .find(|d| d.join("colors.toml").is_file())
-            .ok_or_else(|| format!("no theme folder with a colors.toml for {name:?}"))
+            .find(|d| has_colors(d))
+            .ok_or_else(|| format!("no theme folder with a colors.toml or theme.toml for {name:?}"))
+    }
+
+    /// The colours of the theme `name` (in `dir`), as Omarchy shows them, and where they were
+    /// read. For the theme that is on, that is the `colors.toml` Omarchy staged for it, which is
+    /// what `omarchy-theme-color --all` reads (from a `theme.toml` too, and with the person's own
+    /// files over the theme's). For another theme: its `theme.toml` through Omarchy's own
+    /// `omarchy-theme-unpack --colors` when it has one (on quattro that wins over a `colors.toml`
+    /// beside it), else its `colors.toml`. Either kind is read the way Omarchy reads it
+    /// ([`omarchy_colors`](crate::omarchy_colors)).
+    pub fn base_palette(&self, r: &mut dyn Runner, name: &str, dir: &Path) -> Result<(Palette, String), String> {
+        let read = |d: &Path| -> Result<(Palette, String), String> {
+            let f = d.join("colors.toml");
+            let text = std::fs::read_to_string(&f).map_err(|e| format!("{}: {e}", f.display()))?;
+            let p = palette_from_toml(&text, d.join("light.mode").is_file()).map_err(|e| format!("{}: {e}", f.display()))?;
+            Ok((p, f.display().to_string()))
+        };
+        if self.current_theme().ok().as_deref() == Some(name) {
+            if let Some(d) = self.current_dir.iter().find(|d| d.join("colors.toml").is_file()) {
+                return read(d);
+            }
+        }
+        let toml = dir.join("theme.toml");
+        if toml.is_file() {
+            let arg = toml.to_string_lossy().into_owned();
+            match r.run("omarchy-theme-unpack", &["--colors", &arg]) {
+                Ok(text) => {
+                    let p = palette_from_toml(&text, false).map_err(|e| format!("{} (through omarchy-theme-unpack): {e}", toml.display()))?;
+                    return Ok((p, format!("{} (through omarchy-theme-unpack)", toml.display())));
+                }
+                Err(e) if !dir.join("colors.toml").is_file() => {
+                    return Err(format!("{} has only a theme.toml, and Omarchy's omarchy-theme-unpack couldn't read it: {e}", dir.display()));
+                }
+                Err(_) => {}
+            }
+        }
+        read(dir)
     }
 }
 
@@ -116,7 +160,8 @@ pub fn look_lua(m: &Mood) -> String {
     )
 }
 
-/// Writes the mood's theme folder: its colours, square corners, and links to the base theme's
+/// Writes the mood's theme folder: its colours (both kinds), square corners (`hyprland.lua` for
+/// quattro, `hyprland.conf` for 3.x), and links to the base theme's
 /// wallpapers and preview so nothing large is copied.
 pub fn write_theme(places: &Places, base_dir: &Path, p: &Palette) -> Result<PathBuf, String> {
     let dir = places.themes.join(MOOD_THEME);
@@ -128,6 +173,7 @@ pub fn write_theme(places: &Places, base_dir: &Path, p: &Palette) -> Result<Path
     std::fs::create_dir_all(&bg).map_err(|e| io(&bg, e))?;
     std::fs::write(dir.join(MARKER), "made by eggentic-theme mood\n").map_err(|e| io(&dir, e))?;
     std::fs::write(dir.join("colors.toml"), colors_toml(p)).map_err(|e| io(&dir, e))?;
+    std::fs::write(dir.join("hyprland.lua"), hyprland_lua(p)).map_err(|e| io(&dir, e))?;
     std::fs::write(dir.join("hyprland.conf"), hyprland_conf(p)).map_err(|e| io(&dir, e))?;
     for entry in std::fs::read_dir(&bg).map_err(|e| io(&bg, e))?.flatten() {
         if entry.file_type().map(|t| t.is_symlink()).unwrap_or(false) {

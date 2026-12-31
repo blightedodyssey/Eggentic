@@ -15,6 +15,7 @@ pub mod gostate;
 pub mod modes;
 pub mod mood;
 pub mod omarchy;
+pub mod omarchy_colors;
 pub mod presets;
 pub mod readable;
 pub mod wallpaper;

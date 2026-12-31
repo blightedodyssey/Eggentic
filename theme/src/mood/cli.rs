@@ -5,7 +5,7 @@ use std::io::Read;
 
 use crate::env::Env;
 
-use super::colors::{checks, over_cap, parse_colors_toml, reshape};
+use super::colors::{checks, over_cap, reshape};
 use super::desktop::{self, Places, Runner, MOOD_THEME};
 use super::store::{Record, Store};
 use super::values::from_answer;
@@ -107,8 +107,7 @@ fn base_name(places: &Places, store: &Store, given: Option<&str>) -> Result<Stri
 
 fn put_on(places: &Places, store: &Store, runner: &mut dyn Runner, r: Record, dry: bool) -> Result<String, String> {
     let base_dir = places.theme_dir(&r.base)?;
-    let path = base_dir.join("colors.toml");
-    let base = parse_colors_toml(&std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?)?;
+    let (base, from) = places.base_palette(runner, &r.base, &base_dir)?;
     let palette = reshape(&base, &r.mood.colors)?;
     let list = checks(&palette);
     let failed: Vec<_> = list.iter().filter(|c| !c.pass()).collect();
@@ -119,7 +118,7 @@ fn put_on(places: &Places, store: &Store, runner: &mut dyn Runner, r: Record, dr
     let c8 = list.iter().find(|c| c.what == "color8").map(|c| c.value).unwrap_or(0.0);
     let mut lines = vec![
         format!("mood values, all in range:\n{}", serde_json::to_string_pretty(&r.mood.to_json()).unwrap_or_default()),
-        format!("colours from the theme {} ({})", r.base, base_dir.display()),
+        format!("colours from the theme {} ({from})", r.base),
         format!("readability: {} of {} checks pass; lowest text {lowest:.2}:1 (needs 4.5), color8 {c8:.2}:1 (needs 3)", list.len(), list.len()),
         format!("background {} (lightness {:.2}), foreground {}, accent {}", palette.background.hex(), palette.background.hsl().2, palette.foreground.hex(), palette.accent.hex()),
     ];

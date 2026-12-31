@@ -34,11 +34,13 @@ The agent is `claude -p` unless `EGGENTIC_MOOD_AGENT` names another command (spl
 
 ## The colours
 
-They always come from the theme that is on: its hues stay, and the mood only moves saturation and lightness. Then they go through the wallpaper command's readability rules: 4.5:1 for text, the accent and colours 1-7 and 9-15, 3:1 for colour 8, and 4.5:1 for selected text. A mood whose colours wouldn't pass is not put on. Readability wins over `text_lightness_max`; the command says when it had to.
+They always come from the theme that is on (or the one `--base` names): its hues stay, and the mood only moves saturation and lightness. Then they go through the wallpaper command's readability rules: 4.5:1 for text, the accent and colours 1-7 and 9-15, 3:1 for colour 8, and 4.5:1 for selected text. A mood whose colours wouldn't pass is not put on. Readability wins over `text_lightness_max`; the command says when it had to.
+
+The theme's colours are read the way Omarchy reads them, whichever kind of `colors.toml` it has: the names of Omarchy quattro's themes (`background`, `muted`, `red`, `bright_red` and so on) or `color0` to `color15` of Omarchy 3.x, with the colours a theme leaves out filled in as Omarchy fills them (see `src/omarchy_colors.rs`). For the theme that is on, they come from the `colors.toml` Omarchy staged for it in `~/.local/state/omarchy/current/theme/`, which also covers a theme that has only a `theme.toml`. For another theme, a `theme.toml` is read through Omarchy's own `omarchy-theme-unpack --colors`. Themes are looked for in `~/.config/omarchy/themes`, then `$OMARCHY_PATH/themes`, `~/.local/share/omarchy/themes` and `/usr/share/omarchy/themes`.
 
 ## What changes on the desktop
 
-- The theme folder `~/.config/omarchy/themes/eggentic-mood`, set with `omarchy-theme-set`. Its wallpapers are links to the theme the mood was made from. A folder of that name that Eggentic didn't make is left alone.
+- The theme folder `~/.config/omarchy/themes/eggentic-mood`, set with `omarchy-theme-set`. Its `colors.toml` has both kinds of names, and its square corners are in `hyprland.lua` (quattro) and `hyprland.conf` (3.x). Its wallpapers are links to the theme the mood was made from. A folder of that name that Eggentic didn't make is left alone.
 - `~/.local/state/omarchy/toggles/hypr/eggentic-mood.lua` (gaps, border, animations), then one Hyprland reload. If Hyprland doesn't take it, the file from before comes back.
 - With `tiles` other than `keep`, the layout of the workspace you are on.
 
