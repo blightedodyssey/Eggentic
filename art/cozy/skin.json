@@ -1,6 +1,7 @@
 {
   "format": "eggentic-skin/1",
   "title": "Cozy room",
+  "sleep_rows": 12,
   "desktop": {
     "bar": "panel_edge",
     "bar_text": "paper",

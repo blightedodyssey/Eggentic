@@ -33,9 +33,11 @@ desktop can read the same folder:
 
 - `manifest.json` and the drawings, see [art/FORMAT.md](../art/FORMAT.md).
 - `skin.json` (`eggentic-skin/1`): which colour goes where, the font, and what
-  the creatures say. A creature can have lines of its own in `creature_lines`,
-  and says the common `lines` for a state without them. A colour is a name from
-  the manifest's palette or `#rrggbb`.
+  the creatures say. `sleep_rows` says how many rows at the top of an `asleep`
+  drawing hold only the letters, so that a sleeper can turn without them. A
+  creature can have lines of its own in `creature_lines`, and says the common
+  `lines` for a state without them. A colour is a name from the manifest's
+  palette or `#rrggbb`.
   `frame` has three rings from the outside in, `strip` nine rows from the top
   down.
 - `fonts/`: the font and its license. All four use Departure Mono by Helena
@@ -92,8 +94,12 @@ skin it does nothing at all.
 - **What they say**. One line of the pack for six seconds when something
   changes, one creature at a time, and none in the first ten seconds. Never an
   agent's own words.
-- **Movement.** Less than a second at a change, none on battery or with Omarchy's
-  animations off.
+- **Each one is an animal of its own.** Its place, the way it looks, its tempo and
+  its habits come from its agent, so they stay the same (`nature` in `Stand.js`).
+- **Movement.** About a second when one comes, changes or the window moves, each
+  in its own time. Every 5 to 15 seconds one of them looks around, hops or
+  breathes, and nothing runs in between. One that needs you keeps still beside
+  its sign. None of it on battery or with Omarchy's animations off.
 
 They only show: clicks go through them, and they answer nothing. Where they
 stand is worked out in `Stand.js` (`tests/creatures.test.mjs`). Hyprland tells

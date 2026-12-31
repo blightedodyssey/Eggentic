@@ -1,6 +1,7 @@
 {
   "format": "eggentic-skin/1",
   "title": "Detective",
+  "sleep_rows": 11,
   "desktop": {
     "bar": "ink",
     "bar_text": "paper",

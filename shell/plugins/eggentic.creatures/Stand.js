@@ -14,12 +14,79 @@ var FLOOR = 16 // from the lower edge of the room to the feet
 var RANK = { waiting: 0, stuck: 0, working: 1, done: 2, asleep: 3 }
 
 // The states of the agents as creatures. While the service is gone or behind,
-// nobody knows what they do: they sleep, grey. `stateOf` is Skin.js's.
-function cast(items, lost, stateOf) {
+// nobody knows what they do: they sleep, grey. `stateOf` and `number` are Skin.js's.
+function cast(items, lost, stateOf, number) {
   return (items || []).map(function(item) {
     var unknown = lost || item.observedState === "unknown"
-    return { key: item.key, id: item.id, item: item, state: unknown ? "asleep" : stateOf(item), grey: unknown }
+    return { key: item.key, id: item.id, item: item, state: unknown ? "asleep" : stateOf(item), grey: unknown, nature: nature(item.key, number) }
   })
+}
+
+// What makes a creature different from the others. It comes from its agent, so
+// it is the same tomorrow. In drawing pixels: `gap` is the room at its right,
+// `high` how high the letters of its sleep float.
+var GAPS = [-5, -4, 0, 3, 6, 9, 12]
+function nature(key, number) {
+  function pick(what, count) { return number(what + "\n" + key) % count }
+  return { gap: GAPS[pick("gap", GAPS.length)], left: pick("left", 2) === 1, late: 50 * pick("late", 12), tempo: 0.8 + pick("tempo", 9) / 10, high: pick("high", 2) }
+}
+
+// Where each one stands: by key, how far its right edge is from the right end
+// of the row, and `end` for the sign. The gaps take only room that is left over. The
+// bubble, so wide, goes at the left of the one that speaks (-1: nobody).
+function line(shown, more, room, scale, speaks, bubble) {
+  var side = CELL * scale, wide = speaks < 0 ? 0 : bubble
+  var sum = shown.reduce(function(n, c) { return n + Math.max(0, c.nature.gap) * scale }, 0)
+  var spare = Math.max(0, room - side * (shown.length + (more > 0 ? 1 : 0)) - wide)
+  var share = sum > spare ? spare / sum : 1
+  var at = {}, end = 0
+  for (var i = shown.length - 1; i >= 0; i--) {
+    var gap = shown[i].nature.gap
+    end = Math.max(0, end + (gap > 0 ? Math.floor(gap * share) : gap) * scale)
+    at[shown[i].key] = end
+    end += side + (i === speaks ? wide : 0)
+  }
+  return { at: at, end: end }
+}
+
+// Small plays, as a few still pictures one after the other. After the last one
+// nothing runs. In drawing pixels: `down` and `over` (to the right) move it,
+// `low` makes it one pixel lower, `drift` lifts the letters of its sleep;
+// `turn` looks the other way, `old` is the picture from before.
+var STILL = { ms: 0, down: 0, over: 0, low: false, drift: 0, turn: false, old: false }
+var PLAYS = {
+  // It comes up from behind the window.
+  rise: [{ ms: 60, down: 18 }, { ms: 60, down: 12 }, { ms: 60, down: 6 }, { ms: 120, low: true }],
+  // A new state. The new picture is there at once, then the old one twice more.
+  change: [{ ms: 150, old: true }, { ms: 200 }, { ms: 150, old: true }],
+  land: [{ ms: 90, low: true }, { ms: 90, down: -2 }, { ms: 90, low: true }],
+  hop: [{ ms: 120, low: true }, { ms: 110, down: -2 }, { ms: 200 }, { ms: 120, low: true }, { ms: 110, down: -2 }],
+  look: [{ ms: 1800, turn: true }],
+  shuffle: [{ ms: 160, over: 1 }, { ms: 2200, over: 2 }, { ms: 160, over: 1 }],
+  breath: [{ ms: 1100, low: true, drift: 1 }, { ms: 900 }, { ms: 1100, low: true, drift: 1 }]
+}
+
+// A play in the creature's own time. One that needs the person doesn't wait,
+// and it never hops: its sign reaches up to the bar.
+function play(name, c) {
+  var late = c.state === "waiting" || c.state === "stuck" ? 0 : c.nature.late
+  if (name === "land" && (c.state !== "working" && c.state !== "done" || c.grey)) return []
+  var before = name === "rise" ? [{ ms: late + 1, down: CELL }] : name === "change" ? [{ ms: late + 200 }] : name === "land" ? [{ ms: late + 300 }] : []
+  return before.concat(PLAYS[name].map(function(f) { return Object.assign({}, f, { ms: Math.round(f.ms * c.nature.tempo) }) }))
+    .map(function(f) { return Object.assign({}, STILL, f) })
+}
+
+// What one of them does now and then for no reason, "" for nothing. The roll is
+// from 0 to 1. Who needs the person stays as it is.
+function habit(c, roll) {
+  if (c.grey || c.state === "waiting" || c.state === "stuck") return ""
+  return c.state === "asleep" ? "breath" : ["look", "hop", "shuffle"][Math.floor(roll * 3) % 3]
+}
+
+// Signs and letters have to stay readable. A sleeper turns only where the skin
+// says in how many rows its letters are.
+function turned(state, left, letters) {
+  return left && (state === "working" || state === "done" || state === "asleep" && letters > 0)
 }
 
 // How many places the row needs: one more for the sign when some stay away.
@@ -148,5 +215,5 @@ function standing(m, target, over, behind, count) {
 }
 
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { CELL: CELL, MOST: MOST, FRAME: FRAME, STRIP: STRIP, cast: cast, wanted: wanted, crew: crew, speaker: speaker, states: states, free: free, place: place }
+  module.exports = { CELL: CELL, MOST: MOST, FRAME: FRAME, STRIP: STRIP, STILL: STILL, PLAYS: PLAYS, cast: cast, line: line, play: play, habit: habit, turned: turned, wanted: wanted, crew: crew, speaker: speaker, states: states, free: free, place: place }
 }

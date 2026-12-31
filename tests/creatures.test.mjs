@@ -16,7 +16,7 @@ const monitor = (more) => ({ id: 0, name: 'one', x: 0, y: 0, width: 1920, height
 const TOP = BAR + 36 + Stand.FRAME + Stand.STRIP
 const win = (more) => ({ class: 'term', at: [19, TOP], size: [1882, 1080 - TOP - 19], workspace: { name: '6' }, monitor: 0, floating: false, fullscreen: 0, focusHistoryID: 1, mapped: true, hidden: false, grouped: [], ...more })
 const agent = (key, observedState, more) => ({ key, id: key, observedState, isApproval: false, ...more })
-const cast = (items, lost = false) => Stand.cast(items, lost, Skin.stateOf)
+const cast = (items, lost = false) => Stand.cast(items, lost, Skin.stateOf, Skin.number)
 const bottom = (s) => s.y + s.height
 
 test('they stand on Border-line, else on the window used last, else on the floor', () => {
@@ -141,6 +141,53 @@ test('at most six, those that need the person first, each in its own place', () 
   assert.equal(Stand.crew(six, 6).more, 0)
 })
 
+test('each one is an animal of its own: place, side and rhythm', () => {
+  const six = cast(['a', 'b', 'c', 'd', 'e', 'f'].map((k) => agent(`borderline-1/${k}`, 'working')))
+  const many = cast(Array.from({ length: 40 }, (_, i) => agent(`borderline-1/${i}`, 'working')))
+  for (const what of ['gap', 'left', 'late', 'tempo']) assert.ok(new Set(many.map((c) => c.nature[what])).size > (what === 'left' ? 1 : 5), what)
+  assert.deepEqual(cast([agent('borderline-1/a', 'idle')])[0].nature, six[0].nature, 'the same tomorrow and in every state')
+
+  const side = 24 * 3
+  const wide = Stand.line(six, 0, 900, 3, -1, 0)
+  const at = six.map((c) => wide.at[c.key])
+  const steps = at.slice(1).map((x, i) => at[i] - x)
+  assert.ok(new Set(steps).size > 2, `not all as far apart: ${steps}`)
+  // In a full row, with the sign and with a bubble, all stay on the window.
+  for (let n = 1; n <= 40; n++) {
+    const shown = many.slice(n - 1, n + 5)
+    for (const [room, speaks, bubble] of [[side * 7, -1, 0], [side * 7 + 20, -1, 0], [side * 7 + 150, 2, 150], [1500, 5, 150]]) {
+      const l = Stand.line(shown, 3, room, 3, speaks < shown.length ? speaks : -1, bubble)
+      const x = shown.map((c) => l.at[c.key]).reverse()
+      assert.ok(x[0] >= 0 && l.end + side <= room, `${n} ${room}`)
+      x.slice(1).forEach((v, i) => assert.ok(v - x[i] >= side - 15 && (v - x[i]) % 1 === 0))
+      if (speaks >= 0 && speaks < shown.length) assert.ok((speaks > 0 ? l.at[shown[speaks - 1].key] : l.end) - l.at[shown[speaks].key] >= side + bubble - 15)
+    }
+  }
+})
+
+test('a play ends by itself, and the one that needs the person is not held up', () => {
+  const all = cast([agent('a', 'working'), agent('b', 'done'), agent('c', 'idle'), agent('d', 'blocked'), agent('e', 'unknown')])
+  for (const c of all) {
+    for (const name of Object.keys(Stand.PLAYS)) {
+      const frames = Stand.play(name, c)
+      assert.ok(frames.length <= 6 && frames.every((f) => f.ms > 0 && f.ms < 5000), name)
+      if (name !== 'rise') for (const f of frames) assert.ok(f.down <= 0 && f.down >= -2 && Math.abs(f.over) <= 2)
+    }
+  }
+  const [working, , asleep, waiting, unknown] = all
+  assert.equal(Stand.play('change', working)[0].old, false, 'the new state shows first')
+  assert.equal(Stand.play('rise', waiting)[0].ms, 1)
+  assert.deepEqual(Stand.play('land', waiting), [], 'its sign would be over the bar')
+  for (const roll of [0, 0.4, 0.99]) {
+    assert.equal(Stand.habit(waiting, roll), '')
+    assert.equal(Stand.habit(unknown, roll), '')
+    assert.equal(Stand.habit(asleep, roll), 'breath')
+    assert.ok(['look', 'hop', 'shuffle'].includes(Stand.habit(working, roll)))
+  }
+  assert.equal(Stand.turned('waiting', true, 12), false)
+  assert.equal(Stand.turned('asleep', true, 0), false, 'its letters would turn too')
+})
+
 test('one speaks at a time, and the one that needs the person first', () => {
   const now = cast([agent('a', 'working'), agent('b', 'blocked'), agent('c', 'idle')])
   assert.equal(Stand.speaker({}, now, null).key, 'b')
@@ -167,6 +214,14 @@ test('the plugin asks nothing of anybody: no keys, no clicks, no commands', () =
   assert.deepEqual([kinds, keepLoaded, entryPoints], [['panel'], true, { panel: 'Creatures.qml' }])
 })
 
+test('no property has a name that Qt keeps for itself', () => {
+  // Qt then refuses the whole file, and there would be no creature at all.
+  const kept = /^(left|right|top|bottom|horizontalCenter|verticalCenter|baseline|parent|data|children|anchors)$/
+  for (const f of readdirSync(DIR).filter((f) => f.endsWith('.qml'))) {
+    for (const [, name] of readFileSync(new URL(f, DIR), 'utf8').matchAll(/property (?:alias|\w+) (\w+)\s*:/g)) assert.doesNotMatch(name, kept, f)
+  }
+})
+
 test('no id has the name of a property that QML would take instead', () => {
   // `source.skin` inside a Loader was the Loader's own `source`, so on a real
   // desktop the creatures had no skin and nothing showed.
@@ -178,3 +233,46 @@ test('no id has the name of a property that QML would take instead', () => {
     }
   }
 })
+
+test('a sleeper can turn without its letters', () => {
+  // CreatureRow draws the rows with the letters and the rows with the body apart.
+  const { inflateSync } = require('node:zlib')
+  const art = new URL('../art/', import.meta.url)
+  let seen = 0
+  for (const skin of readdirSync(art)) {
+    let files = [], rows = 0
+    try {
+      rows = JSON.parse(readFileSync(new URL(`${skin}/skin.json`, art), 'utf8')).sleep_rows || 0
+      if (rows) files = readdirSync(new URL(`${skin}/creatures/`, art)).filter((f) => f.endsWith('-asleep.png'))
+    } catch {}
+    for (const f of files) {
+      const { size, solid } = pixels(readFileSync(new URL(`${skin}/creatures/${f}`, art)), inflateSync)
+      assert.equal(size, 24)
+      const row = (y) => Array.from({ length: 24 }, (_, x) => solid(x, y))
+      assert.ok(!row(0).includes(true) && !row(1).includes(true), `${skin}/${f}: the letters have room to float`)
+      // Letters are at the right and narrow. Nothing of the body is among them.
+      for (let y = 0; y < rows; y++) assert.ok(!row(y).slice(0, 15).includes(true), `${skin}/${f}: row ${y}`)
+      // And no letter is among the body.
+      assert.ok(row(rows - 1).join() !== row(rows).join() || !row(rows).includes(true), `${skin}/${f}: a letter is cut`)
+      seen++
+    }
+  }
+  assert.ok(seen >= 13)
+})
+
+// Just enough PNG for eight bits with alpha.
+function pixels(png, inflate) {
+  const parts = []
+  for (let i = 8; i < png.length; i += 12 + png.readUInt32BE(i)) if (png.toString('latin1', i + 4, i + 8) === 'IDAT') parts.push(png.subarray(i + 8, i + 8 + png.readUInt32BE(i)))
+  assert.deepEqual([png[24], png[25]], [8, 6], 'eight bits with alpha')
+  const size = png.readUInt32BE(16), row = size * 4, raw = inflate(Buffer.concat(parts)), out = Buffer.alloc(row * size)
+  for (let y = 0; y < size; y++) {
+    for (let i = 0; i < row; i++) {
+      const a = i < 4 ? 0 : out[y * row + i - 4], b = y ? out[(y - 1) * row + i] : 0, c = y && i >= 4 ? out[(y - 1) * row + i - 4] : 0
+      const p = a + b - c, d = [p - a, p - b, p - c].map(Math.abs)
+      const near = d[0] <= d[1] && d[0] <= d[2] ? a : d[1] <= d[2] ? b : c
+      out[y * row + i] = raw[y * (row + 1) + 1 + i] + [0, a, b, (a + b) >> 1, near][raw[y * (row + 1)]]
+    }
+  }
+  return { size, solid: (x, y) => out[y * row + x * 4 + 3] > 0 }
+}

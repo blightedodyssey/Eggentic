@@ -93,6 +93,8 @@ pub struct Pack {
     pub lines: BTreeMap<String, Vec<String>>,
     /// What one creature says instead, by its name and state. It may lack any of them.
     pub creature_lines: BTreeMap<String, BTreeMap<String, Vec<String>>>,
+    /// How many rows at the top of an `asleep` drawing hold only the letters. 0: they are not apart.
+    pub sleep_rows: u32,
     pub wallpaper: Art,
     pub skies: Vec<Sky>,
     pub card: Art,
@@ -348,8 +350,12 @@ fn read(dir: &Path) -> Result<Pack, String> {
         }
         creature_lines.insert(creature.clone(), by_state);
     }
+    let sleep_rows = match &s["sleep_rows"] {
+        Value::Null => 0,
+        n => n.as_u64().filter(|n| *n < CELL as u64).ok_or("skin.json: sleep_rows has to be 0 to 23")? as u32,
+    };
     let title = words(&s["title"], "title", 24)?;
-    Ok(Pack { dir: dir.to_path_buf(), name, title, slots: r.slots, bar, bar_text, panel, panel_text, terminal, frame, frame_quiet, strip, strip_quiet, font, lines, creature_lines, wallpaper, skies, card, card_needs, creatures, files: r.files })
+    Ok(Pack { dir: dir.to_path_buf(), name, title, slots: r.slots, bar, bar_text, panel, panel_text, terminal, frame, frame_quiet, strip, strip_quiet, font, lines, creature_lines, sleep_rows, wallpaper, skies, card, card_needs, creatures, files: r.files })
 }
 
 /// The folder where installed packs are, one folder for each.

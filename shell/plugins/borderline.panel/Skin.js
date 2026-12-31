@@ -27,7 +27,7 @@ function parse(text) {
   if (names.length === 0) return null
   if (!names.every(function(n) { return STATES.every(function(s) { return creatures[n] && isPlace(creatures[n][s], ".png") }) })) return null
   if (!STATES.every(function(s) { return Array.isArray(lines[s]) && lines[s].length > 0 })) return null
-  return { colors: colors, card: card, font: font, creatures: creatures, names: names, lines: lines, own: v.creature_lines || {} }
+  return { colors: colors, card: card, font: font, creatures: creatures, names: names, lines: lines, own: v.creature_lines || {}, letters: v.sleep_rows >= 1 && v.sleep_rows <= 23 ? Math.floor(v.sleep_rows) : 0 }
 }
 
 // A number for a text, always the same one.
@@ -35,6 +35,14 @@ function hash(text) {
   var h = 2166136261
   for (var i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619)
   return h >>> 0
+}
+
+// The same, but for texts that differ only at the end the numbers are far apart.
+function number(text) {
+  var n = hash(text)
+  n = Math.imul(n ^ n >>> 16, 0x85ebca6b)
+  n = Math.imul(n ^ n >>> 13, 0xc2b2ae35)
+  return (n ^ n >>> 16) >>> 0
 }
 
 // How an agent's creature is drawn. A state nobody knows is not acted out: the
@@ -55,12 +63,7 @@ function stateOf(item) {
 function creatureOf(skin, id) {
   var best = "", most = -1
   skin.names.forEach(function(name) {
-    var n = hash(name + "\n" + id)
-    // Numbers of ids that differ only at the end are close together, and then
-    // one name would win for all. This spreads them.
-    n = Math.imul(n ^ n >>> 16, 0x85ebca6b)
-    n = Math.imul(n ^ n >>> 13, 0xc2b2ae35)
-    n = (n ^ n >>> 16) >>> 0
+    var n = number(name + "\n" + id)
     if (n > most) {
       best = name
       most = n
@@ -93,5 +96,5 @@ function url(path) {
 }
 
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { STATES: STATES, parse: parse, stateOf: stateOf, pictureOf: pictureOf, lineOf: lineOf, headingSize: headingSize, url: url }
+  module.exports = { STATES: STATES, parse: parse, number: number, stateOf: stateOf, pictureOf: pictureOf, lineOf: lineOf, headingSize: headingSize, url: url }
 }

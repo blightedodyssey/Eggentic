@@ -14,7 +14,7 @@ Item {
   required property var skin
   property string family: ""
 
-  readonly property var all: Stand.cast(agents.items, agents.lost, Skin.stateOf)
+  readonly property var all: Stand.cast(agents.items, agents.lost, Skin.stateOf, Skin.number)
   readonly property bool wanted: all.length > 0
   readonly property var crew: Stand.crew(all, spot !== null ? spot.slots : 0)
 
@@ -146,7 +146,8 @@ Item {
       shown: ground.spot !== null ? ground.crowd.crew.shown : []
       more: ground.crowd.crew.more
       speaking: ground.crowd.speaking
-      moving: !UPower.onBattery && !Style.reduceMotion
+      place: ground.spot !== null ? [ground.spot.screen, ground.spot.x, ground.spot.y].join(" ") : ""
+      moving: ground.visible && !UPower.onBattery && !Style.reduceMotion
     }
   }
 
