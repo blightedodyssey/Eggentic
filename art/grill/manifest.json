@@ -29,7 +29,7 @@
     },
     {
       "slot": "needs",
-      "hex": "#f7d23e"
+      "hex": "#ffc400"
     },
     {
       "slot": "needs_ink",
@@ -69,7 +69,7 @@
     },
     {
       "slot": "bulb",
-      "hex": "#e8b85a"
+      "hex": "#f0a45a"
     },
     {
       "slot": "wire",
@@ -233,19 +233,19 @@
     },
     {
       "slot": "c_daemon",
-      "hex": "#e9b65a"
+      "hex": "#d99a6c"
     },
     {
       "slot": "c_daemon_belly",
-      "hex": "#f5deb4"
+      "hex": "#edd1bc"
     },
     {
       "slot": "c_daemon_sleep",
-      "hex": "#a78340"
+      "hex": "#9c6e4d"
     },
     {
       "slot": "c_daemon_sleep_belly",
-      "hex": "#b09f81"
+      "hex": "#aa9687"
     },
     {
       "slot": "c_frogram",
@@ -281,19 +281,19 @@
     },
     {
       "slot": "c_forkfox",
-      "hex": "#f0cf7a"
+      "hex": "#e8b896"
     },
     {
       "slot": "c_forkfox_belly",
-      "hex": "#f8e9c3"
+      "hex": "#f4dfcf"
     },
     {
       "slot": "c_forkfox_sleep",
-      "hex": "#ac9557"
+      "hex": "#a7846c"
     },
     {
       "slot": "c_forkfox_sleep_belly",
-      "hex": "#b2a78c"
+      "hex": "#afa095"
     },
     {
       "slot": "c_rubber-duck",

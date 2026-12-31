@@ -104,6 +104,10 @@
       "hex": "#a8693f"
     },
     {
+      "slot": "gold",
+      "hex": "#f2c14e"
+    },
+    {
       "slot": "gold_dark",
       "hex": "#b8802a"
     },

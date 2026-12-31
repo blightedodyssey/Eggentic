@@ -6,14 +6,16 @@ from common import Skin, Costume, put_rows, text3, outline, badge, nine
 PALETTE = [
     ("clear", "#000000"), ("ink", "#0e0e0f"), ("paper", "#ecebe4"), ("panel", "#141415"),
     ("panel_edge", "#c9c9c4"), ("muted", "#5a5a5e"), ("needs", "#d6262b"), ("needs_ink", "#fff4f0"),
-    ("done", "#ecebe4"), ("stuck", "#6d6d72"), ("asleep", "#8a8a8e"),
+    ("done", "#8a8a8f"), ("stuck", "#6d6d72"), ("asleep", "#8a8a8e"),
     ("deep", "#161617"), ("stripe", "#1b1b1d"), ("dark", "#202022"), ("mid", "#2e2e31"),
     ("mid2", "#48484c"), ("light", "#8a8a8f"), ("pale", "#c9c9c4"), ("glass", "#232326"),
     ("lens", "#a9aeb0"), ("hat", "#56565b"), ("hat_band", "#1f1f21"), ("string", "#d6262b"),
     ("board", "#3a3a3e"), ("board_dot", "#333337"),
 ]
 
-TONES = [("#ecebe4", "#8a8a8f"), ("#dcdbd4", "#6d6d72"), ("#f4f3ee", "#a3a3a6"), ("#cfcec8", "#5f5f63")]
+TONES = [("#f4f3ee", "#8a8a8f"), ("#dcdbd4", "#5f5f63"), ("#e8e7e0", "#a3a3a6"), ("#cfcec8", "#6d6d72"),
+         ("#f0efe8", "#5f5f63"), ("#d6d5ce", "#8a8a8f"), ("#e4e3dc", "#6d6d72"), ("#c8c7c0", "#a3a3a6"),
+         ("#ecebe4", "#6d6d72"), ("#dfded7", "#a3a3a6"), ("#f7f6f1", "#5f5f63"), ("#d2d1ca", "#8a8a8f")]
 NAMES = ["bytebat", "kernel-kit", "debuggle", "squidlet", "gloop", "hoot-loop", "daemon",
          "frogram", "bitbot", "forkfox", "rubber-duck", "dragling"]
 BODIES = {n: TONES[i % len(TONES)] for i, n in enumerate(NAMES)}
@@ -49,7 +51,7 @@ class DetectiveCostume(Costume):
             outline(layer, sk.c("ink"))
             img.alpha_composite(layer)
         elif state == "stuck":
-            badge(img, sk, 15, 1, "x", "stuck", "ink", "paper", size=8)
+            badge(img, sk, 14, 1, "X", "stuck", "ink", "paper", size=9)
         elif state == "asleep":
             text3(img, 15, 6, "z", sk.c("asleep"))
             text3(img, 19, 1, "z", sk.c("asleep"))

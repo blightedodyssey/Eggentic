@@ -41,6 +41,16 @@ CREATURES = [
 ]
 
 
+# Eye pixels (x, y) in each creature's rows. Some eyes touch the outline, so
+# they are listed here rather than found as enclosed holes.
+EYES = {
+    "bytebat": [(3, 2), (6, 2)], "kernel-kit": [(1, 3), (5, 3)], "debuggle": [(3, 2), (5, 2)],
+    "squidlet": [(2, 3), (6, 3)], "gloop": [(3, 3), (6, 3)], "hoot-loop": [],
+    "daemon": [(2, 2), (5, 2)], "frogram": [(2, 1), (7, 1)], "bitbot": [(2, 3), (6, 3)],
+    "forkfox": [(1, 3), (3, 3)], "rubber-duck": [(3, 2)], "dragling": [(2, 2), (5, 2)],
+}
+
+
 def slug(name):
     return name.lower().replace(" ", "-")
 
@@ -218,6 +228,12 @@ def badge(img, skin, x, y, glyph, fill, ink, glyph_col, tail=True, size=9):
         img.putpixel((x + 1, y + size), skin.c(ink))
         img.putpixel((x + 2, y + size), skin.c(ink))
         img.putpixel((x + 1, y + size + 1), skin.c(ink))
+    if glyph == "X":   # a clear 5x5 cross
+        gx, gy = x + (size - 5) // 2, y + (size - 5) // 2
+        for i in range(5):
+            img.putpixel((gx + i, gy + i), skin.c(glyph_col))
+            img.putpixel((gx + 4 - i, gy + i), skin.c(glyph_col))
+        return
     gx = x + (size - 3) // 2
     gy = y + (size - 5) // 2
     text3(img, gx, gy, glyph, skin.c(glyph_col))
@@ -261,7 +277,7 @@ class Costume:
         body = sk.c("c_%s_sleep" % s if sleep else "c_%s" % s)
         belly = sk.c("c_%s_sleep_belly" % s if sleep else "c_%s_belly" % s)
         put_rows(img, x0, y0, rows, {"#": body, "+": belly})
-        holes = enclosed_holes(rows)
+        holes = enclosed_holes(rows) | set(EYES[s])
         for (ex, ey) in holes:
             img.putpixel((x0 + ex, y0 + ey), sk.c("ink"))
             if sleep and ex + 1 < w and rows[ey][ex + 1] == "#":

@@ -6,10 +6,10 @@ from common import Skin, Costume, put_rows, text3, outline, badge, shade
 
 PALETTE = [
     ("clear", "#000000"), ("ink", "#2a1a14"), ("paper", "#fbf1dc"), ("panel", "#f7ead0"),
-    ("panel_edge", "#3a2a2a"), ("muted", "#9c8a7a"), ("needs", "#f7d23e"), ("needs_ink", "#2a1a14"),
+    ("panel_edge", "#3a2a2a"), ("muted", "#9c8a7a"), ("needs", "#ffc400"), ("needs_ink", "#2a1a14"),
     ("done", "#5fae4f"), ("stuck", "#8a8580"), ("asleep", "#9a88c2"),
     ("night1", "#241a33"), ("night2", "#33244a"), ("night3", "#4a2f57"), ("night4", "#6a3a58"),
-    ("star", "#f4e9c8"), ("bulb", "#e8b85a"), ("wire", "#1a1420"),
+    ("star", "#f4e9c8"), ("bulb", "#f0a45a"), ("wire", "#1a1420"),
     ("fence", "#7a4f34"), ("fence_dark", "#523322"), ("fence_lite", "#8f5f3f"),
     ("grass", "#2f5a2a"), ("grass_dark", "#23451f"), ("grass_lite", "#3f7334"),
     ("metal", "#2b2b30"), ("metal_lite", "#4b4b52"), ("leg", "#6b6b72"), ("steel", "#b9b9bf"),
@@ -18,7 +18,7 @@ PALETTE = [
 ]
 
 TONES = ["#f0b48a", "#e0a774", "#f2a66b", "#e8c08e", "#c98a58", "#eea08f",
-         "#e9b65a", "#b77c55", "#f09a7c", "#f0cf7a", "#d98a5a", "#ecd2a6"]
+         "#d99a6c", "#b77c55", "#f09a7c", "#e8b896", "#d98a5a", "#ecd2a6"]
 NAMES = ["bytebat", "kernel-kit", "debuggle", "squidlet", "gloop", "hoot-loop", "daemon",
          "frogram", "bitbot", "forkfox", "rubber-duck", "dragling"]
 BODIES = {n: (t, shade(t, 1.55)) for n, t in zip(NAMES, TONES)}
@@ -38,15 +38,18 @@ class GrillCostume(Costume):
     def prop(self, img, state, b):
         sk = self.skin
         if state == "working":    # spatula, blade up
-            put_rows(img, b["x0"] + b["w"] + 1, b["y0"] - 1, ["###", "###", ".h.", ".h.", ".h.", ".h."],
-                     {"#": sk.c("steel"), ".": sk.c("metal_lite"), "h": sk.c("handle")})
+            put_rows(img, b["x0"] + b["w"], b["y0"] - 2, ["..###", "..#.#", "..###", "..#..", ".h...", "h...."],
+                     {"#": sk.c("steel"), "h": sk.c("handle")})
         if state == "stuck":      # smoke from something burnt
             put_rows(img, 0, 8, ["..##.", ".####", "####.", ".##..", "...##", "..###"], {"#": sk.c("stuck")})
 
     def marks(self, img, state, b):
         sk = self.skin
-        if state == "waiting":
-            badge(img, sk, 14, 0, "!", "needs", "ink", "needs_ink", size=10)
+        if state == "waiting":   # yellow block in a thick ink frame: loud on cream, grass and sky
+            badge(img, sk, 13, 0, "!", "needs", "ink", "needs_ink", size=11)
+            ImageDraw.Draw(img).rectangle([14, 1, 22, 9], outline=sk.c("ink"))
+            ImageDraw.Draw(img).rectangle([15, 2, 21, 8], fill=sk.c("needs"))
+            text3(img, 17, 3, "!", sk.c("needs_ink"))
         elif state == "done":
             layer = sk.new(24, 24)
             put_rows(layer, 16, 2, ["#######", "#####.#", "####.##", "#.#.###", "##.####", "#######"],
@@ -54,7 +57,7 @@ class GrillCostume(Costume):
             outline(layer, sk.c("ink"))
             img.alpha_composite(layer)
         elif state == "stuck":
-            badge(img, sk, 15, 1, "x", "stuck", "ink", "paper", size=8)
+            badge(img, sk, 14, 1, "X", "stuck", "ink", "paper", size=9)
         elif state == "asleep":
             text3(img, 15, 6, "z", sk.c("asleep"))
             text3(img, 19, 1, "z", sk.c("asleep"))
@@ -109,7 +112,10 @@ def wallpaper(sk):
         col = "grass_lite" if i % 3 else "grass_dark"
         d.rectangle([x, y, x, y + 2], fill=sk.c(col))
         d.point((x + 1, y + 1), fill=sk.c(col))
-    kettle(sk, d, 470, 236)
+    layer = sk.new(640, 360)
+    kettle(sk, ImageDraw.Draw(layer), 470, 236)
+    outline(layer, sk.c("ink"))
+    img.alpha_composite(layer)
     return img
 
 

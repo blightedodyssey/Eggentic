@@ -37,7 +37,7 @@
     },
     {
       "slot": "done",
-      "hex": "#ecebe4"
+      "hex": "#8a8a8f"
     },
     {
       "slot": "stuck",
@@ -105,7 +105,7 @@
     },
     {
       "slot": "c_bytebat",
-      "hex": "#ecebe4"
+      "hex": "#f4f3ee"
     },
     {
       "slot": "c_bytebat_belly",
@@ -113,7 +113,7 @@
     },
     {
       "slot": "c_bytebat_sleep",
-      "hex": "#a9a9a4"
+      "hex": "#afaeab"
     },
     {
       "slot": "c_bytebat_sleep_belly",
@@ -125,7 +125,7 @@
     },
     {
       "slot": "c_kernel-kit_belly",
-      "hex": "#6d6d72"
+      "hex": "#5f5f63"
     },
     {
       "slot": "c_kernel-kit_sleep",
@@ -133,11 +133,11 @@
     },
     {
       "slot": "c_kernel-kit_sleep_belly",
-      "hex": "#4e4e52"
+      "hex": "#444447"
     },
     {
       "slot": "c_debuggle",
-      "hex": "#f4f3ee"
+      "hex": "#e8e7e0"
     },
     {
       "slot": "c_debuggle_belly",
@@ -145,7 +145,7 @@
     },
     {
       "slot": "c_debuggle_sleep",
-      "hex": "#afaeab"
+      "hex": "#a7a6a1"
     },
     {
       "slot": "c_debuggle_sleep_belly",
@@ -157,7 +157,7 @@
     },
     {
       "slot": "c_squidlet_belly",
-      "hex": "#5f5f63"
+      "hex": "#6d6d72"
     },
     {
       "slot": "c_squidlet_sleep",
@@ -165,71 +165,71 @@
     },
     {
       "slot": "c_squidlet_sleep_belly",
-      "hex": "#444447"
-    },
-    {
-      "slot": "c_gloop",
-      "hex": "#ecebe4"
-    },
-    {
-      "slot": "c_gloop_belly",
-      "hex": "#8a8a8f"
-    },
-    {
-      "slot": "c_gloop_sleep",
-      "hex": "#a9a9a4"
-    },
-    {
-      "slot": "c_gloop_sleep_belly",
-      "hex": "#636366"
-    },
-    {
-      "slot": "c_hoot-loop",
-      "hex": "#dcdbd4"
-    },
-    {
-      "slot": "c_hoot-loop_belly",
-      "hex": "#6d6d72"
-    },
-    {
-      "slot": "c_hoot-loop_sleep",
-      "hex": "#9e9d98"
-    },
-    {
-      "slot": "c_hoot-loop_sleep_belly",
       "hex": "#4e4e52"
     },
     {
-      "slot": "c_daemon",
-      "hex": "#f4f3ee"
+      "slot": "c_gloop",
+      "hex": "#f0efe8"
     },
     {
-      "slot": "c_daemon_belly",
-      "hex": "#a3a3a6"
-    },
-    {
-      "slot": "c_daemon_sleep",
-      "hex": "#afaeab"
-    },
-    {
-      "slot": "c_daemon_sleep_belly",
-      "hex": "#757577"
-    },
-    {
-      "slot": "c_frogram",
-      "hex": "#cfcec8"
-    },
-    {
-      "slot": "c_frogram_belly",
+      "slot": "c_gloop_belly",
       "hex": "#5f5f63"
     },
     {
+      "slot": "c_gloop_sleep",
+      "hex": "#acaca7"
+    },
+    {
+      "slot": "c_gloop_sleep_belly",
+      "hex": "#444447"
+    },
+    {
+      "slot": "c_hoot-loop",
+      "hex": "#d6d5ce"
+    },
+    {
+      "slot": "c_hoot-loop_belly",
+      "hex": "#8a8a8f"
+    },
+    {
+      "slot": "c_hoot-loop_sleep",
+      "hex": "#9a9994"
+    },
+    {
+      "slot": "c_hoot-loop_sleep_belly",
+      "hex": "#636366"
+    },
+    {
+      "slot": "c_daemon",
+      "hex": "#e4e3dc"
+    },
+    {
+      "slot": "c_daemon_belly",
+      "hex": "#6d6d72"
+    },
+    {
+      "slot": "c_daemon_sleep",
+      "hex": "#a4a39e"
+    },
+    {
+      "slot": "c_daemon_sleep_belly",
+      "hex": "#4e4e52"
+    },
+    {
+      "slot": "c_frogram",
+      "hex": "#c8c7c0"
+    },
+    {
+      "slot": "c_frogram_belly",
+      "hex": "#a3a3a6"
+    },
+    {
       "slot": "c_frogram_sleep",
-      "hex": "#959490"
+      "hex": "#908f8a"
     },
     {
       "slot": "c_frogram_sleep_belly",
-      "hex": "#444447"
+      "hex": "#757577"
     },
     {
       "slot": "c_bitbot",
@@ -237,7 +237,7 @@
     },
     {
       "slot": "c_bitbot_belly",
-      "hex": "#8a8a8f"
+      "hex": "#6d6d72"
     },
     {
       "slot": "c_bitbot_sleep",
@@ -245,55 +245,55 @@
     },
     {
       "slot": "c_bitbot_sleep_belly",
-      "hex": "#636366"
-    },
-    {
-      "slot": "c_forkfox",
-      "hex": "#dcdbd4"
-    },
-    {
-      "slot": "c_forkfox_belly",
-      "hex": "#6d6d72"
-    },
-    {
-      "slot": "c_forkfox_sleep",
-      "hex": "#9e9d98"
-    },
-    {
-      "slot": "c_forkfox_sleep_belly",
       "hex": "#4e4e52"
     },
     {
-      "slot": "c_rubber-duck",
-      "hex": "#f4f3ee"
+      "slot": "c_forkfox",
+      "hex": "#dfded7"
     },
     {
-      "slot": "c_rubber-duck_belly",
+      "slot": "c_forkfox_belly",
       "hex": "#a3a3a6"
     },
     {
-      "slot": "c_rubber-duck_sleep",
-      "hex": "#afaeab"
+      "slot": "c_forkfox_sleep",
+      "hex": "#a09f9a"
     },
     {
-      "slot": "c_rubber-duck_sleep_belly",
+      "slot": "c_forkfox_sleep_belly",
       "hex": "#757577"
     },
     {
-      "slot": "c_dragling",
-      "hex": "#cfcec8"
+      "slot": "c_rubber-duck",
+      "hex": "#f7f6f1"
     },
     {
-      "slot": "c_dragling_belly",
+      "slot": "c_rubber-duck_belly",
       "hex": "#5f5f63"
     },
     {
+      "slot": "c_rubber-duck_sleep",
+      "hex": "#b1b1ad"
+    },
+    {
+      "slot": "c_rubber-duck_sleep_belly",
+      "hex": "#444447"
+    },
+    {
+      "slot": "c_dragling",
+      "hex": "#d2d1ca"
+    },
+    {
+      "slot": "c_dragling_belly",
+      "hex": "#8a8a8f"
+    },
+    {
       "slot": "c_dragling_sleep",
-      "hex": "#959490"
+      "hex": "#979691"
     },
     {
       "slot": "c_dragling_sleep_belly",
-      "hex": "#444447"
+      "hex": "#636366"
     }
   ],
   "pieces": {

@@ -12,7 +12,7 @@ PALETTE = [
     ("sun", "#fff6d8"), ("mesa", "#c96b45"), ("mesa_dark", "#a04b31"), ("mesa_far", "#dc9466"),
     ("sand", "#e9c38c"), ("sand_dark", "#d8a96f"), ("sand_deep", "#c48f58"),
     ("wood", "#8a5333"), ("wood_dark", "#5c3220"), ("wood_lite", "#a8693f"),
-    ("gold_dark", "#b8802a"), ("gold_lite", "#fbe08a"), ("cactus", "#4b9a3e"),
+    ("gold", "#f2c14e"), ("gold_dark", "#b8802a"), ("gold_lite", "#fbe08a"), ("cactus", "#4b9a3e"),
     ("cactus_dark", "#2f6c2b"), ("hat", "#6e3e24"), ("hat_dark", "#4a2716"), ("band", "#c8352c"),
     ("rope", "#d9b27a"), ("weed", "#a77c4a"),
 ]
@@ -41,7 +41,7 @@ class ShowdownCostume(Costume):
         sk = self.skin
         if state == "working":   # coiled lasso at the side
             x, y = b["x0"] + b["w"] + 1, b["y0"] + 2
-            put_rows(img, x, y, [".###.", "#...#", "#.#.#", "#...#", ".###.", "#...."], {"#": sk.c("rope")})
+            put_rows(img, x, y, [".###.", "#...#", "#...#", ".###.", "#....", "#...."], {"#": sk.c("rope")})
         if state == "stuck":     # a tumbleweed caught at the feet
             weed = sk.c("weed")
             put_rows(img, 0, 18, [".###.", "#.#.#", "##.##", "#.#.#", ".###."], {"#": weed})
@@ -57,7 +57,7 @@ class ShowdownCostume(Costume):
             outline(layer, sk.c("ink"))
             img.alpha_composite(layer)
         elif state == "stuck":
-            badge(img, sk, 15, 1, "x", "stuck", "ink", "paper", size=8)
+            badge(img, sk, 14, 1, "X", "stuck", "ink", "paper", size=9)
         elif state == "asleep":
             text3(img, 15, 6, "z", sk.c("asleep"))
             text3(img, 19, 1, "z", sk.c("asleep"))
@@ -71,8 +71,6 @@ def wallpaper(sk):
     dither_band(d, sk, 140, 196, "sky_low", "glow")
     d.rectangle([0, 196, 639, 236], fill=sk.c("glow"))
     d.ellipse([452, 78, 524, 150], fill=sk.c("sun"))
-    for y in range(96, 140, 8):        # hard stripes across the low sun
-        d.rectangle([450, y, 526, y + 1], fill=sk.c("sky_low"))
     # far mesas
     d.polygon([(0, 214), (40, 214), (52, 196), (120, 196), (132, 214), (250, 214), (250, 236), (0, 236)], fill=sk.c("mesa_far"))
     d.polygon([(330, 236), (360, 204), (372, 192), (440, 192), (452, 204), (500, 204), (512, 216), (640, 216), (640, 236)], fill=sk.c("mesa_far"))
@@ -108,7 +106,7 @@ def saloon(sk, img, d):
         d.rectangle([x, top + 22, x, 300], fill=sk.c("wood_dark"))
     d.rectangle([x0 - 4, top, x1 + 4, top + 24], fill=sk.c("wood_dark"))   # false front
     d.rectangle([x0, top + 3, x1, top + 21], fill=sk.c("wood_lite"))
-    text3(img, x0 + 26, top + 7, "SALOON", sk.c("paper"), scale=2)
+    text3(img, x0 + (x1 - x0 - 46) // 2 + 1, top + 7, "SALOON", sk.c("paper"), scale=2)
     d.rectangle([x0 - 6, top + 46, x1 + 6, top + 49], fill=sk.c("wood_dark"))    # porch roof
     for x in (x0 - 4, x1 + 2):
         d.rectangle([x, top + 49, x + 2, 300], fill=sk.c("wood_dark"))
@@ -146,10 +144,10 @@ def frame(sk, needs=False):
     d.rectangle([0, 0, 23, 23], fill=sk.c("ink"))
     d.rectangle([1, 1, 22, 22], fill=sk.c(edge))
     d.rectangle([3, 7, 20, 20], fill=sk.c("ink"))
-    d.rectangle([4, 8, 19, 19], fill=sk.c("needs_ink" if needs else "panel"))
+    d.rectangle([4, 8, 19, 19], fill=sk.c("needs" if needs else "panel"))
     d.rectangle([1, 1, 22, 1], fill=sk.c("needs_ink" if needs else "wood_lite"))   # top light edge
     for (x, y) in ((2, 3), (21, 3), (2, 21), (21, 21)):                           # rivets
-        d.point((x, y), fill=sk.c("done"))
+        d.point((x, y), fill=sk.c("gold"))
     return img
 
 
@@ -161,13 +159,13 @@ def star(sk):
         r = 29 if i % 2 == 0 else 13
         a = math.radians(-90 + i * 36)
         pts.append((32 + r * math.cos(a), 33 + r * math.sin(a)))
-    d.polygon(pts, fill=sk.c("done"))
+    d.polygon(pts, fill=sk.c("gold"))
     inner = [(32 + (p[0] - 32) * 0.72, 33 + (p[1] - 33) * 0.72) for p in pts]
     d.polygon(inner, fill=sk.c("gold_lite"))
-    d.polygon([(32 + (p[0] - 32) * 0.5, 33 + (p[1] - 33) * 0.5) for p in pts], fill=sk.c("done"))
+    d.polygon([(32 + (p[0] - 32) * 0.5, 33 + (p[1] - 33) * 0.5) for p in pts], fill=sk.c("gold"))
     for i in range(0, 10, 2):           # balls on the points
         x, y = pts[i]
-        d.rectangle([round(x) - 2, round(y) - 2, round(x) + 2, round(y) + 2], fill=sk.c("done"))
+        d.rectangle([round(x) - 2, round(y) - 2, round(x) + 2, round(y) + 2], fill=sk.c("gold"))
     outline(img, sk.c("gold_dark"))
     outline(img, sk.c("ink"))
     # the score plate across the middle
