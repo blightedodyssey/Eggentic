@@ -91,6 +91,10 @@ pub struct Pack {
     pub strip_quiet: [Paint; 9],
     pub font: Font,
     pub lines: BTreeMap<String, Vec<String>>,
+    /// What one creature says instead, by its name and state. It may lack any of them.
+    pub creature_lines: BTreeMap<String, BTreeMap<String, Vec<String>>>,
+    /// How many rows at the top of an `asleep` drawing hold only the letters. 0: they are not apart.
+    pub sleep_rows: u32,
     pub wallpaper: Art,
     pub skies: Vec<Sky>,
     pub card: Art,
@@ -244,6 +248,12 @@ fn palette(manifest: &Value) -> Result<Vec<(String, Rgb)>, String> {
     }
 }
 
+/// The lines for one state.
+fn sayings(v: &serde_json::Value, state: &str) -> Result<Vec<String>, String> {
+    let list = v.as_array().filter(|l| (1..=20).contains(&l.len())).ok_or_else(|| format!("skin.json has no lines for {state}"))?;
+    list.iter().map(|l| words(l, state, 40)).collect()
+}
+
 /// Reads and checks the pack in `dir`.
 pub fn load(dir: &Path) -> Result<Pack, String> {
     read(dir).map_err(|e| format!("the pack {} is refused: {e}", dir.file_name().unwrap_or(dir.as_os_str()).to_string_lossy()))
@@ -277,8 +287,7 @@ fn read(dir: &Path) -> Result<Pack, String> {
     let (strip, strip_quiet) = (r.paints(&s["strip"], "strip")?, r.paints(&s["strip_quiet"], "strip_quiet")?);
     let mut lines = BTreeMap::new();
     for state in STATES {
-        let list = s["lines"][state].as_array().filter(|l| (1..=20).contains(&l.len())).ok_or_else(|| format!("skin.json has no lines for {state}"))?;
-        lines.insert(state.to_string(), list.iter().map(|l| words(l, state, 40)).collect::<Result<_, _>>()?);
+        lines.insert(state.to_string(), sayings(&s["lines"][state], state)?);
     }
     let f = &s["font"];
     let font = Font {
@@ -327,8 +336,26 @@ fn read(dir: &Path) -> Result<Pack, String> {
         }
         creatures.insert(creature.clone(), states);
     }
+    let mut creature_lines = BTreeMap::new();
+    for (creature, own) in s["creature_lines"].as_object().into_iter().flatten() {
+        if !creatures.contains_key(creature) {
+            return Err(format!("skin.json has lines for {creature:?}, which is not a creature of the pack"));
+        }
+        let mut by_state = BTreeMap::new();
+        for (state, list) in own.as_object().into_iter().flatten() {
+            if !STATES.contains(&state.as_str()) {
+                return Err(format!("skin.json has lines of {creature} for {state:?}, which is no state"));
+            }
+            by_state.insert(state.clone(), sayings(list, state)?);
+        }
+        creature_lines.insert(creature.clone(), by_state);
+    }
+    let sleep_rows = match &s["sleep_rows"] {
+        Value::Null => 0,
+        n => n.as_u64().filter(|n| *n < CELL as u64).ok_or("skin.json: sleep_rows has to be 0 to 23")? as u32,
+    };
     let title = words(&s["title"], "title", 24)?;
-    Ok(Pack { dir: dir.to_path_buf(), name, title, slots: r.slots, bar, bar_text, panel, panel_text, terminal, frame, frame_quiet, strip, strip_quiet, font, lines, wallpaper, skies, card, card_needs, creatures, files: r.files })
+    Ok(Pack { dir: dir.to_path_buf(), name, title, slots: r.slots, bar, bar_text, panel, panel_text, terminal, frame, frame_quiet, strip, strip_quiet, font, lines, creature_lines, sleep_rows, wallpaper, skies, card, card_needs, creatures, files: r.files })
 }
 
 /// The folder where installed packs are, one folder for each.

@@ -52,7 +52,7 @@ Usage:
   eggentic-egg hatch                       Hatches a new one now (the bar shows it after its next start)
   eggentic-egg collection [--theme FILE]   Shows every kind that hatched so far, in the theme's colours
   eggentic-egg sheet OUT.png [--all] [--hatch NAME] [--theme FILE]
-                                           Draws the collection (or all twelve, or one hatch) as a picture`)
+                                           Draws the collection (or all thirteen, or one hatch) as a picture`)
 }
 
 func places() (egg.Places, error) { return egg.DefaultPlaces() }
@@ -86,7 +86,7 @@ func hatch() error {
 	if t.New {
 		news = ", a new kind"
 	}
-	fmt.Printf("%s hatched%s. %d of %d kinds in the collection.\n", t.Name, news, t.Kinds, t.Of)
+	fmt.Printf("%s hatched%s. %d of %d kinds in the collection.\n", egg.Label(t.Name), news, t.Kinds, t.Of)
 	return nil
 }
 
@@ -112,9 +112,9 @@ func slots(t egg.Theme, c egg.Collection, all bool) ([][]string, []egg.Ink, []st
 			d = append(d, k.Rows)
 			inks = append(inks, t.CreatureInk())
 			if ok {
-				labels = append(labels, fmt.Sprintf("%s x%d", k.Name, kept.Count))
+				labels = append(labels, fmt.Sprintf("%s x%d", k.Label(), kept.Count))
 			} else {
-				labels = append(labels, k.Name)
+				labels = append(labels, k.Label())
 			}
 			continue
 		}
@@ -159,7 +159,7 @@ func sheet(args []string) error {
 	out := args[0]
 	fs := flag.NewFlagSet("sheet", flag.ExitOnError)
 	file := fs.String("theme", "", "a colors.toml (default: the current Omarchy theme)")
-	all := fs.Bool("all", false, "all twelve, hatched or not")
+	all := fs.Bool("all", false, "all thirteen, hatched or not")
 	one := fs.String("hatch", "", "the hatch of this kind, frame by frame")
 	fs.Parse(args[1:])
 	t, err := theme(*file)

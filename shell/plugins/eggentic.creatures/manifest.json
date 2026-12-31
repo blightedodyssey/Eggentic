@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "eggentic.creatures",
+  "name": "Eggentic creatures",
+  "version": "0.1.0",
+  "author": "eggentic",
+  "description": "One small creature for each agent, standing on the window in use while a skin is on.",
+  "kinds": ["panel"],
+  "keepLoaded": true,
+  "entryPoints": {
+    "panel": "Creatures.qml"
+  }
+}

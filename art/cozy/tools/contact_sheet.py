@@ -14,6 +14,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 SKIN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf"
+SHOWN = {"squidlet": "inky"}  # the name people see, where it is not the id
 INK, PAPER, WALL = (0x33, 0x24, 0x1F), (0xF7, 0xE5, 0xCE), (0xF2, 0xDC, 0xC2)
 
 
@@ -49,7 +50,7 @@ def main(out_path):
         font, small = ImageFont.truetype(FONT, 22), ImageFont.truetype(FONT, 18)
     except OSError:
         font = small = ImageFont.load_default()
-    sheet = Image.new("RGBA", (1960, 1690), PAPER + (255,))
+    sheet = Image.new("RGBA", (1960, 1836), PAPER + (255,))
     d = ImageDraw.Draw(sheet)
 
     room = load(P["wallpaper"]["file"])
@@ -85,13 +86,14 @@ def main(out_path):
 
     top = 780
     names = list(C["files"])
+    per = (len(names) + 1) // 2  # two columns of rows
     for g in range(2):
         gx = 20 + g * 980
         for j, st in enumerate(C["states"]):
             d.text((gx + 170 + j * 156 + 14, top), st, font=font, fill=INK)
-        for r, name in enumerate(names[g * 6:(g + 1) * 6]):
+        for r, name in enumerate(names[g * per:(g + 1) * per]):
             ry = top + 36 + r * 146
-            d.text((gx, ry + 56), name, font=font, fill=INK)
+            d.text((gx, ry + 56), SHOWN.get(name, name), font=font, fill=INK)
             for j, st in enumerate(C["states"]):
                 cx = gx + 170 + j * 156
                 d.rectangle([cx, ry, cx + 145, ry + 139], fill=WALL)

@@ -196,7 +196,7 @@ fn every_pack_reads_well_in_its_own_colours_and_in_every_dark_theme() {
     for name in PACKS {
         let pack = load(&art(name)).unwrap();
         assert_eq!(pack.name, name);
-        assert_eq!(pack.creatures.len(), 12);
+        assert!(pack.creatures.len() >= 12);
         let own = look(&pack, None, None).unwrap();
         assert_eq!(own.slots, pack.slots.iter().map(|(_, c)| *c).collect::<Vec<_>>(), "nothing is recoloured");
         for theme in presets::names() {
@@ -244,7 +244,7 @@ fn a_bad_pack_is_refused_with_one_sentence() {
         i.put_pixel(3, 4, image::Rgba(p));
         i.save(f).unwrap();
     }
-    let cases: [(&str, Break); 17] = [
+    let cases: [(&str, Break); 20] = [
         ("manifest.json is missing", |d| std::fs::remove_file(d.join("manifest.json")).unwrap()),
         ("not good JSON", |d| std::fs::write(d.join("skin.json"), "{").unwrap()),
         ("I read eggentic-skin/1", |d| edit(d.join("skin.json"), "eggentic-skin/1", "eggentic-skin/9")),
@@ -253,6 +253,9 @@ fn a_bad_pack_is_refused_with_one_sentence() {
         ("not a plain file name", |d| edit(d.join("skin.json"), "fonts/Dep", "../Dep")),
         ("not a plain file name", |d| edit(d.join("skin.json"), "fonts/Dep", "/etc/Dep")),
         ("has to be plain words", |d| edit(d.join("skin.json"), "All tidy.", "<b>All tidy")),
+        ("not a creature of the pack", |d| edit(d.join("skin.json"), "\"bytebat\": {", "\"byteboy\": {")),
+        ("sleep_rows has to be", |d| edit(d.join("skin.json"), "\"sleep_rows\": 12", "\"sleep_rows\": 24")),
+        ("which is no state", |d| edit(d.join("skin.json"), "\"creature_lines\": {\n    \"kernel-kit\": {", "\"creature_lines\": {\n    \"kernel-kit\": {\n      \"angry\": [\"Grr.\"],")),
         ("needs its family's name", |d| edit(d.join("skin.json"), "Departure Mono", "Mono' }")),
         ("lacks the colour needs", |d| edit(d.join("manifest.json"), "\"slot\": \"needs\"", "\"slot\": \"alarm\"")),
         ("no good name", |d| edit(d.join("manifest.json"), "\"skin\": \"cozy\"", "\"skin\": \"../cozy\"")),
@@ -603,4 +606,33 @@ fn a_mood_goes_over_the_skin_and_off_again() {
     assert!(!h.file(LOOK_FILE).exists());
     h.ok(&["off"]);
     assert_eq!(files(&h.root), mood);
+}
+
+/// Runs the skin's settings file in Lua, where there is one, with these gaps set before it.
+fn gaps_after(file: &Path, gaps: &str) -> Option<String> {
+    let lua = ["lua5.4", "lua"].into_iter().find(|l| std::process::Command::new(l).arg("-v").output().is_ok())?;
+    let script = format!(
+        "local g = {gaps}\nhl = {{ plugin = {{}}, get_config = function() return g end, config = function(c) g = c.general.gaps_out end }}\n\
+         dofile('{}')\nprint(string.format('%d %d %d %d', g.top, g.right, g.bottom, g.left))",
+        file.display()
+    );
+    let out = std::process::Command::new(lua).args(["-e", &script]).output().unwrap();
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    Some(String::from_utf8_lossy(&out.stdout).trim().to_string())
+}
+
+#[test]
+fn a_skin_makes_room_above_the_windows_and_gives_it_back() {
+    let h = Home::new("room");
+    // An older skin's file, under its old name.
+    std::fs::write(h.file("eggentic-skin.lua"), "-- old").unwrap();
+    h.ok(&["cozy"]);
+    assert!(!h.file("eggentic-skin.lua").exists());
+    assert!(SKIN_FILE > "window-no-gaps.lua", "Omarchy loads it later, so it counts");
+    if let Some(gaps) = gaps_after(&h.file(SKIN_FILE), "{ top = 0, right = 2, bottom = 1, left = 2 }") {
+        assert_eq!(gaps, "36 2 1 2", "only the top changes");
+        assert_eq!(gaps_after(&h.file(SKIN_FILE), "{ top = 50, right = 9, bottom = 9, left = 9 }").unwrap(), "50 9 9 9");
+    }
+    h.ok(&["off"]);
+    assert!(!h.file(SKIN_FILE).exists());
 }

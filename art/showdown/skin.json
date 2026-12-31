@@ -1,6 +1,7 @@
 {
   "format": "eggentic-skin/1",
   "title": "Showdown",
+  "sleep_rows": 11,
   "desktop": {
     "bar": "panel_edge",
     "bar_text": "paper",

@@ -38,7 +38,17 @@ test('an agent keeps its creature, and the drawing follows its state', () => {
   for (const id of ['a/1', 'a/2', 'borderline-x/7', '']) {
     assert.equal(name(id, 'working'), name(id, 'done'))
   }
-  assert.ok(new Set(Array.from({ length: 40 }, (_, i) => name(`a/${i}`, 'done'))).size === 3, 'all of them turn up')
+  assert.ok(new Set(Array.from({ length: 200 }, (_, i) => name(`a/${i}`, 'done'))).size === 3, 'all of them turn up')
+  const many = good()
+  for (let i = 0; i < 10; i++) many.creatures[`c${i}`] = drawings(`c${i}`)
+  const row = new Set([1, 2, 3, 4, 5, 6].map((i) => Skin.pictureOf(parse(many), `borderline-20261231/${i}`, 'done')))
+  assert.ok(row.size >= 4, `agents of one window look different: ${row.size}`)
+  const more = good()
+  more.creatures.patch = drawings('patch')
+  for (let i = 0; i < 40; i++) {
+    const now = Skin.pictureOf(parse(more), `a/${i}`, 'done')
+    assert.ok(now.includes('patch') || now === Skin.pictureOf(skin, `a/${i}`, 'done'), 'one more creature takes nobody else\'s place')
+  }
   const state = (observedState, isApproval = false) => Skin.stateOf({ observedState, isApproval })
   assert.deepEqual(['blocked', 'working', 'done', 'idle', 'unknown'].map((s) => state(s)), ['waiting', 'working', 'done', 'asleep', 'asleep'])
   assert.equal(state('working', true), 'waiting', 'an open yes is louder than work')
@@ -51,6 +61,15 @@ test('what a creature says is one of the skin\'s lines, and nothing for a state 
   assert.ok(art.lines.done.includes(Skin.lineOf(skin, item)))
   assert.equal(Skin.lineOf(skin, item), Skin.lineOf(skin, item))
   assert.equal(Skin.lineOf(skin, { id: 'a/1', observedState: 'unknown' }), '')
+  // A creature with lines of its own says those, for the states it has them for.
+  const own = good()
+  own.creature_lines = Object.fromEntries(Object.keys(own.creatures).map((n) => [n, { done: [`${n} is done.`], working: [] }]))
+  const talks = parse(own)
+  for (let i = 0; i < 20; i++) {
+    const id = `a/${i}`
+    assert.equal(Skin.lineOf(talks, { id, observedState: 'done' }), `${/\/s\/([a-z]+)-/.exec(Skin.pictureOf(talks, id, 'done'))[1]} is done.`)
+    assert.ok(art.lines.working.includes(Skin.lineOf(talks, { id, observedState: 'working' })))
+  }
   assert.equal(Skin.headingSize(skin, 13), 11)
   assert.equal(Skin.headingSize(skin, 20), 22)
 })

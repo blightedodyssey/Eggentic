@@ -16,7 +16,7 @@ creatures on top of windows comes later and lives elsewhere.
 | `frame.png` | panel frame, nine slice 8/8/8/8, with a title board along the top | 24 x 24 |
 | `frame-needs.png` | the same frame for a "needs you" card, solid orange with a dark title board | 24 x 24 |
 | `wall-tile.png`, `floor-tile.png` | to widen the wallpaper for wider screens | 20 x 285, 100 x 18 |
-| `creatures/<creature>-<state>.png` | the 12 creatures in `working`, `waiting`, `done`, `stuck`, `asleep` | 24 x 24, anchor (12, 23) |
+| `creatures/<creature>-<state>.png` | the 13 creatures in `working`, `waiting`, `done`, `stuck`, `asleep` | 24 x 24, anchor (12, 23) |
 | `contact-sheet.png` | a picture of all of it, for people | |
 
 `manifest.json` gives each piece its size, the palette slots it uses and,
@@ -35,6 +35,10 @@ window goes, and the frames' nine-slice insets.
   row 23 at x 12 in every state, so a state swap never moves it.
 - `needs` (the loud orange) is used only by the waiting state and
   `frame-needs.png`. `tools/check.py` fails if anything else uses it.
+- A creature's "+" cells are `paper`, except Patch the dog's, which are `ink`
+  (its patch, spots and nose); its white coat (`coat`) has a shade for its
+  floppy ears (`coat_shade`). Files are named by a creature's id, so
+  Squidlet, which people see as Inky, keeps `squidlet-<state>.png`.
 - Palette slots can be shared by more than one piece (`sky_blue` is two
   creatures and a book); each piece's `slots` list says which it uses.
 
