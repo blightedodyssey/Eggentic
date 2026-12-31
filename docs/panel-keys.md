@@ -24,7 +24,7 @@ Omarchy's shortcuts stay as they are.
   yes is answered in the agent's own window.
 - A plain question has a solid accent bar down its side and a filled tag; a
   card at work is quiet, with a still hourglass; a request for a yes keeps the
-  orange frame of permissions. The chosen card has a frame in the text colour.
+  frame of permissions, in the theme's warning colour. The chosen card has a frame in the text colour.
 - Make and Arrange are switched off and their code is kept. To bring them back
   as tabs 2 and 3: `omarchy bar set borderline.panel moreTabs true --json`.
 - Keys and dismissal: `shell/plugins/borderline.panel/Notices.js`, tested in
